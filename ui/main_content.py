@@ -22,6 +22,7 @@ from ui.canvas_image import draw_image
 from data.repository import get_all_entries
 from services.providers import (
     COMMERCIAL_PROVIDERS,
+    DEFAULT_ORDER,
     FREE_PROVIDERS,
     IMG2IMG_PROVIDERS,
     PAID_PROVIDERS,
@@ -41,6 +42,18 @@ from ui.app_protocol import MainContentProtocol
 def _provider_display(provider_id: str) -> str:
     """Stable ID -> dropdown label. Module-level alias so tests can patch it."""
     return display_name_for(provider_id)
+
+
+def _ordered_provider_ids(registry: dict, preferred: list[str]) -> list[str]:
+    """Order providers by recommendation, appending the rest in registry order.
+
+    The registry is populated in module-discovery order (bria first,
+    siliconflow later); using it directly would bury the recommended
+    providers at the bottom of the dropdown.
+    """
+    ordered = [pid for pid in preferred if pid in registry]
+    ordered.extend(pid for pid in registry if pid not in ordered)
+    return ordered
 
 
 # Short labels for the compact img2img hint strip. Keyed by stable ID so
@@ -176,7 +189,7 @@ class _StrengthSlider:
     def _draw(self):
         cv = self.cv
         cv.delete("all")
-        W, TX, TW, TY, TH, HR = self.W, self.TX, self.TW, self.TY, self.TH, self.HR
+        TX, TW, TY, TH, HR = self.TX, self.TW, self.TY, self.TH, self.HR
         val = self.var.get()
         hx = self._val_to_x(val)
         n = len(self._gradient)
@@ -406,7 +419,7 @@ class MainContent:
         # 导致用户在下拉框里看到 bria_ai / gemini_nano_banana_pro 这类内部 ID。
         self._t2i_provider_list = (
             [_("provider_auto"), _("provider_free_section")]
-            + [_provider_display(n) for n in FREE_PROVIDERS]
+            + [_provider_display(n) for n in _ordered_provider_ids(FREE_PROVIDERS, DEFAULT_ORDER)]
             + [_("provider_paid_section")]
             + [_provider_display(n) for n in PAID_PROVIDERS]
             + [_("provider_commercial_section")]
@@ -1229,6 +1242,7 @@ class MainContent:
     #   生成模式切换 + 图生图参考图侧栏
     # ══════════════════════════════════════════════════════════
     _I2I_COL_W = 260  # 图生图参考图侧栏的宽度下限（预览 Tab 第 0 列）
+    _MAX_REF_BYTES = 25 * 1024 * 1024  # 参考图读取上限（避免把超大文件读进内存）
 
     def _build_i2i_ref_column(self):
         """构建图生图参考图侧栏——预览 Tab 内 _prev_host 的第 0 列。
@@ -1491,11 +1505,13 @@ class MainContent:
             self._update_strength_row()
 
             # pv 保存的是 display name，i2i_list 是 stable id，比较前统一映射。
-            i2i_display = [_provider_display(n) for n in i2i_list]
+            # 「自动」必须保留：图生图自动路由已通过 require_img2img 限定
+            # 在支持参考图的接口内，去掉它会让智能路由在图生图模式不可用。
+            i2i_display = [_("provider_auto")] + [_provider_display(n) for n in i2i_list]
             self._pre_i2i_provider = self.pv.get()
             self._provider_cb.config(values=i2i_display)
-            if self.pv.get() not in i2i_display and i2i_display:
-                self.pv.set(i2i_display[0])
+            if self.pv.get() not in i2i_display:
+                self.pv.set(_("provider_auto"))
 
             self._set_batch_i2i_lock(True)
             # 展开：侧栏自然宽度由内容决定（约 278px），列 minsize 只需
@@ -1563,6 +1579,17 @@ class MainContent:
         if not path:
             return
         try:
+            size = os.path.getsize(path)
+            if size > self._MAX_REF_BYTES:
+                self.app._st(
+                    _(
+                        "err_ref_too_large",
+                        size=f"{size / (1024 * 1024):.1f}",
+                        limit=self._MAX_REF_BYTES // (1024 * 1024),
+                    ),
+                    "err",
+                )
+                return
             with open(path, "rb") as _fh:
                 self._ref_image = _fh.read()
             set_enabled(self._ref_clear_btn, True)

@@ -16,10 +16,12 @@ from data.repository import add_entry
 from services.generation.cancellation import CancellationToken
 from services.generation.errors import DeadlineExceeded, GenerationCancelled
 from services.image_service import generate_image, save_image_file
-from services.providers import display_name_for, provider_id_for
+from services.providers import IMG2IMG_PROVIDERS, display_name_for, provider_id_for
 from services.generation import scenes
 from services.generation.router import get_provider_order
 from services.translation import has_chinese, translate_zh_to_en
+
+MAX_PROMPT_CHARS = 2000
 
 
 class GenerationController:
@@ -31,10 +33,15 @@ class GenerationController:
         self._cancel_token: CancellationToken | None = None
         self._running = False
 
-    def _auto_order(self, prompt: str, content) -> list:
+    def _auto_order(self, prompt: str, content, require_img2img: bool = False) -> list:
         """计算「自动」顺序并记录场景与优先级，便于用户理解路由结果。"""
         template_id = getattr(content, "_last_template_id", "") or ""
-        order = get_provider_order(prompt, self.app.cfg, template_id=template_id)
+        order = get_provider_order(
+            prompt,
+            self.app.cfg,
+            template_id=template_id,
+            require_img2img=require_img2img,
+        )
         scene = scenes.scene_for_template(template_id) or scenes.detect_scene(prompt)
         names = " > ".join(display_name_for(pid) for pid in order[:4])
         suffix = " …" if len(order) > 4 else ""
@@ -57,9 +64,12 @@ class GenerationController:
         if self._running:
             # 在飞防重：Ctrl+R / 重新生成按钮不会并发派生第二个 worker
             return
+        if getattr(self.app.content._batch_panel, "_running", False):
+            # 批量变体在飞：再起单图会并发争用预览/历史与 _batch_params
+            messagebox.showwarning(_("dlg_tip"), _("dlg_task_busy_body"), parent=self.app.root)
+            return
         content = self.app.content
         prompt = content.pt.get("1.0", "end").strip()
-        MAX_PROMPT_CHARS = 2000
 
         if len(prompt) > MAX_PROMPT_CHARS:
             self.app._st(_("status_prompt_too_long", cur=len(prompt), max=MAX_PROMPT_CHARS), "hl")
@@ -79,28 +89,53 @@ class GenerationController:
         if not self._precheck_provider(psel):
             return
 
+        # 在点击瞬间快照生成模式与参考图：worker 启动前用户可能已切换
+        # 模式/清除参考图，若 worker 再读控件会拿到与前置校验不一致的状态。
+        mode = getattr(content, "_gen_mode", "t2i")
+        ref_image = getattr(content, "_ref_image", None) if mode == "i2i" else None
+        strength = 0.6
+        if mode == "i2i":
+            strength_var = getattr(content, "_ref_strength", None)
+            strength = strength_var.get() if strength_var is not None else 0.6
+
         # i2i 缺参考图此刻即可判定：不等工作线程，避免闪一轮生成态再报错
-        if getattr(content, "_gen_mode", "t2i") == "i2i" and getattr(content, "_ref_image", None) is None:
+        if mode == "i2i" and ref_image is None:
             self.app._st(_("err_i2i_need_ref"), "err")
+            return
+
+        # 显式选择的接口若不支持参考图，直接拦下（正常下拉已过滤，
+        # 这里防御旧配置/程序化调用把参考图静默丢弃）。
+        if mode == "i2i" and psel != _("provider_auto") and psel_id not in IMG2IMG_PROVIDERS:
+            self.app._st(_("err_i2i_provider_unsupported"), "err")
             return
 
         sz = content.szv.get()
         w, h = [int(x) for x in sz.replace("×", "x").split("x")]
 
         if psel == _("provider_auto"):
-            if not self.app.cfg.get("sf_key", "").strip() and not self.app.cfg.get("hf_token", "").strip():
-                if messagebox.askyesno(
-                    _("dlg_suggest_free_key_title"), _("dlg_suggest_free_key_body"), parent=self.app.root
-                ):
-                    self.app._open_wizard()
+            porder = self._auto_order(prompt, content, require_img2img=(mode == "i2i"))
+            if not porder:
+                # 只有「路由结果为空」才建议配置免费 Key：已配置付费/商业
+                # 接口的用户不应被这个弹窗打断。
+                if not self.app.cfg.get("sf_key", "").strip() and not self.app.cfg.get("hf_token", "").strip():
+                    if messagebox.askyesno(
+                        _("dlg_suggest_free_key_title"), _("dlg_suggest_free_key_body"), parent=self.app.root
+                    ):
+                        self.app._open_wizard()
+                        return
+                if mode == "i2i":
+                    # 路由已按 key/预算/能力过滤完：空列表就是「没有可用的
+                    # 图生图接口」，提前提示而不是让 worker 跑一轮再报通用失败。
+                    self.app._st(_("i2i_no_available_body"), "err")
                     return
-            porder = self._auto_order(prompt, content)
+                self.app._st(_("err_no_available_providers"), "err")
+                return
         else:
             porder = [psel_id]
 
         self.app._batch_total = 1
         self.app._batch_done = 0
-        self.app._batch_params = {
+        params = {
             "prompt": prompt,
             "translated": "",
             "w": w,
@@ -108,6 +143,7 @@ class GenerationController:
             "porder": porder,
             "cfg": self.app.cfg,
         }
+        self.app._batch_params = params
 
         # Update UI state：主按钮转为"取消生成"（保持可点，经 generate_or_cancel 调度）
         content.gb.config(state="normal", text=_("btn_cancel_generation"))
@@ -130,7 +166,7 @@ class GenerationController:
         # Start generation thread
         threading.Thread(
             target=self._run_generation,
-            args=(prompt, w, h, porder, self._cancel_token),
+            args=(prompt, w, h, porder, self._cancel_token, mode, ref_image, strength, params),
             daemon=True,
         ).start()
 
@@ -218,10 +254,21 @@ class GenerationController:
         h: int,
         porder: list,
         token: CancellationToken | None = None,
+        mode: str = "t2i",
+        ref_image: bytes | None = None,
+        strength: float = 0.6,
+        params: dict | None = None,
     ) -> None:
-        """Background generation worker."""
+        """Background generation worker.
+
+        mode / ref_image / strength are snapshotted at click time; the
+        worker never re-reads widgets that the user may have changed.
+        """
         seed = random.randint(0, 2_147_483_647)
         translated = prompt
+        # 使用点击时的配置快照：向导保存会替换 App.cfg，不能让它影响
+        # 已在飞的这一笔生成（尤其是 Key/预算/付费 opt-in）。
+        cfg = params["cfg"] if isinstance(params, dict) and "cfg" in params else self.app.cfg
 
         try:
             # 翻译也纳入取消保护：限流等待期间取消会抛 GenerationCancelled，
@@ -229,28 +276,24 @@ class GenerationController:
             if has_chinese(prompt):
                 self.root.after(0, lambda: self.app._st(_("status_translating"), "warn"))
                 translated = translate_zh_to_en(prompt, log_cb=self.app._log, token=token)
-                self.app._batch_params["translated"] = translated
+                # 只更新本次任务自己的参数快照：批量任务可能已替换
+                # app._batch_params，回写共享属性会串写另一任务的翻译结果。
+                if isinstance(params, dict):
+                    params["translated"] = translated
 
-            # Handle img2img mode
-            content = self.app.content
-            _gen_mode = getattr(content, "_gen_mode", "t2i")
-            if _gen_mode == "i2i":
-                ref_image = getattr(content, "_ref_image", None)
-                strength = getattr(content, "_ref_strength", None)
-                strength = strength.get() if strength is not None else 0.6
-                if ref_image is None:
-                    self.root.after(0, lambda: self.app._err("i2i: no reference image", friendly=_("err_i2i_need_ref")))
-                    return
-            else:
+            if mode != "i2i":
                 ref_image = None
-                strength = 0.6
+            elif ref_image is None:
+                # 防御程序化调用绕过 UI 前置检查：绝不静默退化成文生图
+                self.root.after(0, lambda: self.app._err("i2i: no reference image", friendly=_("err_i2i_need_ref")))
+                return
 
             data, used = generate_image(
                 translated,
                 w,
                 h,
                 seed,
-                self.app.cfg,
+                cfg,
                 provider_order=porder,
                 status_cb=self._make_status_cb(len(porder)),
                 log_cb=self.app._log,
@@ -288,6 +331,11 @@ class GenerationController:
         """Start variant batch generation."""
         content = self.app.content
 
+        if self._running:
+            # 单图在飞：批量变体会并发争用预览/历史与参数快照
+            messagebox.showwarning(_("dlg_tip"), _("dlg_task_busy_body"), parent=self.app.root)
+            return
+
         if getattr(content, "_gen_mode", "t2i") == "i2i":
             messagebox.showwarning(_("dlg_tip"), _("dlg_batch_no_img2img"), parent=self.app.root)
             return
@@ -295,6 +343,9 @@ class GenerationController:
         prompt = content.pt.get("1.0", "end").strip()
         if not prompt:
             messagebox.showwarning(_("dlg_tip"), _("dlg_empty_prompt"), parent=self.app.root)
+            return
+        if len(prompt) > MAX_PROMPT_CHARS:
+            self.app._st(_("status_prompt_too_long", cur=len(prompt), max=MAX_PROMPT_CHARS), "hl")
             return
 
         psel = content.pv.get()
@@ -313,6 +364,9 @@ class GenerationController:
 
         if psel == _("provider_auto"):
             porder = self._auto_order(prompt, content)
+            if not porder:
+                self.app._st(_("err_no_available_providers"), "err")
+                return
         else:
             porder = [psel_id]
 
@@ -329,7 +383,7 @@ class GenerationController:
         content._batch_panel.start_batch(
             n=n,
             params=self.app._batch_params,
-            translate_fn=lambda p, cfg, log_cb: translate_zh_to_en(p, log_cb=log_cb),
+            translate_fn=lambda p, cfg, log_cb, token=None: translate_zh_to_en(p, log_cb=log_cb, token=token),
             generate_fn=generate_image,
             save_fn=save_image_file,
             log_fn=self.app._log,

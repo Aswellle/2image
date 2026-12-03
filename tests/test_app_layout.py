@@ -10,14 +10,6 @@ from __future__ import annotations
 
 import tkinter as tk
 
-import pytest
-
-from config.fonts import init_fonts
-from config.i18n import init_language
-from config.settings import DEFAULT_CONFIG
-import data.repository as repo
-import ui.app as app_mod
-
 
 def test_startup_single_refresh(app):
     """启动路径只调度一次刷新（重复块已清理）；宽度受 MAX 钳制。"""
@@ -66,6 +58,20 @@ def test_esc_closes_overlay(app, tk_root):
     a._esc_overlay()
     assert a._viewer_win is None
     assert overlay.winfo_exists() == 0  # 已销毁
+
+
+def test_esc_overlay_keeps_reference_when_close_cancelled(app, tk_root):
+    """关闭回调被取消（生成中/未保存）时，Esc 不能丢掉窗口引用。"""
+    a, _saved = app
+    win = tk.Toplevel(tk_root)
+    win._on_close = lambda: None
+    a._prompt_wizard = win
+    try:
+        a._esc_overlay()
+        assert a._prompt_wizard is win
+    finally:
+        win.destroy()
+        a._prompt_wizard = None
 
 
 def test_esc_no_overlay_noop(app):
@@ -134,11 +140,36 @@ def test_provider_dropdown_includes_commercial_tier(app):
     assert set(ALL_PROVIDERS) <= WIZARD_CONFIGURED
 
 
+def test_free_provider_dropdown_follows_recommended_order(app):
+    """免费接口按 DEFAULT_ORDER 展示，推荐项不再沉到字母序底部。"""
+    from config.i18n import _
+    from services.providers import DEFAULT_ORDER, display_name_for
+
+    a, _saved = app
+    values = list(a.content._t2i_provider_list)
+    free_start = values.index(_("provider_free_section")) + 1
+    assert values[free_start] == display_name_for(DEFAULT_ORDER[0])
+    positions = [values.index(display_name_for(pid)) for pid in DEFAULT_ORDER]
+    assert positions == sorted(positions)
+
+
 def test_img2img_dropdown_includes_commercial_providers(app):
-    a, _ = app
+    a, _saved = app
     ids = a.content._i2i_selectable_providers()
     assert "fal_flux" in ids
     assert "minimax_image" in ids
+
+
+def test_img2img_dropdown_keeps_auto_option(app):
+    """图生图下拉必须保留「自动」；自动路由会按 require_img2img 过滤。"""
+    from config.i18n import _
+
+    a, _saved = app
+    a.content._switch_mode("i2i")
+    values = list(a.content._provider_cb.cget("values"))
+    assert _("provider_auto") in values
+    assert a.content.pv.get() == _("provider_auto")
+    a.content._switch_mode("t2i")
 
 
 def test_queue_auto_order_resolved_at_execution(monkeypatch):
@@ -192,14 +223,83 @@ def test_auto_order_passes_template_id(app, monkeypatch):
     a, _saved = app
     seen = {}
 
-    def fake_order(prompt, cfg, template_id=""):
+    def fake_order(prompt, cfg, template_id="", require_img2img=False):
         seen["template_id"] = template_id
+        seen["require_img2img"] = require_img2img
         return ["pollinations"]
 
     monkeypatch.setattr(gc, "get_provider_order", fake_order)
     order = a.gen_controller._auto_order("banner", SimpleNamespace(_last_template_id="xhs_hot"))
     assert order == ["pollinations"]
     assert seen["template_id"] == "xhs_hot"
+    assert seen["require_img2img"] is False
+
+
+def test_generate_variants_refuses_while_single_running(app):
+    """单图在飞时不允许再起批量，避免并发争用预览/历史/参数快照。"""
+    from unittest.mock import patch
+
+    a, _saved = app
+    a.gen_controller._running = True
+    try:
+        with patch("services.application.generation_controller.messagebox.showwarning") as warn:
+            a.gen_controller.generate_variants()
+        warn.assert_called_once()
+        assert a.content._batch_panel._running is False
+    finally:
+        a.gen_controller._running = False
+
+
+def test_generate_refuses_while_batch_running(app):
+    """批量在飞时不允许再起单图。"""
+    from unittest.mock import patch
+
+    a, _saved = app
+    a.content._batch_panel._running = True
+    try:
+        with patch("services.application.generation_controller.messagebox.showwarning") as warn:
+            a.gen_controller.generate()
+        warn.assert_called_once()
+    finally:
+        a.content._batch_panel._running = False
+
+
+def test_i2i_auto_without_providers_warns_before_worker(app, monkeypatch):
+    """图生图自动档无可用接口时提前给出可操作提示，不启动 worker。"""
+    from config.i18n import _
+
+    a, _saved = app
+    a.cfg["sf_key"] = "sk-test"  # 跳过「未配置免费 Key」建议弹窗
+    a.content._gen_mode = "i2i"
+    a.content._ref_image = b"\x89PNG-fake"
+    a.content.pt.delete("1.0", "end")
+    a.content.pt.insert("1.0", "edit this")
+    monkeypatch.setattr(a.gen_controller, "_auto_order", lambda *args, **kwargs: [])
+    try:
+        a.gen_controller.generate()
+        assert a.content.stv.get() == _("i2i_no_available_body")
+        assert a.gen_controller._running is False
+    finally:
+        a.content._gen_mode = "t2i"
+        a.content._ref_image = None
+
+
+def test_auto_order_requires_img2img_in_i2i_mode(app, monkeypatch):
+    """图生图自动路由必须把能力过滤下发给 router，避免选中纯文生图接口。"""
+    from types import SimpleNamespace
+
+    import services.application.generation_controller as gc
+
+    a, _saved = app
+    seen = {}
+
+    def fake_order(prompt, cfg, template_id="", require_img2img=False):
+        seen["require_img2img"] = require_img2img
+        return ["gemini"]
+
+    monkeypatch.setattr(gc, "get_provider_order", fake_order)
+    a.gen_controller._auto_order("edit this", SimpleNamespace(_last_template_id=""), require_img2img=True)
+    assert seen["require_img2img"] is True
 
 
 def test_template_id_survives_modified_event_after_insert(app):
