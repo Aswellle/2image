@@ -3,7 +3,7 @@ services/generation/__init__.py — Generation core package
 ─────────────────────────────────────────────────────────
 Job orchestration, routing, health tracking, and metrics.
 Holds error taxonomy, retry policy, health tracking,
-orchestrator, router, and job queue.
+orchestrator, router, and provider metrics.
 """
 
 from services.generation.cancellation import CancellationToken, Deadline

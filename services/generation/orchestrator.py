@@ -25,6 +25,7 @@ from services.generation.errors import (
     ProviderTransientError,
     format_error_record,
 )
+from services.generation.metrics import get_metrics_collector
 from services.generation.provider_health import get_health_registry
 from services.generation.retry_policy import RetryPolicy, get_retry_policy
 
@@ -94,6 +95,7 @@ class GenerationOrchestrator:
 
         order = list(self.providers.keys()) if provider_order is None else provider_order
         start_time = time.monotonic()
+        metrics = get_metrics_collector()
         final_error: Exception | None = None  # 任务级：最后一个真实失败（跨 provider）
 
         for provider_id in order:
@@ -135,8 +137,8 @@ class GenerationOrchestrator:
                 if log_cb:
                     log_cb(f"=== {msg} ===")
 
+                ps = time.monotonic()
                 try:
-                    ps = time.monotonic()
                     # Support both callables and objects with .generate()
                     if callable(fn):
                         image_bytes, used_provider = fn(prompt, width, height, seed, cfg, log_cb)
@@ -145,6 +147,7 @@ class GenerationOrchestrator:
                     latency_ms = (time.monotonic() - ps) * 1000
 
                     health.record_success(latency_ms)
+                    metrics.record(provider_id, True, latency_ms)
                     result.image_bytes = image_bytes
                     # 权威身份用注册表 stable id（provider 返回的展示串可能
                     # 带 "/模型名" 后缀，预算/健康度/路由都按 stable id 查表）
@@ -167,6 +170,7 @@ class GenerationOrchestrator:
                     result.attempts += 1
                     last_error = exc
                     final_error = exc
+                    metrics.record(provider_id, False, (time.monotonic() - ps) * 1000, exc.code)
                     # provider 内本地 raise 不带来源（_net 出口才有），
                     # 这里以编排器已知的管理 ID 兜底填充
                     if not getattr(exc, "provider", None):
@@ -199,6 +203,7 @@ class GenerationOrchestrator:
                     result.attempts += 1
                     mapped = ProviderTransientError(f"{type(exc).__name__}: {exc}", provider=provider_id)
                     final_error = mapped
+                    metrics.record(provider_id, False, (time.monotonic() - ps) * 1000, mapped.code)
                     health.record_failure(mapped.code)
                     error_msg = f"[{provider_id}] unexpected: {exc}"
                     result.errors.append(error_msg)

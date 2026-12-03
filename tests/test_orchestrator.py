@@ -239,6 +239,32 @@ class TestGenerationOrchestrator:
         health = reg.get("test_prov")
         assert health.failures == 1
 
+    def test_metrics_record_success_and_latency(self):
+        from services.generation.metrics import get_metrics_collector
+
+        collector = get_metrics_collector()
+        pid = "metrics_success_prov"
+        before = collector.get(pid).to_dict()["successes"]
+        providers = {pid: ScriptedProvider(pid, ProviderScript().add_success())}
+        GenerationOrchestrator(providers, deadline_seconds=30).run("test", 64, 64, 1, {}, log_cb=lambda m: None)
+        after = collector.get(pid).to_dict()
+        assert after["successes"] == before + 1
+        assert after["success_rate"] == 1.0
+
+    def test_metrics_record_failure_code(self):
+        from services.generation.metrics import get_metrics_collector
+
+        collector = get_metrics_collector()
+        pid = "metrics_failure_prov"
+        before = collector.get(pid).to_dict()["failures"]
+        providers = {pid: ScriptedProvider(pid, ProviderScript().add_transient())}
+        GenerationOrchestrator(providers, retry_policy=RetryPolicy(max_attempts=1), deadline_seconds=30).run(
+            "test", 64, 64, 1, {}, log_cb=lambda m: None
+        )
+        after = collector.get(pid).to_dict()
+        assert after["failures"] == before + 1
+        assert after["last_error"] == "transient"
+
     def test_unhealthy_provider_skipped(self):
         reg = get_health_registry()
         reg.reset()
