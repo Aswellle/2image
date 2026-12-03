@@ -19,6 +19,14 @@ SHA = hashlib.sha256(CONTENT).hexdigest()
 URL = "https://github.com/Aswellle/2image/releases/download/v2.7.0/2image-setup-v2.7.0.exe"
 
 
+@pytest.fixture(autouse=True)
+def _pin_dns(monkeypatch):
+    """Keep tests offline: secure_get pins every host to a fixed public IP."""
+    import services.providers._net as net
+
+    monkeypatch.setattr(net, "resolve_public_ip", lambda host, port=443: "93.184.216.34")
+
+
 def _asset(size=None, sha=None, url=URL):
     return UpdateAsset(
         "2image-setup-v2.7.0.exe", url, len(CONTENT) if size is None else size, SHA if sha is None else sha
@@ -170,11 +178,13 @@ def test_rejects_non_allowlisted_url(tmp_path):
     assert ei.value.code is UpdateErrorCode.MANIFEST_INVALID
 
 
-def test_rejects_redirect_off_allowlist(tmp_path):
-    session = _session(_stream_resp([CONTENT], final_url="https://evil.example/bin"))
-    with pytest.raises(UpdateError) as ei:
-        dl.download_verified(_asset(), tmp_path, session=session)
-    assert ei.value.code is UpdateErrorCode.MANIFEST_INVALID
+def test_download_connects_to_pinned_ip(tmp_path):
+    """下载连接固定到校验过的 IP，Host 仍为原主机名（防 DNS rebinding）。"""
+    session = _session(_stream_resp([CONTENT]))
+    dl.download_verified(_asset(), tmp_path, session=session)
+    call = session.get.call_args
+    assert call.args[0].startswith("https://93.184.216.34/")
+    assert call.kwargs["headers"]["Host"] == "github.com"
 
 
 def test_redirect_hop_is_validated_before_request(tmp_path):

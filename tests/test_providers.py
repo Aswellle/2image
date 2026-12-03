@@ -272,7 +272,7 @@ _NETWORK_FAILURE_CASES = [
 
 
 @pytest.mark.parametrize("module,fn,cfg,method", _NETWORK_FAILURE_CASES, ids=[c[1] for c in _NETWORK_FAILURE_CASES])
-def test_provider_connection_error_not_nameerror(module, fn, cfg, method):
+def test_provider_connection_error_not_nameerror(module, fn, cfg, method, monkeypatch):
     """A network failure must surface as ValueError/RuntimeError/TimeoutError,
     never NameError (which would indicate missing `import requests`).
 
@@ -280,6 +280,8 @@ def test_provider_connection_error_not_nameerror(module, fn, cfg, method):
     各模块导入的 `_get_session` 访问器。"""
     from unittest.mock import MagicMock, patch
 
+    # secure_get 会先解析主机名：固定为公网 IP，避免测试触发真实 DNS
+    monkeypatch.setattr("services.providers._net.resolve_public_ip", lambda host, port=443: "93.184.216.34")
     mod = importlib.import_module(module)
     func = getattr(mod, fn)
     conn_err = _requests.exceptions.ConnectionError("simulated network down")
@@ -334,13 +336,14 @@ def test_safe_get_image_happy_path():
     assert result == b"img"
 
 
-def test_safe_get_image_redirect_to_private_ip_blocked():
+def test_safe_get_image_redirect_to_private_ip_blocked(monkeypatch):
     """Redirect chain that leads to a private IP must be blocked."""
     from unittest.mock import patch
     from services.providers import _net
     from services.providers._net import safe_get_image, SESSION
     from services.generation.errors import ProviderInvalidResponseError
 
+    monkeypatch.setattr(_net, "resolve_public_ip", lambda host, port=443: "93.184.216.34")
     responses = [_make_redirect("https://192.168.1.1/steal.png")]
     with patch.object(_net, "get_session", return_value=SESSION), patch.object(SESSION, "get", side_effect=responses):
         with pytest.raises(ProviderInvalidResponseError, match="[Bb]locked"):
@@ -384,6 +387,7 @@ def test_pollinations_redirect_target_is_validated_before_request(monkeypatch):
     session = MagicMock()
     session.get.side_effect = fake_get
     monkeypatch.setattr(poll, "_get_session", lambda: session)
+    monkeypatch.setattr("services.providers._net.resolve_public_ip", lambda host, port=443: "93.184.216.34")
 
     with pytest.raises(ProviderInvalidResponseError):
         poll._get_checked("https://image.pollinations.ai/prompt/x", {})

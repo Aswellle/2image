@@ -74,6 +74,7 @@ class FakeSession:
     def __init__(self):
         self._queue: list[FakeResponse | Exception] = []
         self.requests: list[dict[str, Any]] = []
+        self.adapters: dict = {}
         self._default_response = FakeResponse(status_code=200, content=b"\x89PNG\r\n")
 
     def enqueue(self, response: FakeResponse | Exception):
@@ -100,7 +101,7 @@ class FakeSession:
         return self._pop()
 
     def mount(self, prefix, adapter):
-        pass  # no-op for fake
+        self.adapters[prefix] = adapter
 
     def close(self):
         pass

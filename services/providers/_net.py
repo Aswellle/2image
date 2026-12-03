@@ -7,6 +7,8 @@ services/providers/_net.py — 共享 HTTP 工具
   get_session()        — 每线程独立 Session（连接池 + HTTP keep-alive）
   SESSION              — 兼容别名（主线程 Session，仅旧代码/测试使用）
   validate_image_url() — 基于 DNS 解析的 SSRF 防护（替代各文件的 _validate_image_url）
+  resolve_public_ip()  — 解析并返回一个已校验的公网 IP（DNS pinning）
+  secure_get()         — 固定解析结果的 GET（防 DNS rebinding）
   safe_error_text()    — 从 API 响应中提取安全错误文本
 """
 
@@ -16,6 +18,7 @@ import threading
 from urllib.parse import urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
 
 # ── Thread-local Session（NET-004）────────────────────────────────
 # requests.Session 并非线程安全（cookie jar / 连接池状态共享），
@@ -68,6 +71,27 @@ def get_session() -> requests.Session:
 SESSION = _new_session()
 
 
+class UnsafeURLError(ValueError):
+    """URL 未通过 SSRF 校验（不可解析、非 HTTPS 或指向非公网地址）。"""
+
+
+def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """IP 是否属于可公开访问的地址段（含 IPv4-mapped IPv6 归一化）。"""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+        # is_global 覆盖 CGNAT 100.64.0.0/10 等非公网段：
+        # 这些地址在 Python 的 is_private 里仍是 False。
+        or not ip.is_global
+    )
+
+
 def validate_image_url(url: str) -> bool:
     """
     SSRF 防护：验证图片 URL 是否安全可下载。
@@ -86,6 +110,9 @@ def validate_image_url(url: str) -> bool:
     - metadata.google.internal 等可解析到内网的 DNS 名称
     - IPv4-mapped IPv6（::ffff:169.254.169.254）
     - 无法解析的主机名（fail-closed）
+
+    注意：本函数只做「解析时刻」校验，解析与真正连接之间仍有 DNS
+    rebinding 窗口；下载请使用 secure_get()，它会把连接固定到校验过的 IP。
     """
     try:
         parsed = urlparse(url)
@@ -98,25 +125,126 @@ def validate_image_url(url: str) -> bool:
         except socket.gaierror:
             return False  # 无法解析 → 拒绝
         for *_, sockaddr in infos:
-            ip = ipaddress.ip_address(sockaddr[0])
-            # 处理 IPv4-mapped IPv6（::ffff:169.254.x.x）
-            if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-                ip = ip.ipv4_mapped
-            if (
-                ip.is_private
-                or ip.is_loopback
-                or ip.is_link_local
-                or ip.is_reserved
-                or ip.is_multicast
-                or ip.is_unspecified
-                # is_global 覆盖 CGNAT 100.64.0.0/10 等非公网段：
-                # 这些地址在 Python 的 is_private 里仍是 False。
-                or not ip.is_global
-            ):
+            if not _is_public_ip(ipaddress.ip_address(sockaddr[0])):
                 return False
     except Exception:
         return False  # 任何解析异常都拒绝（fail-closed）
     return True
+
+
+def resolve_public_ip(host: str, port: int = 443) -> str:
+    """解析主机名并返回一个已校验的公网 IP。
+
+    所有解析结果都必须是公网地址（任一结果指向内网即拒绝）；返回第一个
+    结果供调用方固定连接。解析失败或结果不安全时抛 ``UnsafeURLError``。
+    """
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        raise UnsafeURLError(f"无法解析主机名: {host}") from exc
+    if not infos:
+        raise UnsafeURLError(f"主机名无解析结果: {host}")
+    addresses = []
+    for *_, sockaddr in infos:
+        ip = ipaddress.ip_address(sockaddr[0])
+        if not _is_public_ip(ip):
+            raise UnsafeURLError(f"主机名解析到非公网地址: {host} -> {sockaddr[0]}")
+        addresses.append(ip)
+    # 优先 IPv4：避免在无 IPv6 出口的机器上固定到不可达的 AAAA
+    preferred = [ip for ip in addresses if ip.version == 4] or addresses
+    return str(preferred[0])
+
+
+class _PinnedHTTPSAdapter(HTTPAdapter):
+    """连接到固定 IP，但用原主机名做 Host/SNI/证书校验的适配器。"""
+
+    def __init__(self, server_hostname: str) -> None:
+        self._server_hostname = server_hostname
+        super().__init__()
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs["server_hostname"] = self._server_hostname
+        kwargs["assert_hostname"] = self._server_hostname
+        super().init_poolmanager(*args, **kwargs)
+
+
+def _pinned_netloc(ip: str, port: int) -> str:
+    host = f"[{ip}]" if ":" in ip else ip
+    return host if port == 443 else f"{host}:{port}"
+
+
+def secure_get(session: requests.Session, url: str, **kwargs):
+    """GET with DNS pinning（防 DNS rebinding）。
+
+    解析一次主机名并把所有解析结果校验为公网地址，然后让请求直接连接
+    该 IP；URL 的 Host 头与 TLS SNI/证书校验仍使用原主机名。这样即使
+    解析与连接之间 DNS 被改写，也不会连到内网地址。
+
+    非 HTTPS、带用户信息或解析到非公网地址时抛 ``UnsafeURLError``。
+    固定连接按 IP 挂载临时适配器，响应关闭后恢复原适配器。重定向始终
+    关闭（``allow_redirects=False``），由调用方逐跳校验后重新固定。
+    """
+    kwargs["allow_redirects"] = False
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise UnsafeURLError(f"仅允许 HTTPS URL: {url[:100]}")
+    if parsed.username or parsed.password:
+        raise UnsafeURLError("URL 不允许携带用户信息")
+    host = parsed.hostname
+    port = parsed.port or 443
+    try:
+        ipaddress.ip_address(host)
+        literal_ip = True
+    except ValueError:
+        literal_ip = False
+    if literal_ip:
+        # 字面 IP 不存在 rebinding 窗口，按既有规则校验后直接请求
+        if not validate_image_url(url):
+            raise UnsafeURLError(f"URL 未通过安全检查: {url[:100]}")
+        return session.get(url, **kwargs)
+
+    ip = resolve_public_ip(host, port)
+    netloc = _pinned_netloc(ip, port)
+    pinned_url = parsed._replace(netloc=netloc).geturl()
+    ascii_host = host
+    try:
+        ascii_host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        pass
+    headers = dict(kwargs.pop("headers", {}) or {})
+    headers["Host"] = ascii_host if port == 443 else f"{ascii_host}:{port}"
+
+    key = f"https://{netloc}"
+    adapter = _PinnedHTTPSAdapter(ascii_host)
+    previous = session.adapters.get(key)
+    session.mount(key, adapter)
+
+    def _restore():
+        if previous is None:
+            session.adapters.pop(key, None)
+        else:
+            session.mount(key, previous)
+
+    try:
+        resp = session.get(pinned_url, headers=headers, **kwargs)
+    except Exception:
+        _restore()
+        raise
+    # 调用方（重定向/白名单/日志）继续按原始 URL 处理
+    resp.url = url
+    if not kwargs.get("stream"):
+        _restore()  # 非流式响应已读完，可立即恢复适配器
+    else:
+        original_close = resp.close
+
+        def _close():
+            try:
+                original_close()
+            finally:
+                _restore()
+
+        resp.close = _close
+    return resp
 
 
 def safe_get_image(url: str, timeout: int = 60) -> bytes:

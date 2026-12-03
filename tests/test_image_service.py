@@ -78,7 +78,7 @@ def test_bounded_download_tolerates_malformed_content_length():
 
     session = FakeSession()
     session.enqueue(FakeResponse(status_code=200, content=b"png-bytes", headers={"Content-Length": "not-a-number"}))
-    with patch("services.generation.downloader.validate_image_url", return_value=True):
+    with patch("services.providers._net.resolve_public_ip", return_value="93.184.216.34"):
         data = bounded_download("https://example.com/img.png", session=session)
     assert data == b"png-bytes"
 

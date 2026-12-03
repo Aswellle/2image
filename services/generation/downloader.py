@@ -24,7 +24,7 @@ from services.generation.errors import (
     ProviderPayloadTooLargeError,
     ProviderTransientError,
 )
-from services.providers._net import validate_image_url
+from services.providers._net import UnsafeURLError, get_session, secure_get
 
 log = logging.getLogger(__name__)
 
@@ -63,10 +63,7 @@ def bounded_download(
     if allowed_types is None:
         allowed_types = ALLOWED_IMAGE_TYPES
 
-    if not validate_image_url(url):
-        raise ProviderInvalidResponseError(f"Blocked unsafe image URL: {url[:100]}")
-
-    sess = session or requests
+    sess = session or get_session()
 
     try:
         resp = _follow_redirects(sess, url, token, deadline)
@@ -133,7 +130,7 @@ def _follow_redirects(
     token: CancellationToken | None,
     deadline: Deadline | None,
 ):
-    """Follow redirects with SSRF validation at each hop."""
+    """Follow redirects with per-hop SSRF validation and DNS pinning."""
     current_url = url
     for hop in range(MAX_REDIRECT_HOPS + 1):
         if token:
@@ -141,15 +138,16 @@ def _follow_redirects(
         if deadline:
             deadline.assert_alive()
 
-        if not validate_image_url(current_url):
-            raise ProviderInvalidResponseError(f"Redirect to unsafe URL blocked: {current_url[:100]}")
-
-        resp = session.get(
-            current_url,
-            stream=True,
-            timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
-            allow_redirects=False,
-        )
+        try:
+            resp = secure_get(
+                session,
+                current_url,
+                stream=True,
+                timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
+                allow_redirects=False,
+            )
+        except UnsafeURLError as exc:
+            raise ProviderInvalidResponseError(f"Redirect to unsafe URL blocked: {current_url[:100]}") from exc
 
         if not (300 <= resp.status_code < 400):
             return resp

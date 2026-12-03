@@ -27,6 +27,7 @@ import requests
 
 from services.generation.cancellation import CancellationToken
 from services.generation.errors import GenerationCancelled
+from services.providers._net import UnsafeURLError, secure_get
 
 from services.updater.errors import (
     ChecksumMismatchError,
@@ -160,11 +161,12 @@ def download_verified(
 
 
 def _open_verified(session: requests.Session, url: str, token: CancellationToken | None):
-    """Open ``url`` with per-hop redirect validation.
+    """Open ``url`` with per-hop redirect validation and DNS pinning.
 
     ``requests`` 的自动重定向会先请求 Location 再返回，调用方只能事后
     校验最终 URL；中间跳因此可以短暂访问白名单之外的地址。这里逐跳
-    关闭自动重定向，每一跳请求前都检查 allowlist。
+    关闭自动重定向，每一跳请求前检查 allowlist，并把连接固定到校验过
+    的公网 IP（防 DNS rebinding）。
     """
     current = url
     for _ in range(MAX_REDIRECTS + 1):
@@ -172,12 +174,16 @@ def _open_verified(session: requests.Session, url: str, token: CancellationToken
             token.throw_if_cancelled()
         if not _url_allowed(current):
             raise UpdateError(UpdateErrorCode.MANIFEST_INVALID, f"redirect target not allowed: {current!r}")
-        resp = session.get(
-            current,
-            stream=True,
-            timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
-            allow_redirects=False,
-        )
+        try:
+            resp = secure_get(
+                session,
+                current,
+                stream=True,
+                timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
+                allow_redirects=False,
+            )
+        except UnsafeURLError as exc:
+            raise UpdateError(UpdateErrorCode.MANIFEST_INVALID, f"unsafe download URL: {current!r}") from exc
         if not (300 <= resp.status_code < 400):
             return resp
         location = resp.headers.get("Location")

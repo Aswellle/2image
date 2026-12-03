@@ -34,7 +34,9 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import (
+    UnsafeURLError as _UnsafeURLError,
     get_session as _get_session,
+    secure_get as _secure_get,
     validate_image_url as _validate_image_url,
     read_bounded as _read_bounded,
 )
@@ -64,18 +66,24 @@ _MAX_REDIRECTS = 5
 
 
 def _get_checked(url: str, params: dict | None):
-    """GET with per-hop redirect validation.
+    """GET with per-hop redirect validation and DNS pinning.
 
     ``allow_redirects=True`` 会先把请求打到重定向目标、之后才校验最终
-    URL，中间跳可以短暂访问内网地址。这里关闭自动重定向，每个重定向
-    目标都在发起请求前过 SSRF 校验。
+    URL，中间跳可以短暂访问内网地址。这里关闭自动重定向，每一跳都先
+    解析并把连接固定到校验过的公网 IP（防 DNS rebinding）。
     """
     current = url
-    for hop in range(_MAX_REDIRECTS + 1):
-        # 首跳 URL 由本模块的常量拼接而成；只有重定向目标需要额外校验
-        if hop and not _validate_image_url(current):
-            raise ProviderInvalidResponseError(f"Pollinations 重定向到不安全地址: {current[:100]}")
-        resp = _get_session().get(current, params=params, timeout=_TIMEOUT, allow_redirects=False)
+    for _ in range(_MAX_REDIRECTS + 1):
+        try:
+            resp = _secure_get(
+                _get_session(),
+                current,
+                params=params,
+                timeout=_TIMEOUT,
+                allow_redirects=False,
+            )
+        except _UnsafeURLError as exc:
+            raise ProviderInvalidResponseError(f"Pollinations 地址未通过安全校验: {current[:100]}") from exc
         params = None  # query 只对首个 URL 生效，重定向目标自带参数
         if not (300 <= resp.status_code < 400):
             return resp
