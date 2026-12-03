@@ -334,7 +334,7 @@ Current language is module-global (`_current_lang`). Log messages and provider n
 1. Template ID → scene mapping (`_TEMPLATE_SCENE`)
 2. Keyword detection → scene mapping (`_KEYWORD_RULES`; `social_media` 也有中英关键词)
 3. Scene → provider priority list (`_ROUTES`)
-4. Availability: `pollinations_enabled`、可选 Key、`MULTI_KEY_PROVIDERS` 全凭证、付费 opt-in、日预算
+4. Availability: `pollinations_enabled`、可选 Key、`MULTI_KEY_PROVIDERS` 全凭证、付费 opt-in、付费日预算、免费档超额日预算（`free_overage_daily_budget_usd`，默认 0 = 不启用）
 5. Health-aware demotion (`_demote_unhealthy`)
 
 Callers: `GenerationController`（单图 + 批量变体）与 `QueuePanel._order_for_item`（队列自动档在执行时路由）。PromptWizard 通过 `MainContent.set_template_id()` 登记模板 ID，提示词文本与登记快照不一致时自动清除。`require_img2img=True` 时只保留 `IMG2IMG_PROVIDERS`，图生图兜底不会落到纯文生图接口。
@@ -407,7 +407,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 ## Testing & QA
 
 - **Framework**: pytest（CI 矩阵 3.11/3.12 双版本 + coverage 上报）
-- **Test count**: 944 items across 68 test files（`pytest tests/` 全量约 7 分钟）
+- **Test count**: 937 items across 67 test files（`pytest tests/` 全量约 7 分钟）
 - **GUI**: 真实 Tk 会话级共享 root（`tk_session_root`），App 以 Toplevel 承载——规避 Windows 下反复创建/销毁解释器的 Tcl 崩溃
 
 ### Test Layout
@@ -415,7 +415,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |Area|Files|What it covers|
 |---|---|---|
 |Data|`test_repository.py`, `test_search.py`, `test_file_ownership.py`|CRUD、FTS5 搜索、标签、路径穿越防护|
-|Generation|`test_orchestrator.py`, `test_router.py`, `test_budget.py`, `test_job_queue.py`, `test_metrics.py`, `test_integration_orchestrator_e2e.py`|编排状态机、场景路由、预算、取消/超时/重试|
+|Generation|`test_orchestrator.py`, `test_router.py`, `test_budget.py`, `test_metrics.py`, `test_integration_orchestrator_e2e.py`|编排状态机、场景路由、预算（付费桶 + 免费档超额桶）、取消/超时/重试|
 |Updater|`tests/updater/test_version.py`, `test_manifest.py`, `test_downloader.py`, `test_state.py`, `test_installer.py`, `test_updater_script.py`|SemVer 矩阵、清单校验、下载完整性门禁、状态机/确认标记、静默安装参数、独立更新器回滚|
 |Providers|`test_providers.py`, `test_provider_contract.py`, `test_provider_contract2.py`, `test_new_providers.py`, `test_adapter.py`|契约签名、Key 守卫、SSRF、错误映射|
 |UI|`test_protocol_compliance.py`, `test_sidebar_ux.py`, `test_app_layout.py`, `test_language.py`, `test_thumbnail.py`, `test_toast.py` 等|协议一致性 AST 护栏、交互回归、缩略图管线、i18n|

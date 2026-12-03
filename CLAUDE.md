@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pip install -r requirements.txt
 python main.py
 
-# Tests (pytest; 944 tests across 68 test files, ~7 min full run)
+# Tests (pytest; 937 tests across 67 test files, ~7 min full run)
 pytest tests/ -v --tb=short
 pytest tests/test_providers.py -v
 pytest tests/test_providers.py::test_gemini_missing_key_raises_valueerror -v
@@ -140,7 +140,7 @@ All user data lives in `~/2image/` (`config/settings.py::APP_DIR`), not the lega
 Two config subtleties:
 
 - **`variant_quality` vs `variant_hq`.** `DEFAULT_CONFIG` stores `variant_quality: "high" | "standard"`. Providers read `cfg["variant_hq"]`; `ui/batch_panel.py` injects that transient flag into a copy of the config when quality is `high`. Do not add `variant_hq` to `DEFAULT_CONFIG` — it is a per-request marker, not a setting.
-- **Paid safety.** `paid_auto_opt_in` (default `False`) gates whether paid/commercial providers may appear in *automatic* routing at all; `paid_daily_budget_usd` (default 2.0, `0` = unlimited) additionally removes them once estimated spend is reached. Explicit user selection bypasses auto-routing but is still blocked by the budget check in `GenerationController._precheck_provider`.
+- **Paid safety.** `paid_auto_opt_in` (default `False`) gates whether paid/commercial providers may appear in *automatic* routing at all; `paid_daily_budget_usd` (default 2.0, `0` = unlimited) additionally removes them once estimated spend is reached. Explicit user selection bypasses auto-routing but is still blocked by the budget check in `GenerationController._precheck_provider`. Free-tier providers that can bill after their quota (`OVERAGE_PROVIDERS` in `services/generation/budget.py`) use a separate bucket, `free_overage_daily_budget_usd` (default `0` = disabled); when enabled, exhausting it removes only those providers from auto routing.
 
 `data/repository.py` uses a thread-local SQLite connection (WAL, `busy_timeout`), versioned migrations via `_MIGRATIONS`, and `ALTER TABLE` backfills for older schemas. Deleting an image must go through `data/file_ownership.safe_owned_image_path()`.
 
