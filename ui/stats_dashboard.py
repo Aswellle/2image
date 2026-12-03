@@ -3,6 +3,7 @@ ui/stats_dashboard.py — 统计仪表板
 """
 
 import os
+import threading
 
 import tkinter as tk
 from tkinter import ttk
@@ -230,8 +231,10 @@ class StatsDashboard:
             row = tk.Frame(fr, bg=C["panel"])
             row.pack(fill="x", padx=14, pady=8)
             tk.Label(row, text=f"{icon}  {text}", font=F["h2"], bg=C["panel"], fg=TXT).pack(side="left")
-            if sub:
-                tk.Label(row, text=sub, font=F["small_i"], bg=C["panel"], fg=SUB).pack(side="left", padx=10)
+            # 始终创建副标题 Label：后台查询完成后可就地回填（连续天数等）
+            sub_lbl = tk.Label(row, text=sub, font=F["small_i"], bg=C["panel"], fg=SUB)
+            sub_lbl.pack(side="left", padx=10)
+            return sub_lbl
 
         # ════════════════════════════════════════════════════════
         #   ① 汇总数字卡片（容器 + 可重绘函数，供就地刷新复用）
@@ -341,12 +344,10 @@ class StatsDashboard:
                 tip_win[0] = None
 
         # ── 绘制热力图 ──────────────────────────────────────────
-        def _draw_heatmap(year: int):
+        def _draw_heatmap(year: int, heatmap_data: dict, ystats: dict):
             hmap_cv.delete("all")
             _hide_tip()
 
-            heatmap_data = get_year_heatmap(year)
-            ystats = get_year_stats(year)
             total_year = ystats["total"]
 
             # 更新年份标签
@@ -485,13 +486,16 @@ class StatsDashboard:
 
         # 年份按钮组（右侧面板；每次重建重查可用年份，就地刷新后新年份即时可见）
         _sel_year = [datetime.now().year]
+        _years_cache: list[int] = []
 
-        def _build_year_buttons():
+        def _build_year_buttons(years: list[int] | None = None):
+            if years is not None:
+                _years_cache[:] = years
             for w in right_rail.winfo_children():
                 w.destroy()
             tk.Label(right_rail, text=_("stats_year"), font=F["small_b"], bg=C["empty"], fg=SUB, pady=10).pack(fill="x")
             tk.Frame(right_rail, bg=BORDER, height=1).pack(fill="x")
-            for yr in get_available_years():
+            for yr in _years_cache:
                 is_sel = yr == _sel_year[0]
                 btn = tk.Button(
                     right_rail,
@@ -510,17 +514,15 @@ class StatsDashboard:
 
         def _select_year(yr: int):
             _sel_year[0] = yr
-            _build_year_buttons()
-            _draw_heatmap(yr)
+            _build_year_buttons()  # 仅切换选中态，年份列表用缓存
+            _load_stats(full=False, year=yr)
 
         _build_year_buttons()
-        hmap_cv_host.after(80, lambda: _draw_heatmap(_sel_year[0]))
 
         # ════════════════════════════════════════════════════════
         #   ②½ 近 7 天趋势柱状图 + 连续生成天数
         # ════════════════════════════════════════════════════════
-        streak = get_generation_streak()
-        _sec_title("📊", _("stats_daily_title"), _("stats_streak", n=streak) if streak >= 2 else "")
+        daily_sub_lbl = _sec_title("📊", _("stats_daily_title"), "")
         daily_host = tk.Frame(inner, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
         daily_host.pack(fill="x", padx=PX, pady=(8, 0))
         DAILY_W, DAILY_H = 342, 122
@@ -652,10 +654,9 @@ class StatsDashboard:
         def _fmt_usd(v: float) -> str:
             return f"${v:.2f}"
 
-        def _render_cost():
+        def _render_cost(est: dict):
             for w in cost_f.winfo_children():
                 w.destroy()
-            est = estimate_history_cost()
             spent = spent_today(self.app.cfg)
             limit = daily_budget(self.app.cfg)
 
@@ -793,28 +794,91 @@ class StatsDashboard:
                     anchor="w",
                 ).pack(side="left", padx=8)
 
-        # ── 就地刷新：重读数据重绘全部动态区，窗口/滚动位置/年份选择保留 ──
-        def _refresh_all():
-            try:
-                fresh = get_stats()
-                self._upd_lbl.config(text=_("stats_updated_at", time=datetime.now().strftime("%H:%M:%S")))
-                _render_summary(fresh)
-                _render_daily(fresh)
-                _render_providers(fresh)
-                _render_cost()
-                _render_tags(fresh)
-                _build_year_buttons()
-                _draw_heatmap(_sel_year[0])
-            except Exception as exc:
-                # 刷新按钮是显式操作：失败要给出回执，不能静默无反应
-                self.app._toast(_("stats_refresh_failed", err=str(exc)[:120]), "error")
+        # ── 后台加载：大历史量下 get_stats / streak / heatmap 会扫描全表，
+        #    主线程只负责渲染；generation 计数丢弃过期结果（刷新/切年竞态）。
+        _stats_gen = [0]
 
-        stats = get_stats()
-        _render_summary(stats)
-        _render_daily(stats)
-        _render_providers(stats)
-        _render_cost()
-        _render_tags(stats)
+        def _set_streak(streak: int):
+            daily_sub_lbl.config(text=_("stats_streak", n=streak) if streak >= 2 else "")
+
+        def _apply_stats(bundle: dict, year: int, full: bool):
+            if full:
+                stats = bundle["stats"]
+                _render_summary(stats)
+                _render_daily(stats)
+                _render_providers(stats)
+                _render_tags(stats)
+                _render_cost(bundle["cost"])
+                _build_year_buttons(bundle["years"])
+                _set_streak(bundle["streak"])
+                self._upd_lbl.config(text=_("stats_updated_at", time=datetime.now().strftime("%H:%M:%S")))
+            _draw_heatmap(year, bundle["heatmap"], bundle["year_stats"])
+
+        def _load_stats(full: bool = True, year: int | None = None):
+            target_year = _sel_year[0] if year is None else year
+            _stats_gen[0] += 1
+            gen = _stats_gen[0]
+
+            def _query():
+                bundle = {
+                    "heatmap": get_year_heatmap(target_year),
+                    "year_stats": get_year_stats(target_year),
+                }
+                if full:
+                    bundle.update(
+                        stats=get_stats(),
+                        streak=get_generation_streak(),
+                        years=get_available_years(),
+                        cost=estimate_history_cost(),
+                    )
+                return bundle
+
+            def _worker():
+                try:
+                    bundle = _query()
+                except Exception as exc:
+                    err_text = str(exc)[:120]  # except 块结束后 exc 会被删除
+
+                    def _fail():
+                        if gen != _stats_gen[0]:
+                            return
+                        try:
+                            if not win.winfo_exists():
+                                return
+                        except tk.TclError:
+                            return
+                        # 刷新/首次加载失败都要有回执，不能静默无反应
+                        self.app._toast(_("stats_refresh_failed", err=err_text), "error")
+
+                    try:
+                        win.after(0, _fail)
+                    except (tk.TclError, RuntimeError):
+                        # 窗口已销毁 / 解释器不在 mainloop（测试收尾）时丢弃回执
+                        pass
+                    return
+
+                def _apply():
+                    if gen != _stats_gen[0]:
+                        return  # 已有更新的加载请求，本次结果作废
+                    try:
+                        if not win.winfo_exists():
+                            return
+                    except tk.TclError:
+                        return
+                    _apply_stats(bundle, target_year, full)
+
+                try:
+                    win.after(0, _apply)
+                except (tk.TclError, RuntimeError):
+                    pass
+
+            threading.Thread(target=_worker, daemon=True, name="stats-load").start()
+
+        # ── 就地刷新：后台重读数据重绘全部动态区，窗口/滚动位置/年份选择保留 ──
+        def _refresh_all():
+            _load_stats(full=True)
+
+        _load_stats(full=True)
 
     # ── 单例代理：App._show_stats 以窗口语义管理本实例 ─────────
     def winfo_exists(self) -> bool:

@@ -1,6 +1,7 @@
 """E2E 旅程：统计看板全交互（卡片/切年/刷新/导出/分享图）。"""
 
 from datetime import datetime
+import threading
 
 import pytest
 import tkinter as tk
@@ -31,9 +32,10 @@ def stats(e2e):
     # 往年一条：让「切年」路径有第二个年份可选（否则用例恒 skip）
     _insert_entry_at(f"{datetime.now().year - 1}-06-15 12:00:00")
     e2e.app._show_stats()
-    e2e.pump(8)
     sd = e2e.app._stats_win
     assert sd is not None and sd.winfo_exists()
+    # 统计查询在后台线程执行：等首次加载回填完成（年份按钮构建）再交给用例
+    assert e2e.wait_until(lambda: bool(driver.find_buttons(sd.win, str(datetime.now().year))), timeout_ms=8000)
     yield sd
     # bind_all 是进程级注册：直接 destroy 会留下指向已销毁画布的滚轮处理器
     for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
@@ -110,21 +112,30 @@ def test_year_switch_redraws(stats, e2e):
     btn = _find_year_btn(stats.win, str(target))
     assert btn is not None
     btn.invoke()
-    e2e.pump(8)
-    assert str(target) in str(year_lbl.cget("text"))
+    assert e2e.wait_until(lambda: str(target) in str(year_lbl.cget("text")), timeout_ms=5000)
 
 
-def test_refresh_keeps_instance_and_updates(stats, e2e):
+def test_refresh_keeps_instance_and_updates(stats, e2e, monkeypatch):
     """刷新按钮：就地重绘（同一窗口实例）+ 更新时间刷新。"""
+    import ui.stats_dashboard as sd_mod
+
+    called = threading.Event()
+    original = sd_mod.get_stats
+
+    def wrapped():
+        called.set()
+        return original()
+
+    monkeypatch.setattr(sd_mod, "get_stats", wrapped)
 
     same_win = stats.win
     refresh_btn = driver.find_buttons(stats.win, "刷新")
     assert refresh_btn
     refresh_btn[0].invoke()
-    e2e.pump(8)
+    assert called.wait(3.0), "刷新未触发后台统计查询"
+    assert e2e.wait_until(lambda: "更新于" in str(stats._upd_lbl.cget("text")), timeout_ms=5000)
     # 就地刷新：同一窗口实例存活、更新时间标签保持格式
     assert stats.win is same_win and stats.win.winfo_exists()
-    assert "更新于" in str(stats._upd_lbl.cget("text"))
 
 
 def test_provider_bars_rendered(stats):
@@ -175,13 +186,17 @@ def test_refresh_failure_reports_toast_and_keeps_window(stats, e2e, monkeypatch)
     """刷新失败：给出 toast 回执，窗口保持存活（不得静默无反应）。"""
     import ui.stats_dashboard as sd_mod
 
+    called = threading.Event()
+
     def _boom():
+        called.set()
         raise RuntimeError("db locked")
 
     monkeypatch.setattr(sd_mod, "get_stats", _boom)
     refresh_btn = driver.find_buttons(stats.win, "刷新")
     assert refresh_btn
     refresh_btn[0].invoke()
+    assert called.wait(3.0)
     e2e.pump()
 
     assert stats.win.winfo_exists()

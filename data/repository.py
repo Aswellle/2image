@@ -25,7 +25,8 @@ _thread_local = threading.local()
 
 def _conn() -> sqlite3.Connection:
     if not hasattr(_thread_local, "conn"):
-        conn = sqlite3.connect(DB_FILE, check_same_thread=True, timeout=10)
+        # 测试用共享缓存内存库以 file: URI 形式传入，需要 uri=True
+        conn = sqlite3.connect(DB_FILE, check_same_thread=True, timeout=10, uri=str(DB_FILE).startswith("file:"))
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
@@ -750,9 +751,16 @@ _test_db_path: str = None
 
 def _set_test_db(path: str = ":memory:") -> None:
     """切换到测试数据库（仅用于单元测试）。
-    调用后需重置 _thread_local 连接。
+
+    ``:memory:`` 会转换为共享缓存 URI：同进程内所有线程（例如统计看板
+    的后台加载线程）看到同一个内存库。每次调用生成独立名字，避免测试
+    之间串数据。
     """
     global DB_FILE, _test_db_path
+    if path == ":memory:":
+        import uuid
+
+        path = f"file:2image_test_{uuid.uuid4().hex}?mode=memory&cache=shared"
     _test_db_path = path
     DB_FILE = path
     # 重置所有线程的数据库连接
