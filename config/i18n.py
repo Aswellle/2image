@@ -393,8 +393,12 @@ STRINGS = {
         "en": "Daily budget exhausted",
     },
     "dlg_budget_exhausted_body": {
-        "zh-CN": "今日付费估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请调高「paid_daily_budget_usd」设置。",
-        "en": 'Today\'s estimated paid spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the "paid_daily_budget_usd" setting.',
+        "zh-CN": "今日付费估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请在「💎 付费接口配置 → 自动路由与付费预算」中调高日预算。",
+        "en": "Today's estimated paid spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the daily budget in Paid API Setup → Auto routing & paid budget.",
+    },
+    "dlg_task_busy_body": {
+        "zh-CN": "已有生成任务正在进行，请等待完成或先取消后再试。",
+        "en": "Another generation task is still running. Wait for it to finish or cancel it first.",
     },
     "dlg_need_config_title": {
         "zh-CN": "需要配置",
@@ -508,6 +512,10 @@ STRINGS = {
         "zh-CN": "词库导出失败：{err}",
         "en": "Failed to export phrase library: {err}",
     },
+    "phrase_save_failed": {
+        "zh-CN": "保存词条失败：{err}",
+        "en": "Failed to save phrase: {err}",
+    },
     "dlg_err_body": {
         "zh-CN": "{err}",
         "en": "{err}",
@@ -543,6 +551,10 @@ STRINGS = {
     "dlg_confirm_clear_n_body": {
         "zh-CN": "将永久删除全部 {n} 条历史记录，此操作不可撤销。\n磁盘上的图片文件会保留。",
         "en": "Permanently delete all {n} history records? This cannot be undone.\nImage files on disk are kept.",
+    },
+    "dlg_delete_failed": {
+        "zh-CN": "删除失败：{err}",
+        "en": "Delete failed: {err}",
     },
     "dlg_queue_empty_prompt": {
         "zh-CN": "请先在主输入框填写提示词",
@@ -1310,8 +1322,16 @@ STRINGS = {
         "en": "Save Crop As",
     },
     "viewer_saved_as": {
-        "zh-CN": "另存: {name}",
+        "zh-CN": "已另存为：{name}",
         "en": "Saved as: {name}",
+    },
+    "viewer_save_failed": {
+        "zh-CN": "保存图片失败：{err}",
+        "en": "Failed to save image: {err}",
+    },
+    "export_failed": {
+        "zh-CN": "导出失败：{err}",
+        "en": "Export failed: {err}",
     },
     "viewer_save_success": {
         "zh-CN": "保存成功",
@@ -1435,6 +1455,14 @@ STRINGS = {
     "i2i_no_providers": {
         "zh-CN": "⚠ 暂无可用图生图接口，请先配置密钥",
         "en": "⚠ No image-to-image providers available, please configure keys first",
+    },
+    "i2i_no_available_body": {
+        "zh-CN": "暂无可用图生图接口：请先在配置向导中填写支持图生图的接口密钥；若只配置了付费接口，还需在「付费接口配置 → 自动路由与付费预算」中开启付费 opt-in。",
+        "en": "No img2img provider is available: configure a key for an img2img-capable provider first; if you only configured paid providers, also enable the paid opt-in under Paid API Setup → Auto routing & paid budget.",
+    },
+    "err_no_available_providers": {
+        "zh-CN": "没有可用的生图接口：请先在配置向导中填写至少一个接口的密钥，或在免费配置中启用 Pollinations。",
+        "en": "No usable image provider: configure at least one provider key, or enable Pollinations in the free settings.",
     },
     "i2i_available_providers": {
         "zh-CN": "✓ 可用接口 ({n})",
@@ -2262,8 +2290,8 @@ STRINGS = {
         "en": "• I2I: Seedream 5.x native reference editing (auto in I2I mode)",
     },
     "wizard_paid_ark_info_4": {
-        "zh-CN": "• 支持 watermark 开关；具体版本可在下方「模型」下拉中切换",
-        "en": "• watermark toggle supported; switch versions in the model dropdown below",
+        "zh-CN": "• 默认关闭水印；具体版本可在下方「模型」下拉中切换",
+        "en": "• Watermark is off by default; switch versions in the model dropdown below",
     },
     "wizard_paid_ark_info_5": {
         "zh-CN": "• 新用户赠送试用额度，按生成张数计费",
@@ -2374,6 +2402,10 @@ STRINGS = {
         "zh-CN": "Ideogram API Key:",
         "en": "Ideogram API Key:",
     },
+    "wizard_paid_ideogram_speed_label": {
+        "zh-CN": "渲染速度:",
+        "en": "Rendering speed:",
+    },
     "wizard_paid_ideogram_register_btn": {
         "zh-CN": "🌐 注册 Ideogram",
         "en": "🌐 Sign up Ideogram",
@@ -2395,8 +2427,8 @@ STRINGS = {
         "en": "• Text-to-image via fal-ai/flux-2-pro, up to 4MP photoreal output",
     },
     "wizard_paid_fal_info_2": {
-        "zh-CN": "• 图生图走 /edit 端点（image_urls 指令式编辑，最多 8 张参考图）",
-        "en": "• I2I uses the /edit endpoint (instruction editing via image_urls, up to 8 references)",
+        "zh-CN": "• 图生图走 /edit 端点（image_urls 指令式编辑；端点最多支持 8 张，当前应用传 1 张参考图）",
+        "en": "• I2I uses the /edit endpoint (instruction editing via image_urls; the endpoint accepts up to 8, the app currently sends 1 reference)",
     },
     "wizard_paid_fal_info_3": {
         "zh-CN": "• 已在智能路由「产品图 / 电商」场景中作为首选接口",
@@ -2508,20 +2540,24 @@ STRINGS = {
         "en": "Allow Auto mode to use configured paid / commercial APIs",
     },
     "wizard_paid_routing_opt_in_hint": {
-        "zh-CN": "关闭（默认）时自动模式只走免费接口；开启后，非场景提示词也会在免费接口之后尝试付费 / 商业接口。在下拉框中显式选择付费接口不受此限制",
-        "en": "Off by default: Auto only uses free APIs. When enabled, prompts without a matched scene also try paid / commercial APIs after the free ones. Explicitly selecting a paid provider in the dropdown is unaffected.",
+        "zh-CN": "关闭（默认）时自动模式只走免费接口；开启后，非场景提示词也会在免费接口之后尝试付费 / 商业接口。在下拉框中显式选择付费接口不受此限制（但仍受日预算约束）",
+        "en": "Off by default: Auto only uses free APIs. When enabled, prompts without a matched scene also try paid / commercial APIs after the free ones. Explicitly selecting a paid provider in the dropdown is unaffected (but still subject to the daily budget).",
     },
     "wizard_paid_budget_label": {
         "zh-CN": "付费日预算（USD）:",
         "en": "Daily paid budget (USD):",
     },
     "wizard_paid_budget_hint": {
-        "zh-CN": "当日估算消耗达到上限后，自动路由剔除付费接口；0 = 不限",
-        "en": "Once today's estimated spend reaches the limit, Auto drops paid APIs; 0 = unlimited",
+        "zh-CN": "当日估算消耗达到上限后，自动路由剔除付费接口，显式选择付费接口也会被拦截；0 = 不限",
+        "en": "Once today's estimated spend reaches the limit, Auto drops paid APIs and explicit paid requests are blocked too; 0 = unlimited",
     },
     "wizard_paid_budget_invalid": {
         "zh-CN": "付费日预算必须是 ≥ 0 的数字（0 表示不限）",
         "en": "The daily paid budget must be a number ≥ 0 (0 = unlimited)",
+    },
+    "wizard_save_failed": {
+        "zh-CN": "保存配置失败：{err}",
+        "en": "Failed to save configuration: {err}",
     },
     # ── 提示词向导 Pro 版 ────────────────────────────────────
     "wizard_pro_suffix": {
@@ -3504,8 +3540,8 @@ STRINGS = {
         "en": "🆓 Free tier · no credit card · img2img supported",
     },
     "wz_gm_info1": {
-        "zh-CN": "• Google Nano Banana 系列图像模型（2.1 / 2 Lite / Pro 可切换），免费额度",
-        "en": "• Google Nano Banana image models (2.1 / 2 Lite / Pro switchable) with a free tier",
+        "zh-CN": "• Google Nano Banana 系列图像模型（2.1 / 2 / 2 Lite / Pro / v1 可切换），免费额度",
+        "en": "• Google Nano Banana image models (2.1 / 2 / 2 Lite / Pro / v1 switchable) with a free tier",
     },
     "wz_gm_info2": {
         "zh-CN": "• 通过 Google AI Studio 获取 API Key，登录 Google 账号即可，全程免费",
@@ -3700,6 +3736,14 @@ STRINGS = {
         "zh-CN": "图生图模式需要先选取参考图",
         "en": "Img2img mode needs a reference image first",
     },
+    "err_i2i_provider_unsupported": {
+        "zh-CN": "当前选择的接口不支持参考图，请切换到图生图接口后重试",
+        "en": "The selected provider does not support reference images. Switch to an img2img provider and retry.",
+    },
+    "err_budget_exhausted_runtime": {
+        "zh-CN": "今日付费预算已用尽，已阻止本次付费调用。可在「付费接口配置」中调高日预算，或等待明日重置。",
+        "en": "Today's paid budget is exhausted, so this paid request was blocked. Raise the daily budget in the paid-provider settings or wait until tomorrow.",
+    },
     "err_timeout_detail": {
         "zh-CN": "⏰ 生成超时：{detail}",
         "en": "⏰ Generation timed out: {detail}",
@@ -3711,6 +3755,10 @@ STRINGS = {
     "err_ref_read": {
         "zh-CN": "参考图读取失败: {detail}",
         "en": "Failed to read reference image: {detail}",
+    },
+    "err_ref_too_large": {
+        "zh-CN": "参考图过大（{size}MB），请压缩到 {limit}MB 以内再试",
+        "en": "Reference image is too large ({size} MB); please compress it below {limit} MB and retry",
     },
     "err_policy": {
         "zh-CN": "内容未通过该接口的安全审核，请调整提示词后重试或更换接口",
