@@ -149,6 +149,31 @@ class TestDeleteEntryIntegration:
         repository.delete_entry(entry_id, remove_file=True)
         assert not target.exists()
 
+    def test_delete_entry_removes_db_row_before_file(self, tmp_path, monkeypatch):
+        """数据库删除失败时文件必须保留：先删行、后删文件。"""
+        from data import repository
+
+        repository._set_test_db(":memory:")
+        repository.init_db()
+
+        target = tmp_path / "entry_img.png"
+        target.write_bytes(b"\x89PNG\r\n")
+        entry = repository.add_entry("test prompt", "test", str(target), "test_provider")
+        entry_id = entry["id"]
+
+        seen = {}
+
+        def fake_delete(path, root_dir=None):
+            # 文件删除被调用时，数据库行应已不存在
+            seen["row_present"] = repository.get_entry(entry_id) is not None
+            return True
+
+        monkeypatch.setattr(repository, "safe_delete_file", fake_delete)
+        repository.delete_entry(entry_id, remove_file=True)
+
+        assert seen["row_present"] is False
+        assert repository.get_entry(entry_id) is None
+
     def test_delete_entry_outside_path_not_deleted(self, tmp_path, monkeypatch):
         from data import repository
         from data import file_ownership
@@ -207,6 +232,62 @@ class TestMigrationTransaction:
         result = repository.migrate_from_json(str(json_file))
         assert result["migrated"] == 2
         assert result["failed"] == 0
+
+    def test_migration_partial_failure_is_idempotent_on_retry(self, tmp_path):
+        """部分失败后重跑：已迁移记录算 skipped，不再重复报错/插入。"""
+        import json
+
+        from data import repository
+
+        repository._set_test_db(":memory:")
+        repository.init_db()
+
+        json_file = tmp_path / "history.json"
+        json_file.write_text(
+            json.dumps(
+                [
+                    {"id": 1, "prompt": "good", "timestamp": "2024-01-01"},
+                    {"id": 2, "prompt": None, "timestamp": "2024-01-02"},  # NOT NULL 约束失败
+                ]
+            )
+        )
+
+        first = repository.migrate_from_json(str(json_file))
+        assert first["migrated"] == 1
+        assert first["failed"] == 1
+        assert json_file.exists()  # 有失败记录时保留源文件
+
+        second = repository.migrate_from_json(str(json_file))
+        assert second["migrated"] == 0
+        assert second["skipped"] == 1
+        assert second["failed"] == 1
+        assert json_file.exists()
+
+    def test_migration_fallback_id_avoids_explicit_ids(self, tmp_path):
+        """缺失 id 的记录不能占用本文件后面显式使用的 id。"""
+        import json
+
+        from data import repository
+
+        repository._set_test_db(":memory:")
+        repository.init_db()
+
+        json_file = tmp_path / "history.json"
+        json_file.write_text(
+            json.dumps(
+                [
+                    {"prompt": "no-id first", "timestamp": "2024-01-01"},
+                    {"id": 1, "prompt": "explicit second", "timestamp": "2024-01-02"},
+                ]
+            )
+        )
+
+        result = repository.migrate_from_json(str(json_file))
+        assert result["migrated"] == 2
+        assert result["failed"] == 0
+        prompts = {e["prompt"] for e in repository.get_all_entries()}
+        assert prompts == {"no-id first", "explicit second"}
+        assert not json_file.exists()
 
     def test_migration_invalid_json_returns_zero(self, tmp_path):
         from data import repository

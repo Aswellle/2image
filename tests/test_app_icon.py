@@ -59,7 +59,10 @@ def test_main_keeps_root_hidden_until_app_is_built(monkeypatch):
     monkeypatch.setitem(
         __import__("sys").modules,
         "data.repository",
-        SimpleNamespace(init_db=Mock(), migrate_from_json=Mock(return_value=0)),
+        SimpleNamespace(
+            init_db=Mock(),
+            migrate_from_json=Mock(return_value={"migrated": 0, "failed": 0, "skipped": 0, "total": 0}),
+        ),
     )
     monkeypatch.setitem(
         __import__("sys").modules,

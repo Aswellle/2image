@@ -14,7 +14,6 @@ v3 新增：
 import os
 import sqlite3
 import threading
-import time
 from datetime import datetime, timedelta
 
 from config.settings import DB_FILE
@@ -430,9 +429,19 @@ def get_stats() -> dict:
 
 # ─── 删除 ─────────────────────────────────────────────────────
 def delete_entry(entry_id: int, remove_file: bool = True) -> None:
-    """删除记录，remove_file=True 时同步删除磁盘图片。"""
+    """删除记录，remove_file=True 时同步删除磁盘图片。
+
+    先删数据库行、后删文件：若数据库删除失败（锁/IO 错误），文件必须
+    原样保留，否则历史记录会指向一张已不存在的图片；文件删除失败则
+    只留下可回收的孤儿文件，不会破坏记录一致性。
+    """
     entry = get_entry(entry_id)
-    if entry:
+
+    with _conn() as c:
+        c.execute("DELETE FROM history WHERE id=?", (entry_id,))
+        c.commit()
+
+    if entry and remove_file:
         p = entry.get("image_path", "")
         if p:
             try:
@@ -441,10 +450,6 @@ def delete_entry(entry_id: int, remove_file: bool = True) -> None:
                 import logging
 
                 logging.getLogger(__name__).warning("Failed to delete image for entry %s: %s", entry_id, exc)
-
-    with _conn() as c:
-        c.execute("DELETE FROM history WHERE id=?", (entry_id,))
-        c.commit()
 
 
 def clear_all_entries(remove_files: bool = False) -> dict:
@@ -517,7 +522,7 @@ def migrate_from_json(json_path: str) -> dict:
     import logging
 
     logger = logging.getLogger(__name__)
-    result = {"migrated": 0, "failed": 0, "total": 0}
+    result = {"migrated": 0, "failed": 0, "skipped": 0, "total": 0}
 
     if not os.path.exists(json_path):
         return result
@@ -538,17 +543,36 @@ def migrate_from_json(json_path: str) -> dict:
 
     try:
         with _conn() as c:
-            # 缺失 id 的记录用递增回退 id，避免同毫秒生成主键互相碰撞
-            fallback_id = int(time.time() * 1000)
+            # 缺失 id 的记录从当前最大 id 之后递增，重跑迁移时不会与
+            # 上一轮已插入的行碰撞（时间戳回退 id 在重跑时会变）。
+            # 先收集本文件的显式 id，回退 id 必须避开它们（无论先后顺序）
+            explicit_ids = {r.get("id") for r in records if isinstance(r, dict) and r.get("id")}
+            fallback_id = (c.execute("SELECT COALESCE(MAX(id), 0) FROM history").fetchone()[0] or 0) + 1
+            while fallback_id in explicit_ids:
+                fallback_id += 1
+            explicit_seen: set = set()
             for r in records:
                 try:
-                    c.execute(
-                        "INSERT INTO history"
+                    if r.get("id"):
+                        rid = r.get("id")
+                        if rid in explicit_seen:
+                            # 同一文件内重复 id：后一条不能当作「已迁移」静默吞掉
+                            result["failed"] += 1
+                            migration_errors.append(f"duplicate id in source: {rid}")
+                            continue
+                        explicit_seen.add(rid)
+                    else:
+                        while fallback_id in explicit_ids:
+                            fallback_id += 1
+                        rid = fallback_id
+                        fallback_id += 1
+                    cur = c.execute(
+                        "INSERT OR IGNORE INTO history"
                         "(id, timestamp, prompt, translated, image_path,"
                         " provider, nickname, favorited, tags)"
                         " VALUES (?,?,?,?,?,?,NULL,0,'')",
                         (
-                            r.get("id") or fallback_id,
+                            rid,
                             r.get("timestamp", ""),
                             r.get("prompt", ""),
                             r.get("translated", ""),
@@ -556,20 +580,26 @@ def migrate_from_json(json_path: str) -> dict:
                             r.get("provider", ""),
                         ),
                     )
-                    fallback_id += 1
-                    result["migrated"] += 1
-                except sqlite3.IntegrityError as exc:
-                    # id 冲突或约束不满足：计数并保留原文件，绝不静默丢弃
-                    result["failed"] += 1
-                    migration_errors.append(str(exc))
+                    if cur.rowcount:
+                        result["migrated"] += 1
+                    else:
+                        # OR IGNORE 可能是 id 已存在（上一轮已迁移）或
+                        # NOT NULL 等约束失败；只有行确实存在才算已迁移。
+                        exists = c.execute("SELECT 1 FROM history WHERE id=?", (rid,)).fetchone()
+                        if exists:
+                            result["skipped"] += 1
+                        else:
+                            result["failed"] += 1
+                            migration_errors.append(f"id={rid}: constraint violation")
                 except Exception as exc:
                     result["failed"] += 1
                     migration_errors.append(str(exc))
 
             c.commit()
 
-        # Only rename the original file if ALL records migrated successfully
-        if result["failed"] == 0 and result["migrated"] == result["total"]:
+        # Only rename the original file if EVERY record is now present
+        # (migrated this run or already migrated in a previous attempt).
+        if result["failed"] == 0 and result["migrated"] + result["skipped"] == result["total"]:
             os.rename(json_path, json_path + ".migrated")
             logger.info(
                 "Migration complete: %d/%d records. Original renamed.",

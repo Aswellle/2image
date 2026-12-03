@@ -72,9 +72,11 @@ def main():
 
     init_db()
     old_json = os.path.join(APP_DIR, "history.json")
-    migrated = migrate_from_json(old_json)
-    if migrated:
-        log_to_file(f"[迁移] 已从 history.json 导入 {migrated} 条记录到 SQLite")
+    migration = migrate_from_json(old_json)
+    # migrate_from_json 返回统计 dict；旧代码把它当整数判断/格式化，
+    # 导致每次启动都记录一条 “{'migrated': 0, ...} 条记录” 的假日志。
+    if migration.get("migrated"):
+        log_to_file(f"[迁移] 已从 history.json 导入 {migration['migrated']} 条记录到 SQLite")
 
     # ── 启动 UI ─────────────────────────────────────────────────
     from ui.app import App
