@@ -1,7 +1,7 @@
 """
 services/providers/_net.py — 共享 HTTP 工具
 ──────────────────────────────────────────
-集中管理所有 provider 共用的网络原语，避免跨 17 个文件的重复代码。
+集中管理所有 provider 共用的网络原语，避免跨全部 provider 文件的重复代码。
 
 提供：
   get_session()        — 每线程独立 Session（连接池 + HTTP keep-alive）
@@ -21,6 +21,29 @@ import requests
 # requests.Session 并非线程安全（cookie jar / 连接池状态共享），
 # 每个 worker 线程持有独立 Session，连接池参数保持一致。
 _thread_local = threading.local()
+
+# ── 计费请求标记（付费接口防重复扣费）──────────────────────────
+# 付费/商业接口的 POST 一旦发出，即使客户端超时或响应解析失败，
+# 服务端也可能已经生成并计费。provider 在发出计费请求前调用
+# mark_billed()，image_service 的包装层据此关闭 orchestrator 重试，
+# 避免一次生成被重复提交、重复扣费。thread-local 保证批量并发
+# 线程之间互不串扰，每次 provider 尝试前由包装层 reset。
+_billing_state = threading.local()
+
+
+def mark_billed() -> None:
+    """标记当前线程的 provider 尝试已发出可能计费的请求。"""
+    _billing_state.sent = True
+
+
+def reset_billed() -> None:
+    """每次 provider 尝试开始时清除标记。"""
+    _billing_state.sent = False
+
+
+def was_billed() -> bool:
+    """当前 provider 尝试是否已发出可能计费的请求。"""
+    return bool(getattr(_billing_state, "sent", False))
 
 
 def _new_session() -> requests.Session:
@@ -86,6 +109,9 @@ def validate_image_url(url: str) -> bool:
                 or ip.is_reserved
                 or ip.is_multicast
                 or ip.is_unspecified
+                # is_global 覆盖 CGNAT 100.64.0.0/10 等非公网段：
+                # 这些地址在 Python 的 is_private 里仍是 False。
+                or not ip.is_global
             ):
                 return False
     except Exception:
@@ -114,6 +140,36 @@ def safe_get_image(url: str, timeout: int = 60) -> bytes:
     from services.generation.downloader import bounded_download
 
     return bounded_download(url, session=get_session())
+
+
+def normalize_reference_image(data: bytes) -> tuple[bytes, str]:
+    """Return ``(bytes, mime)`` for inline/base64 reference-image APIs.
+
+    PNG / JPEG / WebP pass through unchanged; other decodable formats
+    (BMP/GIF/TIFF/...) are converted to PNG so the declared MIME always
+    matches the bytes.  Raises ``ValueError`` when the data is not a
+    decodable image.
+    """
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return data, "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return data, "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return data, "image/webp"
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as img:
+            img.load()
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            return buf.getvalue(), "image/png"
+    except Exception as exc:
+        raise ValueError(f"参考图转码失败：{exc}") from exc
 
 
 def safe_error_text(resp) -> str:
@@ -196,11 +252,17 @@ def raise_if_cancelled(cfg) -> None:
 
 
 def read_bounded(resp, max_bytes: int = 25 * 1024 * 1024) -> bytes:
-    """限长读取直接返回图片二进制的响应，防止异常上游耗尽内存。"""
+    """限长读取直接返回图片二进制的响应，防止异常上游耗尽内存。
+
+    超限必须抛类型化的 ProviderPayloadTooLargeError：普通 ValueError 会被
+    包装层归类为可重试的 transient，导致已经计费的 POST 被重复提交。
+    """
+    from services.generation.errors import ProviderPayloadTooLargeError
+
     data = bytearray()
     for chunk in resp.iter_content(64 * 1024):
         if chunk:
             data.extend(chunk)
             if len(data) > max_bytes:
-                raise ValueError(f"图片响应超过 {max_bytes // (1024 * 1024)}MB 上限")
+                raise ProviderPayloadTooLargeError(f"图片响应超过 {max_bytes // (1024 * 1024)}MB 上限")
     return bytes(data)
