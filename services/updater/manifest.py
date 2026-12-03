@@ -86,6 +86,23 @@ def _url_allowed(url: str) -> bool:
     return True
 
 
+def _repo_page_allowed(url: str) -> bool:
+    """releaseUrl / notesUrl 只允许本仓库的 GitHub 页面。
+
+    这两个字段会被 ``webbrowser.open`` 直接打开；若接受 file:// 或任意
+    外链，恶意清单可把「查看更新说明」变成打开本地文件/钓鱼页面。
+    """
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and (parsed.hostname or "").lower() == "github.com"
+        and parsed.path.startswith(f"/{REPO_OWNER}/{REPO_NAME}/")
+    )
+
+
 def validate_manifest(payload: object) -> UpdateManifest:
     """Structurally validate a decoded manifest and build the model.
 
@@ -122,6 +139,10 @@ def validate_manifest(payload: object) -> UpdateManifest:
     size = raw.get("size")
     if not file_name:
         raise _invalid("asset fileName is empty")
+    # fileName 会直接拼进 updates/<version>/ 目录：只接受纯文件名，
+    # 拒绝路径分隔符/绝对路径/..，否则恶意清单可把文件写出更新目录。
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.exe", file_name, re.IGNORECASE):
+        raise _invalid(f"asset fileName is unsafe: {file_name!r}")
     if not _url_allowed(url):
         raise _invalid(f"downloadUrl not allowed: {url!r}")
     if not re.fullmatch(r"[0-9a-f]{64}", sha256):
@@ -129,14 +150,21 @@ def validate_manifest(payload: object) -> UpdateManifest:
     if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
         raise _invalid(f"asset size invalid: {size!r}")
 
+    release_url = str(payload.get("releaseUrl") or RELEASES_PAGE)
+    notes_url = str(payload.get("releaseNotesUrl") or RELEASES_PAGE)
+    if not _repo_page_allowed(release_url):
+        release_url = RELEASES_PAGE
+    if not _repo_page_allowed(notes_url):
+        notes_url = RELEASES_PAGE
+
     return UpdateManifest(
         schema_version=SUPPORTED_SCHEMA_VERSION,
         channel=STABLE_CHANNEL,
         version=version,
         tag=tag,
         published_at=str(payload.get("publishedAt") or ""),
-        release_url=str(payload.get("releaseUrl") or RELEASES_PAGE),
-        notes_url=str(payload.get("releaseNotesUrl") or RELEASES_PAGE),
+        release_url=release_url,
+        notes_url=notes_url,
         mandatory=bool(payload.get("mandatory", False)),
         minimum_supported_version=str(payload.get("minimumSupportedVersion") or ""),
         installer=UpdateAsset(file_name, url, size, sha256),

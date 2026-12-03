@@ -100,6 +100,29 @@ def test_rejects_empty_file_name():
 
 
 @pytest.mark.parametrize(
+    "name",
+    ["../evil.exe", "sub/evil.exe", "..\\evil.exe", "C:\\evil.exe", "evil.txt", ".exe"],
+)
+def test_rejects_unsafe_file_name(name):
+    """fileName 会拼进更新目录，必须拒绝路径穿越/非 exe 名称。"""
+    with pytest.raises(UpdateError) as ei:
+        mf.validate_manifest(_payload(_asset={"fileName": name}))
+    assert ei.value.code is UpdateErrorCode.MANIFEST_INVALID
+
+
+def test_unsafe_release_urls_fall_back_to_releases_page():
+    """releaseUrl / notesUrl 会被浏览器直接打开，非本仓库页面必须回落。"""
+    m = mf.validate_manifest(
+        _payload(
+            releaseUrl="file:///C:/Windows/System32/calc.exe",
+            releaseNotesUrl="https://evil.example/phishing",
+        )
+    )
+    assert m.release_url == mf.RELEASES_PAGE
+    assert m.notes_url == mf.RELEASES_PAGE
+
+
+@pytest.mark.parametrize(
     "url",
     [
         "http://github.com/Aswellle/2image/releases/download/v2.7.0/x.exe",

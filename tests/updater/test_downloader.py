@@ -76,6 +76,15 @@ def test_progress_reports_download_and_verify(tmp_path):
     assert "download" in stages and "verify" in stages
 
 
+def test_rejects_path_traversal_file_name(tmp_path):
+    """绕过 manifest 校验时，下载器仍须拒绝越界文件名。"""
+    asset = UpdateAsset("../../evil.exe", URL, len(CONTENT), SHA)
+    with pytest.raises(UpdateError) as ei:
+        dl.download_verified(asset, tmp_path, session=MagicMock())
+    assert ei.value.code is UpdateErrorCode.MANIFEST_INVALID
+    assert not (tmp_path.parent.parent / "evil.exe").exists()
+
+
 def test_existing_verified_file_is_reused(tmp_path):
     final = tmp_path / "2image-setup-v2.7.0.exe"
     final.write_bytes(CONTENT)

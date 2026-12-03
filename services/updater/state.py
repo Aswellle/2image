@@ -23,6 +23,7 @@ from __future__ import annotations
 import datetime as _dt
 import enum
 import json
+import os
 import shutil
 import time
 import uuid
@@ -161,6 +162,29 @@ def _now_iso() -> str:
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _write_json_atomic(path: Path, payload: dict) -> None:
+    """Write a small state/marker file atomically (temp + os.replace).
+
+    A crash mid-write must not leave a half-written pending/success marker:
+    the independent updater treats a corrupt marker as "not confirmed" and
+    would roll back an otherwise successful upgrade.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def write_pending(from_version: str, to_version: str, nonce: str | None = None) -> dict:
     """Called by the updater right before launching the new build."""
     payload = {
@@ -169,10 +193,7 @@ def write_pending(from_version: str, to_version: str, nonce: str | None = None) 
         "startedAt": _now_iso(),
         "nonce": nonce or uuid.uuid4().hex,
     }
-    root = update_root()
-    root.mkdir(parents=True, exist_ok=True)
-    with open(pending_path(), "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=2)
+    _write_json_atomic(pending_path(), payload)
     append_update_log(f"pending update marker written: {from_version} -> {to_version} (nonce={payload['nonce'][:8]}…)")
     return payload
 
@@ -208,9 +229,7 @@ def confirm_pending_update(current_version: str) -> bool:
     payload["confirmedAt"] = _now_iso()
     payload["confirmedVersion"] = str(current_version)
     try:
-        update_root().mkdir(parents=True, exist_ok=True)
-        with open(success_path(), "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, ensure_ascii=False, indent=2)
+        _write_json_atomic(success_path(), payload)
     except OSError:
         return False
     append_update_log(f"update confirmed by new build: v{current_version}")
@@ -231,9 +250,7 @@ def load_check_state() -> dict:
 
 def save_check_state(data: dict) -> None:
     try:
-        update_root().mkdir(parents=True, exist_ok=True)
-        with open(check_state_path(), "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False, indent=2)
+        _write_json_atomic(check_state_path(), data)
     except OSError:
         pass
 

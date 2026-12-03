@@ -103,6 +103,10 @@ def download_verified(
         session = get_session()
 
     dest_dir.mkdir(parents=True, exist_ok=True)
+    # 纵深防御：即使调用方绕过 validate_manifest，也不允许 fileName
+    # 携带路径分隔符/绝对路径把文件写到更新目录之外。
+    if Path(asset.file_name).name != asset.file_name or asset.file_name in ("", ".", ".."):
+        raise UpdateError(UpdateErrorCode.MANIFEST_INVALID, f"unsafe asset fileName: {asset.file_name!r}")
     final = dest_dir / asset.file_name
     partial = Path(str(final) + ".partial")
 
