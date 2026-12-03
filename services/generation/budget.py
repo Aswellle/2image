@@ -180,10 +180,33 @@ def _save_spend(data: dict) -> None:
         log.warning("Failed to persist spend ledger: %s", exc)
 
 
+def _valid_amount(value) -> float | None:
+    """把台账里的金额规范化为 >=0 的有限浮点数；非法值返回 None。
+
+    spend.json 可能被手工编辑或半截写入；非法值若直接参与求和会抛
+    TypeError/ValueError，进而让主界面的自动路由计算整体失败。
+    """
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(num) or num < 0:
+        return None
+    return num
+
+
 def _prune(data: dict) -> dict:
-    """只保留今天（历史天不再参与预算，直接丢弃）。"""
+    """只保留今天，并清洗掉非数值/非有限/负数条目。"""
     today = _today()
-    return {day: prov for day, prov in data.items() if day == today}
+    bucket = data.get(today)
+    if not isinstance(bucket, dict):
+        return {}
+    clean = {}
+    for provider_id, amount in bucket.items():
+        value = _valid_amount(amount)
+        if value is not None:
+            clean[str(provider_id)] = value
+    return {today: clean}
 
 
 def spent_today(cfg: dict | None = None) -> float:
@@ -208,11 +231,20 @@ def record_spend(provider_id: str, cfg: dict | None = None) -> float:
 
 
 def daily_budget(cfg: dict) -> float:
-    """日预算上限（USD）；<=0 表示不限。"""
-    try:
-        return float(cfg.get("paid_daily_budget_usd", 0.0) or 0.0)
-    except (TypeError, ValueError):
+    """日预算上限（USD）；<=0 表示不限。
+
+    缺失该键时保持历史语义 0（不限）；键存在但值非法（nan/inf/负数/
+    非数字）时按项目默认 2.0 处理（fail-closed），避免一次手改配置
+    就把付费预算守卫静默关掉。
+    """
+    if "paid_daily_budget_usd" not in cfg:
         return 0.0
+    raw = cfg.get("paid_daily_budget_usd")
+    parsed = parse_budget_input(raw, default=None)
+    if parsed is None:
+        log.warning("Invalid paid_daily_budget_usd=%r; falling back to 2.0", raw)
+        return 2.0
+    return parsed
 
 
 def parse_budget_input(value, default: float | None = None) -> float | None:

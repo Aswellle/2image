@@ -71,6 +71,42 @@ def test_filter_by_budget_noop_when_under(tmp_spend):
     assert budget.filter_by_budget(order, cfg) == order
 
 
+def test_spent_today_tolerates_malformed_ledger(tmp_spend):
+    """spend.json 被手改/半截写入时不得让路由计算崩溃。"""
+    import math
+
+    from datetime import datetime
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    tmp_spend.write_text(
+        json.dumps(
+            {
+                today: {
+                    "openai_image": "oops",
+                    "ideogram": None,
+                    "recraft": float("nan"),
+                    "bfl_flux": -1,
+                    "minimax_image": 0.25,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert budget.spent_today({}) == pytest.approx(0.25)
+    assert math.isfinite(budget.spent_today({}))
+
+
+def test_invalid_daily_budget_fails_closed(tmp_spend):
+    """nan/inf/非数字预算不得退化成“不限”，否则守卫静默失效。"""
+    assert budget.daily_budget({"paid_daily_budget_usd": "nan"}) == 2.0
+    assert budget.daily_budget({"paid_daily_budget_usd": "inf"}) == 2.0
+    assert budget.daily_budget({"paid_daily_budget_usd": "abc"}) == 2.0
+    # 缺失键保持历史语义：0 = 不限
+    assert budget.daily_budget({}) == 0.0
+    # 合法 0 仍是用户显式选择的不限
+    assert budget.daily_budget({"paid_daily_budget_usd": 0}) == 0.0
+
+
 def test_router_excludes_paid_when_over_budget(tmp_spend):
     from services.generation.router import get_provider_order
 

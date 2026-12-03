@@ -39,6 +39,10 @@ class FakeResponse:
 
         return json.loads(self.text)
 
+    def close(self):
+        """Match requests.Response.close() used by bounded_download()."""
+        return None
+
     def iter_content(self, chunk_size: int = 8192):
         for i in range(0, max(len(self.content), 1), chunk_size):
             chunk = self.content[i : i + chunk_size]

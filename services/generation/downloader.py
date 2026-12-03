@@ -88,10 +88,17 @@ def bounded_download(
         if content_type and content_type not in allowed_types:
             raise ProviderInvalidResponseError(f"Unsupported content type: {content_type}")
 
-        # Check Content-Length header first
+        # Check Content-Length header first. 上游可能返回畸形头
+        # （空串/非数字/负数），不能让 int() 的 ValueError 逃逸成
+        # 可重试的 transient —— 此时图片请求已经计费。
         length = resp.headers.get("Content-Length")
-        if length and int(length) > max_bytes:
-            raise ProviderPayloadTooLargeError(f"Content-Length {length} exceeds max {max_bytes}")
+        if length:
+            try:
+                declared = int(length)
+            except (TypeError, ValueError):
+                declared = None
+            if declared is not None and declared > max_bytes:
+                raise ProviderPayloadTooLargeError(f"Content-Length {length} exceeds max {max_bytes}")
 
         # Stream with size cap
         data = bytearray()

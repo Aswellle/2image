@@ -56,6 +56,33 @@ def test_timeouterror_triggers_provider_fallback():
     assert used == "GoodProvider"
 
 
+def test_read_bounded_oversize_is_typed_payload_error():
+    """超限图片必须是不可重试的 payload 错误，而不是普通 ValueError。"""
+    from services.generation.errors import ProviderPayloadTooLargeError
+    from services.providers._net import read_bounded
+
+    class _Resp:
+        def iter_content(self, chunk_size):
+            yield b"x" * 16
+
+    with pytest.raises(ProviderPayloadTooLargeError):
+        read_bounded(_Resp(), max_bytes=8)
+
+
+def test_bounded_download_tolerates_malformed_content_length():
+    """畸形 Content-Length 不得让下载以 ValueError 逃逸成可重试错误。"""
+    from unittest.mock import patch
+
+    from services.generation.downloader import bounded_download
+    from tests.fakes.fake_http import FakeResponse, FakeSession
+
+    session = FakeSession()
+    session.enqueue(FakeResponse(status_code=200, content=b"png-bytes", headers={"Content-Length": "not-a-number"}))
+    with patch("services.generation.downloader.validate_image_url", return_value=True):
+        data = bounded_download("https://example.com/img.png", session=session)
+    assert data == b"png-bytes"
+
+
 def test_save_image_file():
     """save_image_file should create a valid PNG with metadata."""
     from services.image_service import save_image_file
@@ -137,6 +164,88 @@ def test_img2img_fallback_skips_text_only_providers():
     assert data == b"i2i-image"
     assert used == "GoodI2I"
     assert "t2i_only" not in calls
+
+
+def test_explicit_img2img_order_filters_text_only_providers():
+    """显式顺序混入纯文生图接口时，图生图必须跳过它而不是静默丢参考图。"""
+    calls: list[str] = []
+
+    def t2i_only(prompt, w, h, seed, cfg, log):
+        calls.append("t2i_only")
+        return b"text-only", "T2I"
+
+    def good_i2i(prompt, w, h, seed, cfg, log):
+        calls.append("good_i2i")
+        return b"i2i-image", "GoodI2I"
+
+    providers = {"t2i_only": t2i_only, "good_i2i": good_i2i}
+    patches = _patch_registry(providers, set(providers), {"good_i2i"})
+    with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+        data, used = generate_image(
+            "edit this", 512, 512, 42, {}, provider_order=["t2i_only", "good_i2i"], ref_image=b"\x89PNG-fake"
+        )
+    assert data == b"i2i-image"
+    assert used == "GoodI2I"
+    assert "t2i_only" not in calls
+
+
+def test_explicit_img2img_order_all_unsupported_raises():
+    """显式选择纯文生图接口 + 参考图：明确报错，不退化成文生图。"""
+    from services.generation.errors import ProviderConfigError
+
+    def t2i_only(prompt, w, h, seed, cfg, log):
+        return b"text-only", "T2I"
+
+    patches = _patch_registry({"t2i_only": t2i_only}, {"t2i_only"})
+    with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+        with pytest.raises(ProviderConfigError):
+            generate_image("edit this", 512, 512, 42, {}, provider_order=["t2i_only"], ref_image=b"\x89PNG-fake")
+
+
+def test_billed_provider_transient_is_not_retried():
+    """计费请求已发出后的瞬态失败不得重试（避免重复扣费）。"""
+    from unittest.mock import patch
+
+    from services.generation.errors import ProviderTransientError
+    from services.providers._net import mark_billed
+
+    calls: list[int] = []
+
+    def billed_provider(prompt, w, h, seed, cfg, log):
+        calls.append(1)
+        mark_billed()
+        raise ProviderTransientError("timeout after submit")
+
+    patches = _patch_registry({"paid": billed_provider}, set())
+    with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+        with patch("services.providers.ALL_PROVIDERS", {"paid": billed_provider}):
+            with pytest.raises(ProviderTransientError) as ei:
+                generate_image("test", 512, 512, 42, {}, provider_order=["paid"])
+    assert len(calls) == 1
+    assert ei.value.retryable is False
+
+
+def test_explicit_paid_provider_blocked_when_over_budget():
+    """队列/批量等非单图入口：显式付费接口在超预算时必须被统一阻断。"""
+    from unittest.mock import patch
+
+    from services.generation import budget
+    from services.generation.errors import ProviderQuotaError
+
+    calls: list[int] = []
+
+    def paid_provider(prompt, w, h, seed, cfg, log):
+        calls.append(1)
+        return b"image", "Paid"
+
+    patches = _patch_registry({"paid": paid_provider}, set())
+    cfg = {"paid_daily_budget_usd": 0.01}
+    with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+        with patch("services.providers.ALL_PROVIDERS", {"paid": paid_provider}):
+            budget.record_spend("paid", cfg)  # 0.05 >= 0.01 → over
+            with pytest.raises(ProviderQuotaError):
+                generate_image("test", 512, 512, 42, cfg, provider_order=["paid"])
+    assert calls == []
 
 
 def test_disabled_pollinations_is_not_appended_as_fallback():

@@ -54,7 +54,9 @@ class ProviderHealth:
                     self.avg_latency_ms = latency_ms
                 else:
                     self.avg_latency_ms = self.avg_latency_ms * 0.7 + latency_ms * 0.3
-            if self._state == HealthState.HALF_OPEN:
+            # 成功即恢复健康：DEGRADED 若不在成功后复位，会一直背着
+            # 罚分被路由降级，直到进程重启——健康状态机不能只降不升。
+            if self._state != HealthState.HEALTHY:
                 self._state = HealthState.HEALTHY
                 self.cooldown_until = None
                 self._half_open_probes = 0

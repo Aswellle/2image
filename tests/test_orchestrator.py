@@ -82,6 +82,16 @@ class TestProviderHealth:
         assert h.state == HealthState.HEALTHY
         assert h.consecutive_failures == 0
 
+    def test_degraded_success_resets_healthy(self):
+        """DEGRADED 后一次成功必须恢复 HEALTHY，不能永久背着降级罚分。"""
+        h = ProviderHealth("test")
+        for _ in range(h.DEGRADE_THRESHOLD):
+            h.record_failure("transient")
+        assert h.state == HealthState.DEGRADED
+        h.record_success(latency_ms=80)
+        assert h.state == HealthState.HEALTHY
+        assert h.consecutive_failures == 0
+
     def test_success_rate_calculation(self):
         h = ProviderHealth("test")
         h.record_success()

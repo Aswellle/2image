@@ -28,6 +28,7 @@ from services.generation.errors import (
     DeadlineExceeded,
     GenerationCancelled,
     ProviderAuthError,
+    ProviderConfigError,
     ProviderError,
     ProviderPolicyError,
     ProviderQuotaError,
@@ -38,7 +39,7 @@ from services.generation.errors import (
 from services.generation.orchestrator import GenerationOrchestrator
 from services.logger import log_to_file
 from services.providers import ALL_PROVIDERS, DEFAULT_ORDER
-from services.providers._net import safe_error_text
+from services.providers._net import reset_billed, safe_error_text, was_billed
 
 
 def _wrap_provider_fn(fn: Callable) -> Callable:
@@ -56,20 +57,36 @@ def _wrap_provider_fn(fn: Callable) -> Callable:
       5. Anything else          → transient (retry, then fallback)
     """
 
+    def _downgrade_if_billed(err: ProviderError) -> ProviderError:
+        """计费请求已发出 → 禁止 orchestrator 重试，避免重复扣费。
+
+        付费接口的 POST 一旦发送，客户端超时/5xx/图片下载失败都
+        无法确认服务端是否已经生成并计费；此时重试整笔请求会造成
+        重复扣费。provider 通过 ``_net.mark_billed()`` 声明这一状态。
+        """
+        if was_billed() and err.retryable:
+            err.retryable = False
+        return err
+
     def wrapped(prompt, width, height, seed, cfg, log_cb):
+        reset_billed()
         try:
             return fn(prompt, width, height, seed, cfg, log_cb)
-        except (ProviderError, GenerationCancelled):
-            raise  # Already domain errors, don't re-wrap
+        except (ProviderError, GenerationCancelled) as exc:
+            # Already domain errors, don't re-wrap. 但仍需按计费状态
+            # 关闭重试（provider 内联重试/超时标记后抛出的瞬态错误）。
+            if isinstance(exc, ProviderError):
+                _downgrade_if_billed(exc)
+            raise
         except requests.HTTPError as exc:
             status = getattr(exc.response, "status_code", None) or 0
-            raise classify_http_error(
-                status, safe_error_text(exc.response) if exc.response is not None else ""
+            raise _downgrade_if_billed(
+                classify_http_error(status, safe_error_text(exc.response) if exc.response is not None else "")
             ) from exc
         except (requests.Timeout, requests.ConnectionError) as exc:
-            raise ProviderTransientError(f"{type(exc).__name__}: {exc}") from exc
+            raise _downgrade_if_billed(ProviderTransientError(f"{type(exc).__name__}: {exc}")) from exc
         except Exception as exc:
-            raise _classify_by_message(str(exc)) from exc
+            raise _downgrade_if_billed(_classify_by_message(str(exc))) from exc
 
     wrapped.__name__ = getattr(fn, "__name__", "wrapped_provider")
     return wrapped
@@ -159,6 +176,39 @@ def generate_image(
 
     order = list(DEFAULT_ORDER if provider_order is None else provider_order)
 
+    from services.providers import (
+        FREE_PROVIDERS,
+        IMG2IMG_PROVIDERS,
+        MULTI_KEY_PROVIDERS,
+        OPTIONAL_KEY_PROVIDERS,
+        PROVIDER_KEYS,
+    )
+    from services.generation import budget as _budget
+
+    # 图生图能力护栏：即使调用方传入了纯文生图接口，也绝不把参考图
+    # 静默丢掉后退化成文生图。显式选择且全部不支持时直接给出可操作错误；
+    # 自动顺序里混入的不支持项则跳过，由下方兜底链补入图生图接口。
+    only_img2img = ref_image is not None
+    if only_img2img:
+        requested = list(order)
+        order = [name for name in requested if name in IMG2IMG_PROVIDERS]
+        skipped = [name for name in requested if name not in IMG2IMG_PROVIDERS]
+        if skipped:
+            log_to_file(f"[img2img] 跳过不支持参考图的接口: {', '.join(skipped)}")
+        if provider_order is not None and requested and not order:
+            raise ProviderConfigError(_("err_i2i_provider_unsupported"))
+
+    # 用户关闭 Pollinations 后，显式顺序里的它同样不得被调用
+    if not cfg.get("pollinations_enabled", True):
+        order = [name for name in order if name != "pollinations"]
+
+    # 付费预算护栏：显式选择付费接口时，队列/批量等非单图入口没有
+    # 前置弹窗，必须在这里统一阻断，避免超预算后继续产生费用。
+    paid_allowed = bool(cfg.get("paid_auto_opt_in"))
+    over_budget = _budget.over_budget(cfg)
+    if provider_order is not None and order and _budget.is_paid(order[0]) and over_budget:
+        raise ProviderQuotaError(_("err_budget_exhausted_runtime"))
+
     # Build providers dict with error mapping wrapper
     providers = {}
     for name in order:
@@ -169,18 +219,6 @@ def generate_image(
     # 过滤未配置 Key / 未开启付费 opt-in / 超预算的接口——防止显式选择
     # 免费接口失败后，自动回退链产生未授权的付费调用。
     # 图生图只追加支持参考图的接口：否则参考图会被静默忽略。
-    from services.providers import (
-        FREE_PROVIDERS,
-        IMG2IMG_PROVIDERS,
-        MULTI_KEY_PROVIDERS,
-        OPTIONAL_KEY_PROVIDERS,
-        PROVIDER_KEYS,
-    )
-    from services.generation import budget as _budget
-
-    paid_allowed = bool(cfg.get("paid_auto_opt_in"))
-    over_budget = _budget.over_budget(cfg)
-    only_img2img = ref_image is not None
     for name, fn in ALL_PROVIDERS.items():
         if name in providers or fn is None:
             continue
