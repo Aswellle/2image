@@ -13,7 +13,8 @@ a = Analysis(
     binaries=[],
     datas=[],
     hiddenimports=[
-        "services",
+        # 注意：不要 hidden-import 命名空间包 "services" 本身——那会把
+        # services.* 全部模块（含 PIL 等）拉进更新器，产物会从 ~10MB 膨胀到 ~37MB。
         "services.updater",
         "services.updater.errors",
         "services.updater.version",
@@ -25,7 +26,24 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=[
+        # 更新器只用 stdlib + requests；排除构建机可能存在的可选重依赖
+        "numpy",
+        "cryptography",
+        "qh3",
+        "jh2",
+        "bcrypt",
+        "brotli",
+        "brotlicffi",
+        "zstandard",
+        "pyarrow",
+        "pandas",
+        "matplotlib",
+        "scipy",
+        "IPython",
+        "PIL",
+        "tkinter",
+    ],
     noarchive=False,
 )
 

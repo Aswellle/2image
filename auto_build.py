@@ -30,6 +30,38 @@ def get_version() -> str:
     return version
 
 
+def check_build_env() -> None:
+    """打印构建解释器版本，并提示会显著增大产物的非运行时依赖。
+
+    PyInstaller 会把构建解释器可见的可选依赖一并打包；用户级
+    site-packages 里若装有 numpy/cryptography 等，产物可能膨胀数倍。
+    spec 已排除这些模块，但干净 venv 仍是更可靠的发版方式。
+    """
+    import importlib.metadata as md
+
+    def ver(name: str) -> str | None:
+        try:
+            return md.version(name)
+        except md.PackageNotFoundError:
+            return None
+
+    pillow = ver("Pillow") or "?"
+    pyinstaller = ver("pyinstaller") or "?"
+    print(f"构建环境: Python {sys.version.split()[0]}, Pillow {pillow}, PyInstaller {pyinstaller}")
+    try:
+        pillow_major = int(pillow.split(".")[0])
+    except ValueError:
+        pillow_major = 0
+    if pillow_major >= 11:
+        print(
+            "[warn] Pillow 版本超出 requirements.txt 的 <11 约束；"
+            "建议在干净 venv 中构建（pip install -r requirements.txt pyinstaller）。"
+        )
+    extras = [name for name in ("numpy", "cryptography", "qh3", "jh2", "bcrypt", "brotli") if ver(name)]
+    if extras:
+        print(f"[warn] 构建环境存在非运行时依赖: {', '.join(extras)}（spec 已排除；干净 venv 更可靠）")
+
+
 def _run(command: list[str], label: str, check: bool = True) -> None:
     print(f"{label}: {' '.join(command)}")
     result = subprocess.run(
@@ -133,6 +165,7 @@ def inno_setup_build(version: str) -> Path:
 
 
 def main() -> None:
+    check_build_env()
     version = get_version()
     portable_exe = pyinstaller_build()
     updater_exe = pyinstaller_updater_build()
