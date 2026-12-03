@@ -7,6 +7,10 @@ on:
   pull_request:
     branches: ["**"]
 
+# 默认最小权限：质量门禁与测试只需读仓库；发布 job 单独提升为 contents: write。
+permissions:
+  contents: read
+
 jobs:
   # ── Quality gates ─────────────────────────────────────────────
   quality:
