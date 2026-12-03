@@ -516,6 +516,20 @@ class TestTogetherAi:
             with pytest.raises(ProviderQuotaError):
                 mod.try_together_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
 
+    def test_404_model_offline_falls_back(self):
+        """免费模型下线是供应商侧问题，不能以 fallback=False 终止整条链。"""
+        import services.providers.together_ai as mod
+        from services.generation.errors import ProviderInvalidResponseError
+
+        with patch(
+            f"{self.MOD}._get_session",
+            return_value=MagicMock(post=MagicMock(return_value=_resp(404))),
+        ):
+            with pytest.raises(ProviderInvalidResponseError) as excinfo:
+                mod.try_together_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
+        assert excinfo.value.fallback is True
+        assert excinfo.value.retryable is False
+
     def test_429_then_success(self):
         import services.providers.together_ai as mod
 

@@ -96,8 +96,11 @@ def try_bria_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
     if resp.status_code != 200:
         raise classify_http_error(resp.status_code, f"Bria AI 返回 {resp.status_code}: {_safe_error_text(resp)}")
 
-    j = resp.json()
-    img_url = j.get("result", {}).get("image_url", "")
+    try:
+        j = resp.json()
+        img_url = j.get("result", {}).get("image_url", "")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProviderInvalidResponseError(f"Bria AI 响应解析失败：{exc}") from exc
     if not img_url:
         raise ProviderInvalidResponseError(f"Bria AI 响应中无 image_url：{j}")
 

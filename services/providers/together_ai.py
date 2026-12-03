@@ -20,14 +20,12 @@ from typing import Callable, Tuple
 from services.generation.errors import (
     ProviderConfigError,
     ProviderError,
-    ProviderInvalidRequestError,
     ProviderInvalidResponseError,
     ProviderQuotaError,
     ProviderTransientError,
 )
 from services.providers._net import (
     get_session as _get_session,
-    safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
     raise_for_response,
 )
@@ -96,15 +94,23 @@ def try_together_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
             if resp.status_code == 402:
                 raise ProviderQuotaError("Together AI 余额不足，请前往 https://api.together.ai/ 充值。")
             if resp.status_code == 404:
-                raise ProviderInvalidRequestError(
+                # 404 是「该接口的免费模型下线」这类供应商侧问题，不是
+                # 调用方参数错误；用 fallback=False 的 InvalidRequest 会
+                # 直接终止整条自动路由链，必须改为可回退的错误。
+                raise ProviderInvalidResponseError(
                     "Together AI 模型不可用（FLUX.1-schnell 可能已从免费 "
                     "Serverless API 下线），请前往 https://api.together.ai/ 确认当前可用模型。"
                 )
             if resp.status_code != 200:
                 raise_for_response(resp, "Together AI (FLUX Free·免费)")
 
-            data = resp.json()
-            image_bytes = _extract_image(data, log)
+            try:
+                data = resp.json()
+                image_bytes = _extract_image(data, log)
+            except ProviderError:
+                raise
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"Together AI 响应解析失败：{exc}") from exc
             log("[Together AI] 生成成功 ✓")
             return (image_bytes, "TogetherAI/FLUX.1-schnell")
 

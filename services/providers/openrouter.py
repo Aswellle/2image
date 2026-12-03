@@ -26,7 +26,7 @@ from services.generation.errors import (
     ProviderQuotaError,
     ProviderTransientError,
 )
-from services.providers._net import get_session as _get_session, raise_for_response, safe_error_text as _safe_error_text
+from services.providers._net import get_session as _get_session, raise_for_response
 
 
 PROVIDER_INFO = {
@@ -104,8 +104,13 @@ def try_openrouter(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Calla
             if resp.status_code != 200:
                 raise_for_response(resp, "OpenRouter (统一 Image API)")
 
-            data = resp.json()
-            image_bytes = _extract_image(data)
+            try:
+                data = resp.json()
+                image_bytes = _extract_image(data)
+            except ProviderError:
+                raise
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"OpenRouter 响应解析失败：{exc}") from exc
             log(f"[OpenRouter] 生成成功 ✓ 模型：{model}")
             return (image_bytes, f"OpenRouter/{model.split('/')[-1]}")
 

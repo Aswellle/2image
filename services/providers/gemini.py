@@ -1,11 +1,12 @@
 """
 services/providers/gemini.py — Google Gemini 图像生成（文生图 + 图生图）
 
-支持 Nano Banana 系列模型：
-  · gemini-2.5-flash-image      → Nano Banana v1（即将下线，2026-10）
-  · gemini-3.1-flash-image      → Nano Banana 2（当前稳定版，默认）
+支持 Nano Banana 系列模型（可选值与默认见 config.model_catalog）：
+  · gemini-nano-banana-2.1      → Nano Banana 2.1（官方推荐主力，默认）
+  · gemini-3.1-flash-image      → Nano Banana 2（上一代）
   · gemini-3.1-flash-lite-image → Nano Banana 2 Lite（轻量快速）
   · gemini-3-pro-image          → Nano Banana Pro（最强画质）
+  · gemini-2.5-flash-image      → Nano Banana v1（legacy，2027-03-15 下线）
 
 端点：POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
 认证：Header x-goog-api-key
@@ -26,7 +27,7 @@ from services.generation.errors import (
     ProviderInvalidResponseError,
     ProviderTransientError,
 )
-from services.providers._net import get_session as _get_session, raise_for_response, safe_error_text as _safe_error_text
+from services.providers._net import get_session as _get_session, normalize_reference_image, raise_for_response
 
 
 PROVIDER_INFO = {
@@ -46,17 +47,6 @@ _DEFAULT_MODEL = GEMINI_IMAGE_DEFAULT  # 默认图像模型（可选值见 confi
 _ENDPOINT_TPL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 _TIMEOUT = 90
 _MAX_RETRIES = 3
-
-
-def _guess_mime(image_bytes: bytes) -> str:
-    """按文件魔数猜测参考图 MIME 类型，供 inline_data.mimeType 使用。"""
-    if image_bytes[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png"
-    if image_bytes[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP":
-        return "image/webp"
-    return "image/png"
 
 
 def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -82,15 +72,19 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
     ref_image = cfg.get("_ref_image")  # bytes or None（图生图参考图）
     parts = [{"text": prompt}]
     if ref_image is not None:
+        try:
+            ref_bytes, mime = normalize_reference_image(ref_image)
+        except ValueError as exc:
+            raise ProviderConfigError(f"Gemini 图生图参考图格式不支持：{exc}") from exc
         parts.append(
             {
                 "inline_data": {
-                    "mime_type": _guess_mime(ref_image),
-                    "data": base64.b64encode(ref_image).decode("ascii"),
+                    "mime_type": mime,
+                    "data": base64.b64encode(ref_bytes).decode("ascii"),
                 }
             }
         )
-        log(f"[Gemini] 图生图模式，参考图 {len(ref_image) // 1024}KB")
+        log(f"[Gemini] 图生图模式，参考图 {len(ref_bytes) // 1024}KB")
 
     # Gemini generateContent 图像生成请求体
     # 注意：responseModalities 必须同时包含 TEXT 和 IMAGE，
