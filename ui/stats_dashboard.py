@@ -20,7 +20,13 @@ from data.repository import (
     get_available_years,
     get_year_stats,
 )
-from services.generation.budget import daily_budget, estimate_history_cost, spent_today
+from services.generation.budget import (
+    daily_budget,
+    estimate_history_cost,
+    overage_daily_budget,
+    spent_today,
+    spent_today_overage,
+)
 
 
 class StatsDashboard:
@@ -673,6 +679,21 @@ class StatsDashboard:
                 cell.grid(row=0, column=i, padx=6, pady=10, sticky="nsew")
                 tk.Label(cell, text=val, font=F["mono_lg"], bg=C["panel"], fg=C["ok"]).pack()
                 tk.Label(cell, text=lbl, font=F["small"], bg=C["panel"], fg=SUB).pack()
+
+            overage_limit = overage_daily_budget(self.app.cfg)
+            if overage_limit > 0:
+                tk.Label(
+                    cost_f,
+                    text=_(
+                        "stats_cost_overage_today",
+                        spent=_fmt_usd(spent_today_overage(self.app.cfg)),
+                        limit=_fmt_usd(overage_limit),
+                    ),
+                    font=F["small"],
+                    bg=BG,
+                    fg=SUB,
+                    anchor="w",
+                ).pack(fill="x", pady=(0, 6))
 
             if not est["by_provider"]:
                 tk.Label(cost_f, text=_("stats_cost_no_paid"), font=F["body_i"], bg=BG, fg=SUB).pack(anchor="w", pady=8)

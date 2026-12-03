@@ -396,6 +396,14 @@ STRINGS = {
         "zh-CN": "今日付费估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请在「💎 付费接口配置 → 自动路由与付费预算」中调高日预算。",
         "en": "Today's estimated paid spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the daily budget in Paid API Setup → Auto routing & paid budget.",
     },
+    "dlg_overage_budget_exhausted_title": {
+        "zh-CN": "免费档超额预算已用尽",
+        "en": "Free-tier overage budget exhausted",
+    },
+    "dlg_overage_budget_exhausted_body": {
+        "zh-CN": "今日免费档超额估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请在「💎 付费接口配置 → 自动路由与付费预算」中调高免费档超额预算。",
+        "en": "Today's estimated free-tier overage spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the free-tier overage budget in Paid API Setup → Auto routing & paid budget.",
+    },
     "dlg_task_busy_body": {
         "zh-CN": "已有生成任务正在进行，请等待完成或先取消后再试。",
         "en": "Another generation task is still running. Wait for it to finish or cancel it first.",
@@ -1891,6 +1899,10 @@ STRINGS = {
         "zh-CN": "今日 {spent} / 预算 {limit}",
         "en": "Today {spent} / budget {limit}",
     },
+    "stats_cost_overage_today": {
+        "zh-CN": "今日免费档超额估算：{spent} / {limit}",
+        "en": "Today's free-tier overage: {spent} / {limit}",
+    },
     "stats_cost_no_paid": {
         "zh-CN": "还没有付费接口消耗记录",
         "en": "No paid provider usage yet",
@@ -2554,6 +2566,18 @@ STRINGS = {
     "wizard_paid_budget_invalid": {
         "zh-CN": "付费日预算必须是 ≥ 0 的数字（0 表示不限）",
         "en": "The daily paid budget must be a number ≥ 0 (0 = unlimited)",
+    },
+    "wizard_paid_overage_budget_label": {
+        "zh-CN": "免费档超额日预算（USD）:",
+        "en": "Free-tier overage budget (USD):",
+    },
+    "wizard_paid_overage_budget_hint": {
+        "zh-CN": "免费额度用尽后可能计费的接口（SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together）单独计入此桶；0 = 不启用（默认）",
+        "en": "Providers that may bill after their free quota (SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together) are counted in this separate bucket; 0 = disabled (default)",
+    },
+    "wizard_paid_overage_budget_invalid": {
+        "zh-CN": "免费档超额预算必须是 ≥ 0 的数字（0 表示不启用）",
+        "en": "The free-tier overage budget must be a number ≥ 0 (0 = disabled)",
     },
     "wizard_save_failed": {
         "zh-CN": "保存配置失败：{err}",
@@ -3743,6 +3767,10 @@ STRINGS = {
     "err_budget_exhausted_runtime": {
         "zh-CN": "今日付费预算已用尽，已阻止本次付费调用。可在「付费接口配置」中调高日预算，或等待明日重置。",
         "en": "Today's paid budget is exhausted, so this paid request was blocked. Raise the daily budget in the paid-provider settings or wait until tomorrow.",
+    },
+    "err_overage_budget_exhausted_runtime": {
+        "zh-CN": "今日免费档超额预算已用尽，已阻止本次调用。可在「付费接口配置」中调高免费档超额预算，或等待明日重置。",
+        "en": "Today's free-tier overage budget is exhausted, so this request was blocked. Raise the overage budget in the paid-provider settings or wait until tomorrow.",
     },
     "err_timeout_detail": {
         "zh-CN": "⏰ 生成超时：{detail}",

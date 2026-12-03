@@ -248,6 +248,17 @@ def test_explicit_paid_provider_blocked_when_over_budget():
     assert calls == []
 
 
+def test_explicit_overage_provider_blocked_when_bucket_exhausted():
+    """显式选择免费档超额接口时，独立预算桶用尽同样必须阻断。"""
+    from services.generation import budget
+    from services.generation.errors import ProviderQuotaError
+
+    cfg = {"free_overage_daily_budget_usd": 0.01}
+    budget.record_spend("siliconflow", cfg)  # 0.05 >= 0.01 → overage 超限
+    with pytest.raises(ProviderQuotaError):
+        generate_image("test", 512, 512, 42, cfg, provider_order=["siliconflow"])
+
+
 def test_disabled_pollinations_is_not_appended_as_fallback():
     calls: list[str] = []
 

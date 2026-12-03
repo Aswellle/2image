@@ -198,6 +198,19 @@ class GenerationController:
                 parent=self.app.root,
             )
             return False
+        if pid and pid in budget.OVERAGE_PROVIDERS and budget.over_overage_budget(cfg):
+            limit = budget.overage_daily_budget(cfg)
+            messagebox.showwarning(
+                _("dlg_overage_budget_exhausted_title"),
+                _(
+                    "dlg_overage_budget_exhausted_body",
+                    spent=f"${budget.spent_today_overage(cfg):.2f}",
+                    limit=f"${limit:.2f}",
+                    provider=psel,
+                ),
+                parent=self.app.root,
+            )
+            return False
         return True
 
     def _check_provider_key(self, psel: str) -> bool:

@@ -117,6 +117,54 @@ def test_router_excludes_paid_when_over_budget(tmp_spend):
     assert "siliconflow" in order  # 免费兜底仍在
 
 
+def test_overage_bucket_disabled_by_default(tmp_spend):
+    """默认 0 = 不启用：免费接口不写台账，行为与旧版一致。"""
+    cfg = {"paid_daily_budget_usd": 2.0}
+    assert budget.record_spend("siliconflow", cfg) == 0.0
+    assert budget.spent_today_overage(cfg) == 0.0
+    assert not tmp_spend.exists()
+
+
+def test_overage_bucket_records_separately(tmp_spend):
+    cfg = {"free_overage_daily_budget_usd": 0.01}
+    total = budget.record_spend("siliconflow", cfg)
+    assert total == pytest.approx(budget.OVERAGE_ESTIMATE_USD)
+    assert budget.spent_today_overage(cfg) == pytest.approx(budget.OVERAGE_ESTIMATE_USD)
+    # 不污染付费桶，也不触发付费预算
+    assert budget.spent_today(cfg) == 0.0
+    assert not budget.over_budget(cfg)
+    assert budget.over_overage_budget(cfg)
+
+
+def test_filter_by_budget_drops_only_overage_providers(tmp_spend):
+    cfg = {"free_overage_daily_budget_usd": 0.01}
+    budget.record_spend("siliconflow", cfg)  # 0.05 >= 0.01 → overage 超限
+    order = ["siliconflow", "gemini", "pollinations", "openai_image"]
+    assert budget.filter_by_budget(order, cfg) == ["pollinations", "openai_image"]
+
+
+def test_overage_budget_invalid_fails_closed(tmp_spend):
+    assert budget.overage_daily_budget({"free_overage_daily_budget_usd": "nan"}) == 2.0
+    assert budget.overage_daily_budget({"free_overage_daily_budget_usd": "abc"}) == 2.0
+    assert budget.overage_daily_budget({}) == 0.0
+    assert budget.overage_daily_budget({"free_overage_daily_budget_usd": 0}) == 0.0
+
+
+def test_estimate_cost_overage_uses_conservative_value():
+    assert budget.estimate_cost("siliconflow") == budget.OVERAGE_ESTIMATE_USD
+    assert budget.estimate_cost("openrouter") == budget.OVERAGE_ESTIMATE_USD
+
+
+def test_router_excludes_overage_when_bucket_exhausted(tmp_spend):
+    from services.generation.router import get_provider_order
+
+    cfg = {"sf_key": "sk", "free_overage_daily_budget_usd": 0.01}
+    budget.record_spend("siliconflow", cfg)
+    order = get_provider_order("a cat", cfg)
+    assert "siliconflow" not in order
+    assert "pollinations" in order  # 真正免费的接口保留
+
+
 def test_estimate_history_cost_maps_display_names(in_memory_db):
     """历史花费估算：展示串（manifest 名 + "/模型" 后缀）映射回 stable id 查单价。"""
     from data import repository

@@ -46,6 +46,26 @@ PRICING_USD_PER_IMAGE: dict[str, float] = {
 # 不在定价表中的付费接口按此兜底估算
 FALLBACK_ESTIMATE = 0.05
 
+# ── 免费档超额计费（独立预算桶）─────────────────────────────────
+# 以下接口按 free 分类（有免费额度、自动路由默认可用），但额度用尽后
+# 可能按量计费。它们不进入 paid/commercial 预算桶，而是单独累计到
+# free_overage_daily_budget_usd：默认 0 = 不启用，保持历史行为。
+# 新增有免费额度但可能超额的接口时在此登记。
+OVERAGE_PROVIDERS: frozenset[str] = frozenset(
+    {
+        "siliconflow",
+        "gemini",
+        "openrouter",
+        "segmind",
+        "modelslab",
+        "together_ai",
+    }
+)
+
+# 超额单价无稳定公开锚点（各接口额度与计价差异大），统一按保守值估算，
+# 仅用于预算守卫，不构成账单依据。
+OVERAGE_ESTIMATE_USD = 0.05
+
 # history.provider 展示串前缀（provider 返回，可带 "/模型名" 后缀）→ stable id。
 # 与 PRICING_USD_PER_IMAGE 并列维护：新供应商接入/返回格式变更时在此补一行。
 # 取最长前缀匹配，避免 "Gemini/" 误吞 "Gemini/Nano-Banana-Pro"。
@@ -98,8 +118,13 @@ _LOCK = threading.Lock()
 
 
 def estimate_cost(provider_id: str) -> float:
-    """单张图估算成本（USD）；免费接口返回 0。"""
-    return PRICING_USD_PER_IMAGE.get(provider_id, FALLBACK_ESTIMATE)
+    """单张图估算成本（USD）：付费按定价表，免费档超额按保守估价。"""
+    price = PRICING_USD_PER_IMAGE.get(provider_id)
+    if price is not None:
+        return price
+    if provider_id in OVERAGE_PROVIDERS:
+        return OVERAGE_ESTIMATE_USD
+    return FALLBACK_ESTIMATE
 
 
 def estimate_history_cost() -> dict:
@@ -209,24 +234,45 @@ def _prune(data: dict) -> dict:
     return {today: clean}
 
 
-def spent_today(cfg: dict | None = None) -> float:
-    """今日已记录的付费估算消耗（USD）。"""
+def _bucket_total(predicate) -> float:
     data = _prune(load_spend())
-    return float(sum(data.get(_today(), {}).values()))
+    return float(sum(value for pid, value in data.get(_today(), {}).items() if predicate(pid)))
+
+
+def spent_today(cfg: dict | None = None) -> float:
+    """今日已记录的付费/商业估算消耗（USD），不含免费档超额桶。"""
+    return _bucket_total(is_paid)
+
+
+def spent_today_overage(cfg: dict | None = None) -> float:
+    """今日已记录的免费档超额估算消耗（USD）。"""
+    return _bucket_total(lambda pid: pid in OVERAGE_PROVIDERS)
 
 
 def record_spend(provider_id: str, cfg: dict | None = None) -> float:
-    """成功生成后记录一次估算消耗，返回今日累计（USD）。免费接口为 no-op。"""
-    if not is_paid(provider_id):
+    """成功生成后记录一次估算消耗，返回该桶今日累计（USD）。
+
+    付费/商业接口计入 paid 桶；免费档超额接口仅在
+    ``free_overage_daily_budget_usd > 0``（启用）时计入 overage 桶，
+    默认 0 时保持“免费接口不写台账”的历史行为。
+    """
+    cfg = cfg or {}
+    if is_paid(provider_id):
+        bucket = "paid"
+    elif provider_id in OVERAGE_PROVIDERS and overage_daily_budget(cfg) > 0:
+        bucket = "overage"
+    else:
         return spent_today(cfg)
+
     cost = estimate_cost(provider_id)
+    predicate = is_paid if bucket == "paid" else (lambda pid: pid in OVERAGE_PROVIDERS)
     with _LOCK:
         data = _prune(load_spend())
         day = data.setdefault(_today(), {})
         day[provider_id] = round(day.get(provider_id, 0.0) + cost, 4)
         _save_spend(data)
-    total = float(sum(data[_today()].values()))
-    log.debug("Budget: %s +$%.2f → today $%.2f", provider_id, cost, total)
+        total = float(sum(value for pid, value in day.items() if predicate(pid)))
+    log.debug("Budget[%s]: %s +$%.2f → today $%.2f", bucket, provider_id, cost, total)
     return total
 
 
@@ -243,6 +289,22 @@ def daily_budget(cfg: dict) -> float:
     parsed = parse_budget_input(raw, default=None)
     if parsed is None:
         log.warning("Invalid paid_daily_budget_usd=%r; falling back to 2.0", raw)
+        return 2.0
+    return parsed
+
+
+def overage_daily_budget(cfg: dict) -> float:
+    """免费档超额日预算（USD）；<=0（默认 0）表示不启用。
+
+    与付费预算一致：键存在但值非法时 fail-closed 到 2.0，避免手改
+    配置把超额守卫静默关掉。
+    """
+    if "free_overage_daily_budget_usd" not in cfg:
+        return 0.0
+    raw = cfg.get("free_overage_daily_budget_usd")
+    parsed = parse_budget_input(raw, default=None)
+    if parsed is None:
+        log.warning("Invalid free_overage_daily_budget_usd=%r; falling back to 2.0", raw)
         return 2.0
     return parsed
 
@@ -272,11 +334,36 @@ def over_budget(cfg: dict) -> bool:
     return spent_today(cfg) >= limit
 
 
+def over_overage_budget(cfg: dict) -> bool:
+    """免费档超额桶是否已达/超过预算（默认 0 = 不启用 → 永不超）。"""
+    limit = overage_daily_budget(cfg)
+    if limit <= 0:
+        return False
+    return spent_today_overage(cfg) >= limit
+
+
 def filter_by_budget(order: list[str], cfg: dict) -> list[str]:
-    """预算过滤：超预算时把付费接口从自动路由候选中剔除（免费不受影响）。"""
-    if not over_budget(cfg):
+    """预算过滤：超预算时从自动路由中剔除对应桶的接口。
+
+    付费桶超限 → 剔除付费/商业接口；免费档超额桶超限 → 只剔除
+    OVERAGE_PROVIDERS，真正免费的接口（如 Pollinations）保留。
+    """
+    paid_over = over_budget(cfg)
+    overage_over = over_overage_budget(cfg)
+    if not paid_over and not overage_over:
         return order
-    kept = [pid for pid in order if not is_paid(pid)]
+
+    def _allowed(pid: str) -> bool:
+        if paid_over and is_paid(pid):
+            return False
+        if overage_over and pid in OVERAGE_PROVIDERS:
+            return False
+        return True
+
+    kept = [pid for pid in order if _allowed(pid)]
     if len(kept) != len(order):
-        log.info("Budget reached ($%.2f): paid providers excluded from auto route", spent_today(cfg))
+        if paid_over:
+            log.info("Paid budget reached ($%.2f): paid providers excluded", spent_today(cfg))
+        if overage_over:
+            log.info("Free overage budget reached ($%.2f): overage providers excluded", spent_today_overage(cfg))
     return kept

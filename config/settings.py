@@ -148,6 +148,10 @@ DEFAULT_CONFIG: dict = {
     # 付费日预算（USD，估算值）：当日估算消耗达到上限后，
     # 自动路由剔除付费接口、显式选择付费接口会被弹窗阻断；0 = 不限。
     "paid_daily_budget_usd": 2.0,
+    # 免费档超额日预算（USD，估算值）：SiliconFlow / Gemini / OpenRouter /
+    # Segmind / ModelsLab / Together 等有免费额度但超额可能计费的接口，
+    # 单独累计到该桶；0 = 不启用（默认，保持免费接口不写台账）。
+    "free_overage_daily_budget_usd": 0.0,
     # ── 变体质量设置 ───────────────────────────────────────────
     # variant_quality: "standard"（速度优先）| "high"（质量优先）
     # high 模式：各接口使用更高步数/更好模型，耗时约增加 50~100%

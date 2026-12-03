@@ -114,6 +114,7 @@ class PaidWizard(tk.Toplevel):
             self.mm_model_var,
             self.paid_opt_var,
             self.budget_var,
+            self.overage_budget_var,
         ]:
             _var.trace("w", lambda *_: setattr(self, "_dirty", True))
         self.bind("<Escape>", lambda _e: self._on_close())
@@ -731,7 +732,40 @@ class PaidWizard(tk.Toplevel):
             justify="left",
         )
         budget_hint.pack(side="left", fill="x", expand=True, anchor="w")
-        bind_wraplength(route_card, [opt_hint, budget_hint], padx_total=32, floor=200)
+
+        overage_row = tk.Frame(route_inner, bg=C["panel"])
+        overage_row.pack(fill="x", pady=(8, 0))
+        tk.Label(
+            overage_row,
+            text=_("wizard_paid_overage_budget_label"),
+            font=F["body"],
+            bg=C["panel"],
+            fg=C["sub"],
+        ).pack(side="left")
+        overage_initial = parse_budget_input(self.cfg.get("free_overage_daily_budget_usd", 0.0), default=0.0)
+        self.overage_budget_var = tk.StringVar(value=f"{overage_initial:g}")
+        tk.Entry(
+            overage_row,
+            textvariable=self.overage_budget_var,
+            width=8,
+            bg=C["entry"],
+            fg=C["text"],
+            insertbackground="white",
+            font=F["input"],
+            bd=0,
+            relief="flat",
+        ).pack(side="left", padx=(6, 12), ipady=3)
+        overage_hint = tk.Label(
+            overage_row,
+            text=_("wizard_paid_overage_budget_hint"),
+            font=F["small"],
+            bg=C["panel"],
+            fg=C["text_muted"],
+            anchor="w",
+            justify="left",
+        )
+        overage_hint.pack(side="left", fill="x", expand=True, anchor="w")
+        bind_wraplength(route_card, [opt_hint, budget_hint, overage_hint], padx_total=32, floor=200)
 
     def _key_field(self, parent, label, initial, px=24):
         """密钥输入行（标签 + 输入框 + 显示切换），返回绑定变量。"""
@@ -826,6 +860,10 @@ class PaidWizard(tk.Toplevel):
         if budget is None:
             messagebox.showwarning(_("dlg_tip"), _("wizard_paid_budget_invalid"), parent=self)
             return
+        overage_budget = parse_budget_input(self.overage_budget_var.get())
+        if overage_budget is None:
+            messagebox.showwarning(_("dlg_tip"), _("wizard_paid_overage_budget_invalid"), parent=self)
+            return
         gpt_name = self.gpt_image_model_var.get()
         gpt_id = self._gpt_image_name_to_id.get(gpt_name, GPT_IMAGE_DEFAULT)
         ark_name = self.ark_model_var.get()
@@ -862,6 +900,7 @@ class PaidWizard(tk.Toplevel):
         self.cfg["minimax_model"] = self._mm_name_to_id.get(self.mm_model_var.get(), MINIMAX_IMAGE_DEFAULT)
         self.cfg["paid_auto_opt_in"] = bool(self.paid_opt_var.get())
         self.cfg["paid_daily_budget_usd"] = budget
+        self.cfg["free_overage_daily_budget_usd"] = overage_budget
         from config.settings import save_config
 
         try:

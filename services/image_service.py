@@ -202,12 +202,17 @@ def generate_image(
     if not cfg.get("pollinations_enabled", True):
         order = [name for name in order if name != "pollinations"]
 
-    # 付费预算护栏：显式选择付费接口时，队列/批量等非单图入口没有
+    # 预算护栏：显式选择付费/超额接口时，队列、批量等非单图入口没有
     # 前置弹窗，必须在这里统一阻断，避免超预算后继续产生费用。
     paid_allowed = bool(cfg.get("paid_auto_opt_in"))
     over_budget = _budget.over_budget(cfg)
-    if provider_order is not None and order and _budget.is_paid(order[0]) and over_budget:
-        raise ProviderQuotaError(_("err_budget_exhausted_runtime"))
+    over_overage = _budget.over_overage_budget(cfg)
+    if provider_order is not None and order:
+        first = order[0]
+        if _budget.is_paid(first) and over_budget:
+            raise ProviderQuotaError(_("err_budget_exhausted_runtime"))
+        if first in _budget.OVERAGE_PROVIDERS and over_overage:
+            raise ProviderQuotaError(_("err_overage_budget_exhausted_runtime"))
 
     # Build providers dict with error mapping wrapper
     providers = {}
@@ -225,6 +230,9 @@ def generate_image(
         if only_img2img and name not in IMG2IMG_PROVIDERS:
             continue
         if name == "pollinations" and not cfg.get("pollinations_enabled", True):
+            continue
+        if name in _budget.OVERAGE_PROVIDERS and over_overage:
+            # 免费档超额桶已用尽：兜底链不得再引入这些接口
             continue
         if name not in FREE_PROVIDERS and (not paid_allowed or over_budget):
             continue
@@ -271,16 +279,23 @@ def generate_image(
         # 展示串（含模型名）仅用于界面与历史记录展示
         used = result.provider_id or ""
         shown = result.provider_display or used
-        # PAY-001: 记录付费估算消耗（免费接口为 no-op），单图/队列/批量统一入口
+        # PAY-001: 记录估算消耗（付费桶 / 免费档超额桶），单图、队列、
+        # 批量统一入口；未启用的桶与真正免费的接口为 no-op
         try:
             from services.generation import budget
 
             total = budget.record_spend(used, cfg)
-            if total and budget.is_paid(used):
+            if budget.is_paid(used):
                 limit = budget.daily_budget(cfg)
-                if limit > 0:
+                if total and limit > 0:
                     log_to_file(
                         f"💰 付费消耗估算 +${budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
+                    )
+            elif used in budget.OVERAGE_PROVIDERS:
+                limit = budget.overage_daily_budget(cfg)
+                if total and limit > 0:
+                    log_to_file(
+                        f"🆓 免费档超额估算 +${budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
                     )
         except Exception:
             pass  # 预算记录失败绝不影响生成结果
