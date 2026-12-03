@@ -12,6 +12,7 @@ manifest fails this validation cannot ship.
 import argparse
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -87,7 +88,9 @@ def main() -> int:
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    tmp = out.with_name(out.name + ".tmp")
+    tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, out)
     print(f"[update-manifest] OK: {out} ({file_name}, {size} bytes, sha256={sha256[:16]}…)")
     return 0
 

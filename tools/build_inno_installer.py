@@ -24,8 +24,10 @@ def render_template(template_text: str, ctx: dict) -> str:
 
 def update_version(version: str):
     data = {"version": version}
-    with open(VERSION_FILE, "w", encoding="utf-8") as f:
+    tmp = VERSION_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, VERSION_FILE)
     print(f"已记录新版本号: {version}")
 
 
@@ -47,8 +49,10 @@ def build(
         template_text = f.read()
     ctx = {
         "APP_NAME": app_name,
+        "APP_EXE_NAME": app_name,
         "APP_VERSION": version,
         "OUTPUT_BASE": output_base or app_name,
+        "OUTPUT_DIR": os.path.abspath(out_dir).replace("\\", "\\\\"),
         "SRC_DIR": os.path.abspath(src_dir).replace("\\", "\\\\"),
         "ICON_PATH": icon_abspath.replace("\\", "\\\\"),
         "ICON_BASENAME": icon_basename,
@@ -75,7 +79,8 @@ def main():
     p = argparse.ArgumentParser(description="Build Inno Setup installer for this project")
     p.add_argument("--app-name", required=True)
     p.add_argument("--version", required=True)
-    default_src = str(Path(__file__).resolve().parents[1])
+    # template.iss expects the directory containing 2image.exe / 2image_updater.exe
+    default_src = str(Path(__file__).resolve().parents[1] / "dist")
     p.add_argument("--src-dir", default=default_src)
     p.add_argument("--out-dir", default="dist")
     p.add_argument("--iscc-path", default="ISCC", help="Path to Inno Setup Compiler (ISCC). If in PATH, just use ISCC")
