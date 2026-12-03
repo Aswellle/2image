@@ -355,8 +355,6 @@ def bind_follower_wrap(parent: "tk.Widget", follower: "tk.Label", leaders: list,
     _apply()
 
 
-from ui.components.state_label import GenerationStateLabel
-
 __all__ = [
     "bind_wraplength",
     "mapped_children_width",
@@ -370,5 +368,4 @@ __all__ = [
     "ErrorBanner",
     "EmptyState",
     "LoadingIndicator",
-    "GenerationStateLabel",
 ]

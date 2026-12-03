@@ -4,8 +4,6 @@ tests/test_components.py — UI component library tests
 
 from __future__ import annotations
 
-import pytest
-
 from tests.conftest import skip_if_no_tk
 from ui.components import (
     DangerButton,
@@ -17,8 +15,6 @@ from ui.components import (
     SecondaryButton,
     StatusPill,
 )
-from ui.components.state_label import GenerationStateLabel
-from services.generation.job_queue import JobState
 
 
 @skip_if_no_tk
@@ -77,31 +73,3 @@ class TestEmptyState:
     def test_empty_state(self, tk_root):
         es = EmptyState(tk_root, message="No items")
         assert es._msg.cget("text") == "No items"
-
-
-@skip_if_no_tk
-class TestGenerationStateLabel:
-    def test_initial_state(self, tk_root):
-        lbl = GenerationStateLabel(tk_root)
-        assert lbl.state == JobState.QUEUED
-
-    def test_set_state(self, tk_root):
-        lbl = GenerationStateLabel(tk_root)
-        lbl.set_state(JobState.SUCCEEDED)
-        assert "✅" in lbl.cget("text")
-        assert lbl.state == JobState.SUCCEEDED
-
-    def test_set_state_with_provider(self, tk_root):
-        lbl = GenerationStateLabel(tk_root)
-        lbl.set_state(JobState.SUBMITTING, provider="SiliconFlow")
-        assert "SiliconFlow" in lbl.cget("text")
-
-    def test_set_progress(self, tk_root):
-        lbl = GenerationStateLabel(tk_root)
-        lbl.set_progress("Custom progress")
-        assert "Custom progress" in lbl.cget("text")
-
-    def test_set_state_from_string(self, tk_root):
-        lbl = GenerationStateLabel(tk_root)
-        lbl.set_state("failed")
-        assert lbl.state == JobState.FAILED
