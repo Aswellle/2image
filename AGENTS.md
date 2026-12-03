@@ -54,7 +54,7 @@ main.py  (entry: DPI → fonts → legacy-data migration → DB init → tk.Tk �
               ├── about_dialog.py    ← About window + state-machine update flow
               ├── components/        ← toast notifications, state label widgets
               ├── history/           ← sidebar thumbnail pipeline
-              └── stats_dashboard.py ← yearly heatmap and statistics
+              └── stats_dashboard.py ← yearly heatmap and statistics（查询在后台线程）
 ```
 
 **Data flow**: Config loaded once at startup (`App.cfg` dict), passed through every call chain. Services never read config from disk — they receive `cfg` as a parameter. UI panels access `parent_app.cfg` directly. All disk writes go through `save_config()` or `repository.py`.
@@ -362,7 +362,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |`config/theme.py`|`DARK_THEME` (single dark theme), `tag_color()`, global `C`|
 |`config/i18n.py`|`_(key)` translation function, `STRINGS` dict (950 keys, 2 locales), `init_language()`|
 |`config/model_catalog.py`|每族图像模型「可选值+默认值+可读名称」唯一来源（OpenAI/Gemini/MiniMax/Ark/BFL/xAI/DashScope），被 settings 默认值、provider 兜底与向导下拉共同引用；一致性由 `tests/test_model_catalog_consistency.py` 锁定|
-|`data/repository.py`|SQLite schema (`history` table: id, timestamp, prompt, translated, image_path, provider, nickname, favorited), tags via junction table (`entry_tags`), full CRUD API, stats, heatmap, JSON→SQLite migration, `_set_test_db()` for in-memory testing|
+|`data/repository.py`|SQLite schema (`history` table: id, timestamp, prompt, translated, image_path, provider, nickname, favorited), tags via junction table (`entry_tags`), full CRUD API, stats, heatmap（`idx_history_day` 表达式索引）, JSON→SQLite migration, `_set_test_db()` for in-memory testing|
 |`services/image_service.py`|`generate_image()` — iterates providers in order, catches `ValueError`, falls back; `save_image_file()` — saves bytes to disk|
 |`services/generation/router.py`|`get_provider_order()` — 生产路由入口：场景/模板优先、可用性与预算过滤、付费 opt-in、健康降级、图生图能力过滤|
 |`services/smart_router.py`|兼容层，仅保留旧导入路径；生产路由实现见 `services/generation/router.py`|
@@ -407,7 +407,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 ## Testing & QA
 
 - **Framework**: pytest（CI 矩阵 3.11/3.12 双版本 + coverage 上报）
-- **Test count**: 937 items across 67 test files（`pytest tests/` 全量约 7 分钟）
+- **Test count**: 940 items across 67 test files（`pytest tests/` 全量约 8 分钟）
 - **GUI**: 真实 Tk 会话级共享 root（`tk_session_root`），App 以 Toplevel 承载——规避 Windows 下反复创建/销毁解释器的 Tcl 崩溃
 
 ### Test Layout
