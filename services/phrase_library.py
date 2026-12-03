@@ -331,8 +331,14 @@ def _load_custom() -> dict[str, list[str]]:
         if os.path.exists(_CUSTOM_FILE):
             with open(_CUSTOM_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, dict):
+            # 结构校验：合法 JSON 也可能是 {"分类": "不是列表"} 这类脏数据，
+            # 直接返回会让后续 append/遍历在词库面板里抛异常。
+            if isinstance(data, dict) and all(
+                isinstance(k, str) and isinstance(v, list) and all(isinstance(x, str) for x in v)
+                for k, v in data.items()
+            ):
                 return data
+            raise ValueError("invalid custom phrase library structure")
     except Exception:
         try:
             backup = _CUSTOM_FILE + ".corrupt.bak"

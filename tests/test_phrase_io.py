@@ -18,6 +18,20 @@ def test_export_empty_library(tmp_path):
     assert data["descriptions"] == {}
 
 
+def test_malformed_custom_file_is_backed_up_not_crashing():
+    """合法 JSON 但结构错误（分类值不是列表）不得让词库面板崩溃。"""
+    from pathlib import Path
+
+    from services import phrase_library as pl
+
+    custom = Path(pl._CUSTOM_FILE)
+    custom.write_text(json.dumps({"🧪 分类": "not-a-list"}, ensure_ascii=False), encoding="utf-8")
+
+    assert pl._load_custom() == {}
+    assert "masterpiece" in pl.get_all_phrases()["✨ 画质增强"]
+    assert Path(str(custom) + ".corrupt.bak").exists()
+
+
 def test_export_import_roundtrip(tmp_path):
     from services import phrase_library as pl
 

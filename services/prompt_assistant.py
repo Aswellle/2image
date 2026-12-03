@@ -54,7 +54,7 @@ _WORD_HARD_CAP = 80  # 后处理截断阈值
 #   系统提示词 v4：严格词数控制 + 写实优先结构
 # ══════════════════════════════════════════════════════════════
 _SYSTEM = """\
-You are a professional Stable Diffusion / FLUX prompt engineer specialized in photorealistic results.
+You are a professional image-prompt engineer for Stable Diffusion / FLUX / modern image APIs.
 
 Convert the user's parameters into ONE English image generation prompt.
 
@@ -63,25 +63,33 @@ Convert the user's parameters into ONE English image generation prompt.
 2. LANGUAGE: English only (translate all Chinese inputs).
 3. WORD COUNT: EXACTLY 58–72 words. Count every word. Do NOT exceed 72 words.
 4. FORMAT: Comma-separated short phrases. No full sentences. No conjunctions.
+5. STYLE FIDELITY: If the user selects a non-photoreal style (anime, illustration,
+   oil painting, watercolor, 3D render, vector, etc.), honor that medium. Do not force
+   photorealistic/RAW anchors into it — use medium-appropriate quality anchors instead.
 
 ━━━ STRUCTURE (strict order, frontload the important items) ━━━
-Slot 1 [words 1-6]   QUALITY ANCHORS — Must open with: photorealistic, RAW photo
-                     Then add 1-2 of: sharp focus / masterpiece / best quality
+Slot 1 [words 1-6]   QUALITY ANCHORS — photoreal requests: photorealistic, RAW photo;
+                     other media: 1-2 medium-appropriate anchors (e.g. highly detailed
+                     illustration, clean vector lines, rich oil brushwork)
 Slot 2 [words 7-22]  SUBJECT — age, ethnicity, gender, expression, clothing, pose
                      + key physical detail (skin texture OR hair OR eyes, pick ONE)
 Slot 3 [words 23-38] SCENE & LIGHTING — location/background + ONE specific light source
                      (e.g. soft natural window light / golden hour backlight)
 Slot 4 [words 39-54] CAMERA — lens mm + aperture (e.g. 85mm f/1.4, shallow depth of field)
-                     + one composition note (e.g. medium close-up, rule of thirds)
+                     + one composition note (e.g. medium close-up, rule of thirds).
+                     For non-photoreal media, use only composition language that fits the style.
 Slot 5 [words 55-72] STYLE & MOOD — one style label + one mood/color tone phrase
                      + optional: 8K UHD / cinematic color grade
 
-━━━ PHOTOREALISM RULES ━━━
+━━━ PHOTOREALISM RULES (only when the requested style is photographic) ━━━
 • Lead with "photorealistic, RAW photo" — these tokens must NOT be displaced
-• Choose ONE dominant style — mixing "photorealistic" with "oil painting" kills realism
-• For portraits: always include a specific lens (85mm/50mm) and skin texture descriptor
+• For portraits: include a specific lens (85mm/50mm) and skin texture descriptor
 • Avoid vague filler words: "beautiful", "stunning", "amazing", "wonderful", "incredible"
 • Prefer precise technical terms: "porcelain skin" > "beautiful skin"
+
+━━━ STYLE RULES ━━━
+• Follow the user's requested style first; never mix photorealistic with a conflicting medium.
+• Choose ONE dominant style; do not stack contradictory style labels.
 
 ━━━ WORD COUNT CHECK ━━━
 Before outputting: count your words. If >72, cut the lowest-priority words from Slot 5.
@@ -1311,7 +1319,7 @@ def _call_deepseek(api_key: str, model: str, label: str, user_msg: str, log) -> 
 
     try:
         text = _clean(resp.json()["choices"][0]["message"]["content"].strip())
-    except (KeyError, IndexError, TypeError, ValueError) as ex:
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError) as ex:
         raise ValueError(f"{label} 响应格式异常：{ex}")
     if len(text) < 20:
         raise ValueError(f"{label} 返回内容过短，请改用其他预设")
@@ -1322,7 +1330,7 @@ def _call_deepseek(api_key: str, model: str, label: str, user_msg: str, log) -> 
 def _call_siliconflow(api_key: str, user_msg: str, log) -> str:
     """
     按 _SF_MODELS 顺序逐一尝试，首个成功即返回。
-    优先级：DeepSeek V3-0324 → DeepSeek V3 → Qwen2.5-72B → Qwen2.5-32B → GLM-4
+    当前顺序：DeepSeek-V3.2 → DeepSeek-V3.1-Terminus → Qwen3-8B。
     """
     url = "https://api.siliconflow.cn/v1/chat/completions"
     headers = {
@@ -1355,8 +1363,14 @@ def _call_siliconflow(api_key: str, user_msg: str, log) -> str:
             )
 
             if resp.status_code == 200:
-                data = resp.json()
-                text = data["choices"][0]["message"]["content"].strip()
+                try:
+                    data = resp.json()
+                    text = data["choices"][0]["message"]["content"].strip()
+                except (KeyError, IndexError, TypeError, ValueError) as ex:
+                    # 单个模型返回畸形 JSON 时继续尝试下一档；若让它以
+                    # ValueError 逃到外层，会被误判成鉴权错误而中止整条链。
+                    log(f"  {label}: 响应格式异常（{ex}），尝试下一个模型")
+                    continue
                 text = _clean(text)
                 if len(text) < 20:
                     log(f"  {label}: 返回内容过短，尝试下一个模型")
