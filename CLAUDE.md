@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pip install -r requirements.txt
 python main.py
 
-# Tests (pytest; 940 tests across 67 test files, ~8 min full run)
+# Tests (pytest; 947 tests across 68 test files, ~7 min full run)
 pytest tests/ -v --tb=short
 pytest tests/test_providers.py -v
 pytest tests/test_providers.py::test_gemini_missing_key_raises_valueerror -v
@@ -73,7 +73,7 @@ Intended dependency direction is `ui → services → data → config`. One deli
 | `services/generation/scenes.py` | Scene → provider order, keyword/template → scene (pure data) |
 | `services/generation/provider_manifest.py` | Stable-ID provider metadata used by routing |
 | `services/providers/__init__.py` | pkgutil auto-discovery, `ALL_PROVIDERS`, `DEFAULT_ORDER` |
-| `services/providers/_net.py` | Shared HTTP: thread-local session, SSRF-validated download, error text |
+| `services/providers/_net.py` | Shared HTTP: thread-local session, SSRF-validated + DNS-pinned download, error text |
 | `services/generation/budget.py` | Paid-spend ledger + daily budget guard |
 | `services/updater/` | Self-update: version → manifest → download → verify → install → confirm |
 | `services/translation/` | zh→en via MyMemory, rate-limited and cancellable |
@@ -116,7 +116,7 @@ Rules that the tests enforce or rely on:
 
 - **Two registries must stay in lockstep.** `PROVIDER_INFO` feeds runtime dispatch; `services/generation/provider_manifest.py` feeds routing metadata (category, `supports_img2img`, capabilities). `tests/test_registry_consistency.py` asserts IDs, names, categories, config keys, tier membership, `supports_img2img` parity, and that `WIZARD_CONFIGURED` matches the keys actually written by the two wizards. Set `supports_img2img` in both `PROVIDER_INFO` and the manifest.
 - **Raise `ValueError`** for expected failures; the orchestrator classifies them. Never return `None`.
-- **Use the shared network layer**: `get_session()` (thread-local), `safe_get_image()` (SSRF + 25 MB cap + redirect validation), `safe_error_text()`, `read_bounded()`, `raise_if_cancelled(cfg)`.
+- **Use the shared network layer**: `get_session()` (thread-local), `safe_get_image()` (SSRF + DNS pinning + 25 MB cap + per-hop redirect validation), `safe_error_text()`, `read_bounded()`, `raise_if_cancelled(cfg)`.
 - **Serial lock per module** — a `_LOCK` + `_LAST_DONE` pair gates request start times so concurrent batch calls to the same provider don't trip rate limits. Prefer releasing the lock before the network call (see `minimax_image.py::_wait_turn`) so other threads are not blocked for minutes; new providers should copy the pattern.
 - New config keys go in `DEFAULT_CONFIG` (`config/settings.py`); discovery then populates `PROVIDER_KEYS`, which routing and the UI treat as the source of truth.
 

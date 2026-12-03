@@ -169,7 +169,7 @@ def try_<name>(
 from services.providers._net import (
     get_session,        # per-thread Session with connection pooling — never build your own
     validate_image_url, # SSRF guard — call before downloading any URL from the API response
-    safe_get_image,     # bounded image download (25 MB cap, content-type allowlist, per-hop SSRF check)
+    safe_get_image,     # bounded image download (25 MB cap, content-type allowlist, per-hop SSRF + DNS pinning)
 )
 ```
 
@@ -407,7 +407,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 ## Testing & QA
 
 - **Framework**: pytest（CI 矩阵 3.11/3.12 双版本 + coverage 上报）
-- **Test count**: 940 items across 67 test files（`pytest tests/` 全量约 8 分钟）
+- **Test count**: 947 items across 68 test files（`pytest tests/` 全量约 7 分钟）
 - **GUI**: 真实 Tk 会话级共享 root（`tk_session_root`），App 以 Toplevel 承载——规避 Windows 下反复创建/销毁解释器的 Tcl 崩溃
 
 ### Test Layout
@@ -417,7 +417,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |Data|`test_repository.py`, `test_search.py`, `test_file_ownership.py`|CRUD、FTS5 搜索、标签、路径穿越防护|
 |Generation|`test_orchestrator.py`, `test_router.py`, `test_budget.py`, `test_metrics.py`, `test_integration_orchestrator_e2e.py`|编排状态机、场景路由、预算（付费桶 + 免费档超额桶）、取消/超时/重试|
 |Updater|`tests/updater/test_version.py`, `test_manifest.py`, `test_downloader.py`, `test_state.py`, `test_installer.py`, `test_updater_script.py`|SemVer 矩阵、清单校验、下载完整性门禁、状态机/确认标记、静默安装参数、独立更新器回滚|
-|Providers|`test_providers.py`, `test_provider_contract.py`, `test_provider_contract2.py`, `test_new_providers.py`, `test_adapter.py`|契约签名、Key 守卫、SSRF、错误映射|
+|Providers|`test_providers.py`, `test_provider_contract.py`, `test_provider_contract2.py`, `test_new_providers.py`, `test_adapter.py`, `test_net_pinning.py`|契约签名、Key 守卫、SSRF/DNS pinning、错误映射|
 |UI|`test_protocol_compliance.py`, `test_sidebar_ux.py`, `test_app_layout.py`, `test_language.py`, `test_thumbnail.py`, `test_toast.py` 等|协议一致性 AST 护栏、交互回归、缩略图管线、i18n|
 |Infra|`test_config.py`, `test_design_tokens.py`, `test_gap_fixes.py`, `test_fault_injection.py`, `test_performance.py`|配置、令牌、故障注入、性能门槛|
 
