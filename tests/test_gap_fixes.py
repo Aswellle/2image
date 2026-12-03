@@ -252,10 +252,26 @@ def test_fts_trigger_maintenance_on_update(mem_db):
 def test_user_version_migration_applied(mem_db):
     conn = repo._conn()
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    assert version == repo.DB_SCHEMA_VERSION == 2
+    assert version == repo.DB_SCHEMA_VERSION == 3
     # 幂等：重复 init_db 不变
     repo.init_db()
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+
+
+def test_day_expression_index_created(mem_db):
+    """按天聚合的表达式索引必须存在，年度查询才能走索引。"""
+    conn = repo._conn()
+    names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index'")}
+    assert "idx_history_day" in names
+    plan = " ".join(
+        str(tuple(r))
+        for r in conn.execute(
+            "EXPLAIN QUERY PLAN SELECT substr(timestamp,1,10) AS day, COUNT(*) FROM history "
+            "WHERE substr(timestamp,1,10) >= '2026-01-01' AND substr(timestamp,1,10) <= '2026-12-31' "
+            "GROUP BY day"
+        )
+    )
+    assert "idx_history_day" in plan
 
 
 def test_tag_csv_migration_fills_partially_migrated_db(mem_db):
@@ -278,7 +294,7 @@ def test_tag_csv_migration_fills_partially_migrated_db(mem_db):
         )
     }
     assert names == {"alpha", "beta"}
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
 
 
 # ── 字体 SHA256 校验 ──────────────────────────────────────────

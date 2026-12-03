@@ -38,7 +38,7 @@ def _conn() -> sqlite3.Connection:
 
 # 当前 schema 版本（DATA-004）。新增 schema 变更时 +1 并在
 # _MIGRATIONS 中注册步骤；每个步骤必须幂等。
-DB_SCHEMA_VERSION = 2
+DB_SCHEMA_VERSION = 3
 
 
 # ─── 初始化 ───────────────────────────────────────────────────
@@ -122,10 +122,21 @@ def _migrate_v1_to_v2(c: sqlite3.Connection) -> None:
     c.commit()
 
 
+def _migrate_v2_to_v3(c: sqlite3.Connection) -> None:
+    """v2 → v3：为按天聚合查询建立表达式索引。
+
+    统计看板的连续天数、年度热力图与年度汇总都按 ``substr(timestamp,1,10)``
+    聚合；没有该索引时每次都全表扫描并建临时 B-tree。
+    """
+    c.execute("CREATE INDEX IF NOT EXISTS idx_history_day ON history(substr(timestamp,1,10))")
+    c.commit()
+
+
 # version -> migration step（按版本号升序执行，跳过已应用的版本）
 _MIGRATIONS: dict = {
     1: _migrate_v0_to_v1,
     2: _migrate_v1_to_v2,
+    3: _migrate_v2_to_v3,
 }
 
 
@@ -671,12 +682,13 @@ def get_year_heatmap(year: int) -> dict:
     仅包含 count > 0 的日期；不在该年的日期不包含。
     """
     start = f"{year}-01-01"
-    end = f"{year}-12-31 23:59:59"
+    end = f"{year}-12-31"
     with _conn() as c:
         rows = c.execute(
             "SELECT substr(timestamp,1,10) as day, COUNT(*) as cnt "
             "FROM history "
-            "WHERE timestamp >= ? AND timestamp <= ? "
+            # 直接对表达式过滤，让 idx_history_day 走范围查找
+            "WHERE substr(timestamp,1,10) >= ? AND substr(timestamp,1,10) <= ? "
             "GROUP BY day",
             (start, end),
         ).fetchall()
@@ -704,22 +716,23 @@ def get_available_years() -> list:
 def get_year_stats(year: int) -> dict:
     """返回指定年的汇总统计（总数 / 最活跃月份 / 最活跃单日）。"""
     start = f"{year}-01-01"
-    end = f"{year}-12-31 23:59:59"
+    end = f"{year}-12-31"
     with _conn() as c:
         total = c.execute(
-            "SELECT COUNT(*) FROM history WHERE timestamp >= ? AND timestamp <= ?", (start, end)
+            "SELECT COUNT(*) FROM history WHERE substr(timestamp,1,10) >= ? AND substr(timestamp,1,10) <= ?",
+            (start, end),
         ).fetchone()[0]
         # 最活跃月
         month_rows = c.execute(
             "SELECT substr(timestamp,1,7) as m, COUNT(*) as cnt "
-            "FROM history WHERE timestamp >= ? AND timestamp <= ? "
+            "FROM history WHERE substr(timestamp,1,10) >= ? AND substr(timestamp,1,10) <= ? "
             "GROUP BY m ORDER BY cnt DESC LIMIT 1",
             (start, end),
         ).fetchone()
         # 最活跃单日
         day_rows = c.execute(
             "SELECT substr(timestamp,1,10) as d, COUNT(*) as cnt "
-            "FROM history WHERE timestamp >= ? AND timestamp <= ? "
+            "FROM history WHERE substr(timestamp,1,10) >= ? AND substr(timestamp,1,10) <= ? "
             "GROUP BY d ORDER BY cnt DESC LIMIT 1",
             (start, end),
         ).fetchone()
