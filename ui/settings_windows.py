@@ -10,7 +10,7 @@ controller 只保留方法签名并委托到这里。窗口几何走 config.ui_g
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from config.fonts import F
 from config.theme import DARK_THEME as C
@@ -188,7 +188,11 @@ class AppSettingsWindow(tk.Toplevel):
             self.app.cfg["default_size"] = sz_var.get()
             self.app.cfg["show_wizard_on_start"] = wiz_var.get()
             self.app.cfg["update_check_on_start"] = upd_var.get()
-            save_config(self.app.cfg)
+            try:
+                save_config(self.app.cfg)
+            except OSError as exc:
+                messagebox.showerror(_("dlg_tip"), _("wizard_save_failed", err=str(exc)), parent=win)
+                return
             self.app.content.szv.set(sz_var.get())
             if lang_var.get() != self.app.cfg.get("language", "zh-CN"):
                 # set_language 内部会再次 save_config 并提示重启生效

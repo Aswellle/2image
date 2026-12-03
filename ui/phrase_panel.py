@@ -677,7 +677,11 @@ class PhrasePanel(tk.Toplevel):
                         parent=self,
                         default=messagebox.NO,
                     ):
-                        delete_custom_phrase(c, p)
+                        try:
+                            delete_custom_phrase(c, p)
+                        except Exception as exc:
+                            messagebox.showerror(_("dlg_tip"), _("phrase_save_failed", err=str(exc)[:200]), parent=self)
+                            return
                         self._reload()
 
                 del_phrase_btn = tk.Button(
@@ -789,7 +793,10 @@ class PhrasePanel(tk.Toplevel):
             self._open_vars_dialog(phrase, var_names)
             return
         self._insert_phrase_text(phrase)
-        record_phrase_use(phrase)
+        try:
+            record_phrase_use(phrase)
+        except Exception:
+            pass  # 使用计数落盘失败不影响词条插入
         self.app._log(f"📚 追加词条: {phrase}")
 
     def _insert_phrase_text(self, text: str):
@@ -860,7 +867,10 @@ class PhrasePanel(tk.Toplevel):
             filled = re.sub(r"\{\{([^{}]+)\}\}", lambda m: values.get(m.group(1).strip(), m.group(0)), phrase)
             dlg.destroy()
             self._insert_phrase_text(filled)
-            record_phrase_use(phrase)
+            try:
+                record_phrase_use(phrase)
+            except Exception:
+                pass
             self.app._log(f"📚 追加词条: {filled}")
 
         def _cancel(_=None):
@@ -935,7 +945,12 @@ class PhrasePanel(tk.Toplevel):
             if not name:
                 messagebox.showwarning(_("dlg_tip"), _("phrase_category_empty"), parent=dlg)
                 return
-            if not add_category(name):
+            try:
+                added = add_category(name)
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("phrase_save_failed", err=str(exc)[:200]), parent=dlg)
+                return
+            if not added:
                 messagebox.showwarning(_("dlg_tip"), _("phrase_category_exists"), parent=dlg)
                 return
             dlg.destroy()
@@ -1022,7 +1037,11 @@ class PhrasePanel(tk.Toplevel):
         txt.insert("1.0", get_custom_desc(phrase))
 
         def _save(_event=None):
-            set_custom_desc(phrase, txt.get("1.0", "end-1c"))
+            try:
+                set_custom_desc(phrase, txt.get("1.0", "end-1c"))
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("phrase_save_failed", err=str(exc)[:200]), parent=dlg)
+                return
             dlg.destroy()
             self.app._toast(_("phrase_desc_saved"), "success")
 
@@ -1073,7 +1092,12 @@ class PhrasePanel(tk.Toplevel):
         if not self._cur_cat:
             messagebox.showwarning(_("dlg_tip"), _("dlg_select_category"), parent=self)
             return
-        if not add_custom_phrase(self._cur_cat, phrase):
+        try:
+            added = add_custom_phrase(self._cur_cat, phrase)
+        except Exception as exc:
+            messagebox.showerror(_("dlg_tip"), _("phrase_save_failed", err=str(exc)[:200]), parent=self)
+            return
+        if not added:
             # 重复（自定义或内置同分类）：明确告知而不是静默清空输入框
             messagebox.showinfo(_("dlg_tip"), _("phrase_dup_exists"), parent=self)
             return

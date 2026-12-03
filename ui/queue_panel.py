@@ -451,12 +451,13 @@ class QueuePanel(tk.Frame):
             # JOB-001: 每个任务独立取消令牌，停止时可立即打断当前任务
             self._job_token = CancellationToken()
 
-            # 实时计算剩余任务数（修复 #7）
+            # 实时计算剩余任务数（修复 #7）。分母必须包含本轮已完成的
+            # 张数：只传剩余数会让第二个任务显示成 [2/1]。
             remaining_now = sum(1 for w in snapshot if w._item.status in ("waiting", "running"))
             self.app.root.after(0, lambda w=next_widget: w.update_status("running") if w.winfo_exists() else None)
             self.app.root.after(
                 0,
-                lambda i=done_cnt + 1, t=remaining_now, p=item.prompt: self._set_prog(
+                lambda i=done_cnt + 1, t=done_cnt + remaining_now, p=item.prompt: self._set_prog(
                     _("queue_progress_running", done=i, total=t, prompt=p[:40])
                 ),
             )
@@ -480,7 +481,14 @@ class QueuePanel(tk.Frame):
                     token=self._job_token,
                 )
 
-                path = save_image_file(data, prompt)
+                path = save_image_file(
+                    data,
+                    prompt,
+                    seed=seed,
+                    provider=used,
+                    translated=translated,
+                    size=f"{w_n}x{h_n}",
+                )
                 add_entry(prompt, translated, path, used)
                 elapsed = time.time() - t0
                 done_cnt += 1

@@ -67,7 +67,7 @@ def _model_id_from_display(display: str, name_to_id: dict[str, str], default: st
 
 
 class PaidWizard(tk.Toplevel):
-    """付费接口（OpenAI / Stability AI / Replicate / xAI / 豆包）配置窗口。"""
+    """Paid & commercial provider setup window (OpenAI / Stability / Replicate / xAI / BFL / Doubao / Ideogram / fal / Recraft / MiniMax)."""
 
     def __init__(self, parent: tk.Tk, cfg: dict, on_save: Callable[[dict], None]):
         super().__init__(parent)
@@ -105,6 +105,7 @@ class PaidWizard(tk.Toplevel):
             self.xai_var,
             self.xai_model_var,
             self.ideo_var,
+            self.ideo_speed_var,
             self.fal_var,
             self.recraft_var,
             self.recraft_model_var,
@@ -121,6 +122,8 @@ class PaidWizard(tk.Toplevel):
 
     def _on_close(self):
         """关闭窗口前先解绑 bind_all，防止 Canvas 销毁后仍触发 TclError。"""
+        if self._closing:
+            return
         if self._dirty and not self._closing:
             if not messagebox.askyesno(
                 _("wz_close_title"), _("wz_close_msg"), parent=self, icon="warning", default=messagebox.NO
@@ -542,6 +545,19 @@ class PaidWizard(tk.Toplevel):
         self.ideo_var = self._key_field(
             inner, _("wizard_paid_ideogram_key_label"), self.cfg.get("ideogram_key", ""), PX
         )
+        opt7 = tk.Frame(inner, bg=C["bg"])
+        opt7.pack(fill="x", padx=PX, pady=(8, 0))
+        tk.Label(opt7, text=_("wizard_paid_ideogram_speed_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
+            side="left"
+        )
+        self.ideo_speed_var = tk.StringVar(value=self.cfg.get("ideogram_rendering_speed", "DEFAULT"))
+        ttk.Combobox(
+            opt7,
+            textvariable=self.ideo_speed_var,
+            width=14,
+            state="readonly",
+            values=["TURBO", "DEFAULT", "QUALITY"],
+        ).pack(side="left", padx=(6, 0))
         btns7 = tk.Frame(inner, bg=C["bg"])
         btns7.pack(fill="x", padx=PX, pady=(8, 0))
         self._link_btn(btns7, _("wizard_paid_ideogram_register_btn"), "https://ideogram.ai/")
@@ -810,7 +826,6 @@ class PaidWizard(tk.Toplevel):
         if budget is None:
             messagebox.showwarning(_("dlg_tip"), _("wizard_paid_budget_invalid"), parent=self)
             return
-        self._dirty = False
         gpt_name = self.gpt_image_model_var.get()
         gpt_id = self._gpt_image_name_to_id.get(gpt_name, GPT_IMAGE_DEFAULT)
         ark_name = self.ark_model_var.get()
@@ -833,6 +848,7 @@ class PaidWizard(tk.Toplevel):
             self.xai_model_var.get(), self._xai_name_to_id, XAI_IMAGE_DEFAULT
         )
         self.cfg["ideogram_key"] = self.ideo_var.get().strip()
+        self.cfg["ideogram_rendering_speed"] = self.ideo_speed_var.get()
         self.cfg["fal_key"] = self.fal_var.get().strip()
         self.cfg["recraft_key"] = self.recraft_var.get().strip()
         self.cfg["recraft_model"] = _model_id_from_display(
@@ -848,6 +864,11 @@ class PaidWizard(tk.Toplevel):
         self.cfg["paid_daily_budget_usd"] = budget
         from config.settings import save_config
 
-        save_config(self.cfg)  # 与免费配置向导一致：保存必须落盘
+        try:
+            save_config(self.cfg)  # 与免费配置向导一致：保存必须落盘
+        except OSError as exc:
+            messagebox.showerror(_("dlg_tip"), _("wizard_save_failed", err=str(exc)), parent=self)
+            return
+        self._dirty = False
         self.on_save(self.cfg)
         self._on_close()

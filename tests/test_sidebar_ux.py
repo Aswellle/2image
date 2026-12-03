@@ -38,6 +38,21 @@ def sidebar(tk_root, mock_app, in_memory_db):
         pass
 
 
+def test_del_entry_db_failure_shows_error(sidebar, monkeypatch):
+    """删除写库失败必须提示，不能静默当作成功。"""
+    from unittest.mock import patch
+
+    import ui.sidebar as sb
+
+    monkeypatch.setattr(sb, "delete_entry", MagicMock(side_effect=RuntimeError("database is locked")))
+    with (
+        patch("ui.sidebar.messagebox.askyesno", return_value=True),
+        patch("ui.sidebar.messagebox.showerror") as err,
+    ):
+        sidebar._del_entry(1)
+    err.assert_called_once()
+
+
 def test_sidebar_constructs(sidebar):
     assert sidebar.hc.winfo_exists()
     assert sidebar.sv.get() == ""
@@ -176,7 +191,7 @@ def test_count_entries_respects_filters(in_memory_db):
     """count_entries 过滤计数与 get_all_entries 同语义。"""
     from data.repository import add_entry, count_entries, get_all_entries, update_tags
 
-    e1 = add_entry("castle on hill", "castle", "x1.png", "P")
+    add_entry("castle on hill", "castle", "x1.png", "P")
     e2 = add_entry("sunset beach", "sunset", "x2.png", "P")
     update_tags(e2["id"], "风景")
 
@@ -190,7 +205,7 @@ def test_count_entries_respects_filters(in_memory_db):
 
 def test_keyboard_navigation_moves_within_visible_list(sidebar, in_memory_db, tk_root):
     """方向键/Home/End 在过滤后的可见列表上移动并滚动入视。"""
-    from data.repository import add_entry, get_entry
+    from data.repository import add_entry
 
     ids = [add_entry(f"nav item {i}", f"nav {i}", f"n{i}.png", "P")["id"] for i in range(5)]
 

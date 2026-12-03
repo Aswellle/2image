@@ -408,6 +408,10 @@ class AboutDialog(tk.Toplevel):
     def _download_done(self, path):
         if not self._alive():
             return
+        # 取消/失败后仍可能有已排队的完成回调；非下载态直接忽略，
+        # 否则会从 READY/FAILED 触发非法状态迁移。
+        if self._flow.state not in (UpdateState.DOWNLOADING, UpdateState.VERIFYING):
+            return
         self._package_path = Path(path)
         if self._flow.state is UpdateState.DOWNLOADING:
             self._transition(UpdateState.VERIFYING)

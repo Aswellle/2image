@@ -3,12 +3,12 @@ ui/wizard_free.py  v5
 ─────────────────────
 免费接口配置向导  v5 新增：
   · Together AI  — FLUX.1 Free 免费端点（Section 8）
-  · Gemini API   — Google Gemini 2.5 Flash Image，免费 500次/天（Section 9）
+  · Gemini API   — Google Nano Banana 系列（2.1 默认），免费额度（Section 9）
 """
 
 import tkinter as tk
 import webbrowser
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from typing import Callable
 
 from config.fonts import F
@@ -32,6 +32,7 @@ class ConfigWizard(tk.Toplevel):
         self.on_save = on_save
         self._closing = False
         self._dirty = False
+        self._saved = False
 
         self.title(_("wizard_free_title"))
         self.configure(bg=C["bg"])
@@ -74,9 +75,9 @@ class ConfigWizard(tk.Toplevel):
     # ── 滚轮清理：销毁前必须解绑，否则 bind_all 残留在根 Tk 上 ──────
     def _on_close(self):
         """关闭窗口前先解绑 bind_all，防止 Canvas 销毁后仍触发 TclError。"""
+        if self._closing:
+            return
         if self._dirty:
-            from tkinter import messagebox
-
             if not messagebox.askyesno(
                 _("wz_close_title"), _("wz_close_msg"), parent=self, icon="warning", default=messagebox.NO
             ):
@@ -88,11 +89,16 @@ class ConfigWizard(tk.Toplevel):
             self.unbind_all("<Button-5>")
         except Exception:
             pass
-        # 用户主动关闭（跳过/保存/取消）→ 不再自动弹出
-        self.cfg["show_wizard_on_start"] = False
-        from config.settings import save_config
+        # 未保存就关闭（跳过/取消）→ 不再自动弹出；已保存则尊重复选框，
+        # 否则「下次启动不再显示」的勾选状态会被关闭动作无条件覆盖。
+        if not self._saved:
+            self.cfg["show_wizard_on_start"] = False
+            from config.settings import save_config
 
-        save_config(self.cfg)
+            try:
+                save_config(self.cfg)
+            except OSError as exc:
+                messagebox.showerror(_("dlg_tip"), _("wizard_save_failed", err=str(exc)), parent=self)
         self.destroy()
 
     def _build(self):
@@ -981,7 +987,9 @@ class ConfigWizard(tk.Toplevel):
         self._divider(inner)
         opts_f = tk.Frame(inner, bg=C["bg"])
         opts_f.pack(fill="x", padx=PX, pady=(0, 24))
-        self.show_wiz_var = tk.BooleanVar(value=self.cfg.get("show_wizard_on_start", True))
+        # 勾选项语义是「下次启动不再显示」，必须与 show_wizard_on_start
+        # 相反；旧实现直接取正向值，导致默认勾选且保存后反而关闭向导。
+        self.show_wiz_var = tk.BooleanVar(value=not self.cfg.get("show_wizard_on_start", True))
         tk.Checkbutton(
             opts_f,
             text=_("wz_hide_on_startup"),
@@ -1059,7 +1067,6 @@ class ConfigWizard(tk.Toplevel):
         self._gb(parent, entry)  # 绿边：idle 显示，获焦后隐藏
 
     def _save(self):
-        self._dirty = False
         self.cfg["sf_key"] = self.sf_var.get().strip()
         self.cfg["hf_token"] = self.hf_var.get().strip()
         self.cfg["stablehorde_key"] = self.sh_var.get().strip()
@@ -1082,6 +1089,13 @@ class ConfigWizard(tk.Toplevel):
         self.cfg["show_wizard_on_start"] = not self.show_wiz_var.get()
         from config.settings import save_config
 
-        save_config(self.cfg)
+        try:
+            save_config(self.cfg)
+        except OSError as exc:
+            messagebox.showerror(_("dlg_tip"), _("wizard_save_failed", err=str(exc)), parent=self)
+            return
+        self._dirty = False
         self.on_save(self.cfg)
-        self.destroy()
+        # 走统一关闭路径：解绑全局滚轮回调，并保留本次保存的启动选项
+        self._saved = True
+        self._on_close()

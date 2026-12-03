@@ -16,7 +16,6 @@ import io
 import inspect
 import threading
 import tkinter as tk
-from tkinter import ttk
 from PIL import Image, ImageTk
 from config.fonts import F
 from config.theme import DARK_THEME as C
@@ -241,6 +240,7 @@ class BatchPanel(tk.Frame):
         self._running = False  # 防止并发 start_batch
         self._batch_gen = 0  # 版本号：旧批次 stale after() 回调通过对比自动失效
         self._batch_token = None  # 当前批次的 CancellationToken（JOB-001）
+        self._params = None  # 当前批次参数快照（start_batch 写入）
         self._cmp_a = None
         self._cmp_b = None
         self._cmp_mode = False
@@ -411,6 +411,7 @@ class BatchPanel(tk.Frame):
             return
         self._running = True
         self._params = dict(params or {})  # 快照：飞行中 app._batch_params 可能被单图生成覆写
+        params = self._params  # 闭包统一读快照，绝不跟随 app._batch_params 变化
         self._batch_gen += 1  # 让所有旧批次挂起的 after() 回调失效
         self._n = min(max(1, n), MAX_CELLS)
         self._done_cnt = 0
@@ -425,6 +426,10 @@ class BatchPanel(tk.Frame):
             self._gen_accepts_token = "token" in inspect.signature(generate_fn).parameters
         except (TypeError, ValueError):
             self._gen_accepts_token = False
+        try:
+            self._trans_accepts_token = "token" in inspect.signature(translate_fn).parameters
+        except (TypeError, ValueError):
+            self._trans_accepts_token = False
         set_enabled(self._stop_btn, True)
 
         # Fix-4: 确保先回到网格视图（避免对比面板遮盖网格）
@@ -461,7 +466,8 @@ class BatchPanel(tk.Frame):
                 if params.get("translated"):
                     return params["translated"]
                 if has_chinese(prompt):
-                    result = translate_fn(prompt, params["cfg"], log_fn)
+                    trans_kw = {"token": self._batch_token} if self._trans_accepts_token else {}
+                    result = translate_fn(prompt, params["cfg"], log_fn, **trans_kw)
                     params["translated"] = result
                 else:
                     params["translated"] = prompt
@@ -514,7 +520,14 @@ class BatchPanel(tk.Frame):
                     log_cb=log_fn,
                     **gen_kw,
                 )
-                path = save_fn(data, params["prompt"])
+                path = save_fn(
+                    data,
+                    params["prompt"],
+                    seed=seed,
+                    provider=used,
+                    translated=translated,
+                    size=f"{params['w']}x{params['h']}",
+                )
                 self.after(0, lambda c=cell, d=data, p=path, u=used, g=gen: self._on_cell_done(c, d, p, u, g))
             except GenerationCancelled:
                 self.after(0, lambda c=cell, g=gen: self._on_cell_error(c, _("batch_status_cancelled"), g))
@@ -588,7 +601,7 @@ class BatchPanel(tk.Frame):
         import os
         from data.repository import add_entry
 
-        params = self._params or self.app._batch_params or {}
+        params = self._params if self._params is not None else (self.app._batch_params or {})
         prompt = params.get("prompt", "")
         translated = params.get("translated", "")
 

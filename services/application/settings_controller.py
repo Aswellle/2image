@@ -26,8 +26,15 @@ class SettingsController:
             return
         if lang == self.app.cfg.get("language", "zh-CN"):
             return
+        previous = self.app.cfg.get("language", "zh-CN")
         self.app.cfg["language"] = lang
-        save_config(self.app.cfg)
+        try:
+            save_config(self.app.cfg)
+        except OSError as exc:
+            # 落盘失败时回滚内存值，避免界面显示已切换但重启后仍是旧语言
+            self.app.cfg["language"] = previous
+            self.app._toast(_("wizard_save_failed", err=str(exc)[:120]), "error")
+            return
         self.app._toast(_("settings_lang_restart"), "info")
         self.app._log(f"🌐 language → {lang} (restart to apply)")
 

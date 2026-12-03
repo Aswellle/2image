@@ -16,7 +16,7 @@ api-inference 端点，已随本向导移除。）
 
 import tkinter as tk
 import webbrowser
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from typing import Callable
 
 from config.fonts import F
@@ -67,6 +67,7 @@ class LLMWizard(tk.Toplevel):
         y = parent.winfo_y() + (parent.winfo_height() - h) // 2
         self.geometry(f"{w}x{h}+{max(0, x)}+{max(0, y)}")
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.bind("<Escape>", lambda _e: self._on_close())
 
         self._build()
         for v in (self.sf_var, self.deepseek_var, self.preset_var):
@@ -76,6 +77,13 @@ class LLMWizard(tk.Toplevel):
     #   关闭
     # ──────────────────────────────────────────────────────────────
     def _on_close(self):
+        if self._closing:
+            return
+        if self._dirty and not self._closing:
+            if not messagebox.askyesno(
+                _("wz_close_title"), _("wz_close_msg"), parent=self, icon="warning", default=messagebox.NO
+            ):
+                return
         self._closing = True
         try:
             self.unbind_all("<MouseWheel>")
@@ -530,7 +538,6 @@ class LLMWizard(tk.Toplevel):
     #   保存
     # ──────────────────────────────────────────────────────────────
     def _save(self):
-        self._dirty = False
         sf = self.sf_var.get().strip()
         deepseek = self.deepseek_var.get().strip()
         preset = self.preset_var.get()
@@ -545,6 +552,11 @@ class LLMWizard(tk.Toplevel):
         self.cfg["sf_key"] = sf
         self.cfg["deepseek_key"] = deepseek
         self.cfg["prompt_llm_preset"] = preset
-        save_config(self.cfg)
+        try:
+            save_config(self.cfg)
+        except OSError as exc:
+            messagebox.showerror(_("dlg_tip"), _("wizard_save_failed", err=str(exc)), parent=self)
+            return
+        self._dirty = False
         self.on_save(self.cfg)
         self._on_close()

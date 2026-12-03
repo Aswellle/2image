@@ -1413,7 +1413,11 @@ class HistorySidebar:
         if not text:
             self.app._toast(_("phrase_save_empty"), "warning")
             return
-        added = add_custom_phrase(MY_PHRASES_CATEGORY, text)
+        try:
+            added = add_custom_phrase(MY_PHRASES_CATEGORY, text)
+        except Exception as exc:
+            self.app._toast(_("phrase_save_failed", err=str(exc)[:120]), "error")
+            return
         if added:
             self.app._toast(_("phrase_save_done"), "success")
         else:
@@ -1430,7 +1434,12 @@ class HistorySidebar:
     def _del_entry(self, eid):
         if not messagebox.askyesno(_("dlg_tip"), _("dlg_confirm_delete"), parent=self.app.root, default=messagebox.NO):
             return
-        delete_entry(eid, remove_file=True)
+        try:
+            delete_entry(eid, remove_file=True)
+        except Exception as exc:
+            # 数据库锁/磁盘错误不能让删除看起来成功：UI 保持原状并明确报错
+            messagebox.showerror(_("dlg_tip"), _("dlg_delete_failed", err=str(exc)[:200]), parent=self.app.root)
+            return
 
         # 原地移除卡片，不重建整个列表
         cd = self._card_widgets.pop(eid, None)
@@ -1465,7 +1474,11 @@ class HistorySidebar:
             icon="warning",
             default=messagebox.NO,
         ):
-            clear_all_entries()
+            try:
+                clear_all_entries()
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("dlg_delete_failed", err=str(exc)[:200]), parent=self.app.root)
+                return
             # 全部记录已清除，选中项与预览不得再指向已不存在的图
             self.app.sel_id = None
             self.app._clear_preview_selection()

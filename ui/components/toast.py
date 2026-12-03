@@ -43,7 +43,11 @@ class ToastManager:
         if level not in self.LEVELS:
             level = "info"
         self._queue.append((message, level, duration_ms or self._duration))
-        self._root.after(0, self._pump)
+        try:
+            self._root.after(0, self._pump)
+        except tk.TclError:
+            # 窗口已销毁：通知无处显示，丢弃即可
+            pass
 
     # ── 内部：队列泵 ─────────────────────────────────────────
     def _pump(self):
@@ -63,7 +67,10 @@ class ToastManager:
         """Drop the current toast and keep pumping (normal path resets via fade-out chain)."""
         self._busy = False
         if self._queue:
-            self._root.after(10, self._pump)
+            try:
+                self._root.after(10, self._pump)
+            except tk.TclError:
+                pass
 
     def _display(self, message: str, level: str, duration: int):
         if self._win is None or not self._win.winfo_exists():
@@ -138,6 +145,9 @@ class ToastManager:
             except tk.TclError:
                 pass
         self._busy = False
+        # 已执行的 after id 不再需要保留；否则长会话里每条约 20 个 id
+        # 会持续累积（列表只增不减）。
+        self._jobs.clear()
         self._pump()
 
     def close_current(self):
