@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pip install -r requirements.txt
 python main.py
 
-# Tests (pytest; 893 tests across 64 test files, ~6 min full run)
+# Tests (pytest; 944 tests across 68 test files, ~7 min full run)
 pytest tests/ -v --tb=short
 pytest tests/test_providers.py -v
 pytest tests/test_providers.py::test_gemini_missing_key_raises_valueerror -v
