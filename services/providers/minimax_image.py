@@ -20,7 +20,6 @@ services/providers/minimax_image.py — MiniMax 图像生成（文生图 + 参�
 """
 
 import base64
-import io
 import threading
 import time
 from typing import Callable, Tuple
@@ -40,6 +39,8 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
+    normalize_reference_image,
     raise_for_response,
     safe_get_image as _safe_get_image,
 )
@@ -146,6 +147,8 @@ def try_minimax_image(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             log(f"[MiniMax] 尝试 {attempt}/{_MAX_RETRIES}…")
+            # 请求一旦发出就可能计费：超时/解析失败不得内联重试
+            mark_billed()
             resp = _get_session().post(
                 _ENDPOINT,
                 headers=headers,
@@ -159,21 +162,24 @@ def try_minimax_image(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
             if resp.status_code != 200:
                 raise_for_response(resp, "MiniMax Image")
 
-            data = resp.json()
-            image_bytes = _extract_image(data)
+            try:
+                data = resp.json()
+                image_bytes = _extract_image(data)
+            except ProviderError:
+                raise
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"MiniMax 响应解析失败：{exc}") from exc
             log("[MiniMax] 生成成功 ✓")
             return (image_bytes, f"MiniMax/{MINIMAX_IMAGE_NAMES.get(model, model)}")
 
         except ProviderError:
             raise  # 类型化错误直通：重试/回退由 orchestrator 按 code 决策
+        except requests.RequestException as e:
+            # 请求可能已被服务端接收并计费：不再内联重试
+            raise ProviderTransientError(f"MiniMax 网络请求失败：{e}") from e
         except (ValueError, RuntimeError) as e:
             last_err = e
             log(f"[MiniMax] 错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
-        except requests.RequestException as e:
-            last_err = RuntimeError(str(e))
-            log(f"[MiniMax] 网络错误：{e}")
             if attempt < _MAX_RETRIES:
                 time.sleep(3 * attempt)
 
@@ -212,6 +218,7 @@ def _edit_image(
     log("⏳ 编辑为同步请求：官方服务端最长等待 600s，期间无法中断；取消将在本次请求返回后生效")
 
     _wait_turn()
+    mark_billed()
     try:
         resp = _get_session().post(_EDIT_ENDPOINT, headers=headers, json=payload, timeout=_EDIT_TIMEOUT)
     except requests.RequestException as exc:
@@ -257,38 +264,13 @@ def _no_retry(err: ProviderError) -> ProviderError:
 
 
 # 官方允许 jpg/jpeg/png/webp/heic/heif；本机参考图可直传前三类的 data URI，
-# 其余格式（如 BMP/GIF/TIFF）经 Pillow 转码为 PNG。
-_MAGIC_IMAGE_TYPES = (
-    (b"\x89PNG\r\n\x1a\n", "image/png"),
-    (b"\xff\xd8\xff", "image/jpeg"),
-)
-
-
+# 其余格式（如 BMP/GIF/TIFF）经共享 helper 转码为 PNG。
 def _ref_data_uri(ref_image: bytes) -> str:
     """把本地参考图字节编码为 edits 端点接受的 data URI。"""
-    mime = ""
-    for magic, kind in _MAGIC_IMAGE_TYPES:
-        if ref_image.startswith(magic):
-            mime = kind
-            break
-    if not mime and ref_image[:4] == b"RIFF" and ref_image[8:12] == b"WEBP":
-        mime = "image/webp"
-
-    payload = ref_image
-    if not mime:
-        try:
-            from PIL import Image
-
-            with Image.open(io.BytesIO(ref_image)) as img:
-                img.load()
-                if img.mode not in ("RGB", "RGBA"):
-                    img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
-                buf = io.BytesIO()
-                img.save(buf, format="PNG")
-                payload = buf.getvalue()
-            mime = "image/png"
-        except Exception as exc:
-            raise ProviderConfigError(f"MiniMax 图生图仅支持 PNG / JPEG / WEBP 参考图，且该文件转码失败：{exc}")
+    try:
+        payload, mime = normalize_reference_image(ref_image)
+    except ValueError as exc:
+        raise ProviderConfigError(f"MiniMax 图生图仅支持 PNG / JPEG / WEBP 参考图，且该文件转码失败：{exc}")
 
     if len(payload) > _MAX_REF_BYTES:
         raise ProviderConfigError(
@@ -303,7 +285,7 @@ def _extract_image(data: dict) -> bytes:
     HTTP 200 仅代表至少一张成功；单项失败在 error 对象里。
     """
     items = data.get("data", [])
-    if not items:
+    if not isinstance(items, list) or not items:
         raise ProviderInvalidResponseError(f"MiniMax 响应中无 data 数组：{data}")
     first = items[0]
     if not isinstance(first, dict):

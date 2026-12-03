@@ -11,6 +11,8 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
+    normalize_reference_image,
     safe_error_text as _safe_error_text,
     read_bounded as _read_bounded,
 )
@@ -74,11 +76,19 @@ def try_stability_ai(prompt, w, h, seed, cfg, log):
     strength = cfg.get("_ref_strength", 0.6)
     headers = {"Authorization": f"Bearer {key}", "Accept": "image/*"}
 
+    # 计费请求已发出：响应读取/解析阶段的瞬态失败不得触发整笔重试
+    mark_billed()
+
     if ref_image is not None:
         # ── 图生图模式：使用 SD3 端点，mode=image-to-image ──────
+        try:
+            ref_bytes, ref_mime = normalize_reference_image(ref_image)
+        except ValueError as exc:
+            raise ProviderConfigError(f"Stability AI 图生图参考图格式不支持：{exc}") from exc
+        ref_ext = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(ref_mime, "png")
         log(f"► Stability AI SD3  图生图  强度={strength:.1f}")
         files = {
-            "image": ("init.png", ref_image, "image/png"),
+            "image": (f"init.{ref_ext}", ref_bytes, ref_mime),
             "prompt": (None, prompt),
             "mode": (None, "image-to-image"),
             "strength": (None, f"{strength:.2f}"),

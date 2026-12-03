@@ -26,6 +26,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
 )
 from services.providers._net import (
     raise_if_cancelled as _raise_if_cancelled,
@@ -124,6 +125,8 @@ def try_replicate(prompt, w, h, seed, cfg, log):
     body_input = _build_input(slug, prompt, w, h, seed)
     log(f"► Replicate  模型={path}  {body_input.get('width', '?')}×{body_input.get('height', '?')}")
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "Prefer": "wait"}
+    # 创建 prediction 即可能计费：轮询/下载失败不得重试整笔请求
+    mark_billed()
     resp = _get_session().post(
         f"https://api.replicate.com/v1/models/{path}/predictions",
         headers=headers,
@@ -137,7 +140,12 @@ def try_replicate(prompt, w, h, seed, cfg, log):
         raise ProviderQuotaError("Replicate 余额不足")
     if resp.status_code not in (200, 201):
         raise classify_http_error(resp.status_code, f"Replicate 返回 {resp.status_code}: {_safe_error_text(resp)}")
-    j = resp.json()
+    try:
+        j = resp.json()
+    except (ValueError, TypeError) as exc:
+        raise ProviderInvalidResponseError(f"Replicate 提交响应解析失败: {exc}") from exc
+    if not isinstance(j, dict):
+        raise ProviderInvalidResponseError(f"Replicate 提交响应格式异常: {type(j).__name__}")
     pred_id = j.get("id")
     status = j.get("status", "")
     output = j.get("output")
@@ -168,6 +176,8 @@ def try_replicate(prompt, w, h, seed, cfg, log):
         img_url = output
     else:
         raise ProviderInvalidResponseError(f"Replicate 输出格式未知: {output}")
+    if not isinstance(img_url, str) or not img_url:
+        raise ProviderInvalidResponseError(f"Replicate 输出中无有效图片地址: {output}")
     if img_url.startswith("data:"):
         if "," not in img_url:
             raise ProviderInvalidResponseError(f"Replicate 返回畸形 data URI: {img_url[:60]}")

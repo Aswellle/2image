@@ -34,6 +34,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
 )
 from services.providers._net import (
     safe_error_text as _safe_error_text,
@@ -78,6 +79,9 @@ def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
 
     size = _best_size(w, h)
     style = cfg.get("recraft_style", "realistic_image")
+    if style not in {"realistic_image", "digital_illustration", "vector_illustration"}:
+        log(f"[Recraft] 未知风格 {style!r}，回落 realistic_image")
+        style = "realistic_image"
     model = cfg.get("recraft_model", "").strip() or RECRAFT_DEFAULT
     log(f"► Recraft {model}  尺寸={size}  风格={style}")
 
@@ -85,6 +89,8 @@ def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
         gap = time.time() - _LAST_DONE[0]
         if gap < _MIN_INTV:
             time.sleep(_MIN_INTV - gap)
+        # 提交即可能计费：下载/解析失败不得重试整笔请求
+        mark_billed()
         try:
             resp = _get_session().post(
                 "https://external.api.recraft.ai/v1/images/generations",
@@ -114,19 +120,25 @@ def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
     if resp.status_code != 200:
         raise classify_http_error(resp.status_code, f"Recraft 返回 {resp.status_code}: {_safe_error_text(resp)}")
 
-    data = resp.json().get("data", [])
-    if not data:
-        raise ProviderInvalidResponseError("Recraft 返回数据为空")
+    try:
+        data = resp.json().get("data", [])
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProviderInvalidResponseError(f"Recraft 响应解析失败: {exc}") from exc
+    if not data or not isinstance(data[0], dict):
+        raise ProviderInvalidResponseError("Recraft 返回数据为空或格式异常")
 
     img_url = data[0].get("url", "")
     if img_url:
-        data = _safe_get_image(img_url, timeout=60)
-        log(f"  ✓ Recraft {model} 成功（URL）{len(data) // 1024}KB")
-        return data, f"Recraft/{model}-{style}"
+        image_bytes = _safe_get_image(img_url, timeout=60)
+        log(f"  ✓ Recraft {model} 成功（URL）{len(image_bytes) // 1024}KB")
+        return image_bytes, f"Recraft/{model}-{style}"
 
     b64 = data[0].get("b64_json", "")
     if b64:
-        img = base64.b64decode(b64)
+        try:
+            img = base64.b64decode(b64)
+        except (ValueError, TypeError) as exc:
+            raise ProviderInvalidResponseError(f"Recraft base64 解码失败: {exc}") from exc
         log(f"  ✓ Recraft {model} 成功（base64）{len(img) // 1024}KB")
         return img, f"Recraft/{model}-{style}"
 

@@ -39,6 +39,8 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
+    normalize_reference_image,
     safe_get_image as _safe_get_image,
     raise_for_response,
 )
@@ -74,11 +76,11 @@ _SUPPORTED_SIZES = [
 
 
 def _best_size(w: int, h: int) -> str:
-    """取最接近的支持尺寸"""
+    """取宽高比最接近的支持尺寸（曼哈顿距离会为 1920×1080 选 3:2）。"""
 
     def score(s):
         sw, sh = map(int, s.split("x"))
-        return abs(sw - w) + abs(sh - h)
+        return abs((sw / sh) - (w / max(h, 1)))
 
     return min(_SUPPORTED_SIZES, key=score)
 
@@ -119,12 +121,11 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
 
     # 图生图：传入参考图
     if ref_image is not None:
-        mime = "image/png"
-        if ref_image[:8] == b"\x89PNG\r\n\x1a\n":
-            mime = "image/png"
-        elif ref_image[:3] == b"\xff\xd8\xff":
-            mime = "image/jpeg"
-        b64 = base64.b64encode(ref_image).decode("ascii")
+        try:
+            ref_bytes, mime = normalize_reference_image(ref_image)
+        except ValueError as exc:
+            raise ProviderConfigError(f"豆包图生图参考图格式不支持或转码失败：{exc}") from exc
+        b64 = base64.b64encode(ref_bytes).decode("ascii")
         payload["image"] = f"data:{mime};base64,{b64}"
         log(f"► 豆包 {display_name}  图生图  尺寸={size_str}")
     else:
@@ -143,6 +144,8 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             log(f"[豆包] 尝试 {attempt}/{_MAX_RETRIES}…")
+            # 请求一旦发出就可能计费：超时/解析失败不得内联重试
+            mark_billed()
             resp = _get_session().post(
                 _ENDPOINT,
                 headers=headers,
@@ -158,15 +161,21 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
             if resp.status_code != 200:
                 raise_for_response(resp, "豆包 Seedream (火山引擎)")
 
-            data = resp.json()
-            items = data.get("data", [])
-            if not items:
-                raise ProviderInvalidResponseError("豆包返回数据中无图片")
+            try:
+                data = resp.json()
+                items = data.get("data", [])
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"豆包响应解析失败：{exc}") from exc
+            if not isinstance(items, list) or not items or not isinstance(items[0], dict):
+                raise ProviderInvalidResponseError("豆包返回数据中无图片或格式异常")
 
             # 优先使用 b64_json，否则下载 URL
             b64 = items[0].get("b64_json", "")
             if b64:
-                image_bytes = base64.b64decode(b64)
+                try:
+                    image_bytes = base64.b64decode(b64)
+                except (ValueError, TypeError) as exc:
+                    raise ProviderInvalidResponseError(f"豆包 base64 解码失败：{exc}") from exc
             else:
                 img_url = items[0].get("url", "")
                 if not img_url:
@@ -178,14 +187,12 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
 
         except ProviderError:
             raise  # 类型化错误直通：重试/回退由 orchestrator 按 code 决策
+        except requests.RequestException as e:
+            # 请求可能已被服务端接收并计费：不再内联重试
+            raise ProviderTransientError(f"豆包网络请求失败：{e}") from e
         except (ValueError, RuntimeError) as e:
             last_err = e
             log(f"[豆包] 错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
-        except requests.RequestException as e:
-            last_err = RuntimeError(str(e))
-            log(f"[豆包] 网络错误：{e}")
             if attempt < _MAX_RETRIES:
                 time.sleep(3 * attempt)
 

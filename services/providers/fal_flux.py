@@ -27,6 +27,8 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
+    normalize_reference_image,
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
     raise_if_cancelled as _raise_if_cancelled,
@@ -72,14 +74,21 @@ def _poll_fal(request_id: str, queue_base: str, headers: dict, cfg: dict, log: C
             continue
         if st.status_code != 200:
             continue
-        status = st.json().get("status", "")
+        try:
+            status = st.json().get("status", "")
+        except (ValueError, AttributeError):
+            log(f"  [{i + 1}] 状态响应格式异常，继续等待…")
+            continue
         log(f"  [{i + 1}] {status}")
         if status == "COMPLETED":
             res = _get_session().get(result_url, headers=headers, timeout=20)
             if res.status_code != 200:
                 raise classify_http_error(res.status_code, f"fal.ai 结果获取失败: {res.status_code}")
-            images = res.json().get("images", [])
-            if not images:
+            try:
+                images = res.json().get("images", [])
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"fal.ai 结果解析失败: {exc}") from exc
+            if not images or not isinstance(images[0], dict):
                 raise ProviderInvalidResponseError("fal.ai 结果中无图片")
             img_url = images[0].get("url", "")
             if not img_url:
@@ -101,11 +110,15 @@ def try_fal_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
 
     if ref_image is not None:
         # ── 图生图模式：flux-2-pro/edit（指令式编辑，image_urls 列表）──
-        b64 = base64.b64encode(ref_image).decode()
+        try:
+            ref_bytes, ref_mime = normalize_reference_image(ref_image)
+        except ValueError as exc:
+            raise ProviderConfigError(f"fal.ai 图生图参考图格式不支持：{exc}") from exc
+        b64 = base64.b64encode(ref_bytes).decode()
         log("► fal.ai FLUX.2 Pro  图生图（指令式编辑）")
         payload = {
             "prompt": prompt,
-            "image_urls": [f"data:image/png;base64,{b64}"],
+            "image_urls": [f"data:{ref_mime};base64,{b64}"],
             "seed": seed % 2_147_483_647,
             "output_format": "png",
         }
@@ -129,6 +142,8 @@ def try_fal_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
         gap = time.time() - _LAST_DONE[0]
         if gap < _MIN_INTV:
             time.sleep(_MIN_INTV - gap)
+        # 提交即可能计费：轮询/结果下载失败不得重试整笔请求
+        mark_billed()
         try:
             resp = _get_session().post(queue_base, headers=headers, json=payload, timeout=30)
         except Exception as e:
@@ -143,7 +158,10 @@ def try_fal_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
     if resp.status_code != 200:
         raise classify_http_error(resp.status_code, f"fal.ai 返回 {resp.status_code}: {_safe_error_text(resp)}")
 
-    request_id = resp.json().get("request_id", "")
+    try:
+        request_id = resp.json().get("request_id", "")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProviderInvalidResponseError(f"fal.ai 提交响应解析失败: {exc}") from exc
     if not request_id:
         raise ProviderInvalidResponseError("fal.ai 未返回 request_id")
     log(f"  已提交  ID={request_id[:14]}…  等待生成…")

@@ -57,11 +57,23 @@ def test_gpt2_size_produces_valid_size(w, h):
     _assert_gpt2_size(_gpt2_size(w, h))
 
 
+@pytest.mark.parametrize("w,h", [(1024, 576), (576, 1024), (1280, 720), (720, 1280), (1920, 1080), (768, 1024)])
+def test_gpt2_size_preserves_aspect_for_ui_sizes(w, h):
+    """小尺寸整体等比放大，不能把 1024×576 收敛成方图。"""
+    from services.providers.openai_image import _gpt2_size
+
+    sw, sh = map(int, _gpt2_size(w, h).split("x"))
+    assert abs((sw / sh) - (w / h)) < 0.05
+
+
 def test_gpt2_size_clamps_extreme_edges():
     from services.providers.openai_image import _gpt2_size
 
     _assert_gpt2_size(_gpt2_size(5000, 5000))
     _assert_gpt2_size(_gpt2_size(200, 4000))
+    # 取整后宽高比曾越过 3:1（3824×1264 = 3.025），回归锁定
+    _assert_gpt2_size(_gpt2_size(5795, 1781))
+    _assert_gpt2_size(_gpt2_size(1802, 5807))
 
 
 def test_gpt2_size_respects_constraints():
@@ -125,6 +137,35 @@ def test_provider_missing_key_raises_valueerror(module, fn, cfg):
         func("test prompt", 512, 512, 42, cfg, print)
 
 
+def test_normalize_reference_image_converts_unsupported_formats():
+    """BMP/GIF 等格式必须转成 PNG，不能套 PNG MIME 发原始字节。"""
+    import io
+
+    from PIL import Image
+
+    from services.providers._net import normalize_reference_image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(buf, format="BMP")
+    data, mime = normalize_reference_image(buf.getvalue())
+    assert mime == "image/png"
+    assert data.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_normalize_reference_image_passes_webp_through():
+    import io
+
+    from PIL import Image
+
+    from services.providers._net import normalize_reference_image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "blue").save(buf, format="WEBP")
+    data, mime = normalize_reference_image(buf.getvalue())
+    assert mime == "image/webp"
+    assert data == buf.getvalue()
+
+
 def test_validate_image_url_blocks_non_https():
     from services.providers._net import validate_image_url
 
@@ -143,6 +184,7 @@ def test_validate_image_url_blocks_literal_private_ips():
     assert not validate_image_url("https://192.168.1.1/test.png")  # RFC1918 private
     assert not validate_image_url("https://172.16.0.1/test.png")  # RFC1918 private
     assert not validate_image_url("https://169.254.169.254/latest/")  # link-local / cloud metadata
+    assert not validate_image_url("https://100.64.0.1/test.png")  # CGNAT / shared address space
 
 
 def test_validate_image_url_blocks_localhost_hostname():

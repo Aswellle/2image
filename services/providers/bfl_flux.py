@@ -33,6 +33,8 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
+    normalize_reference_image,
 )
 from services.providers._net import (
     raise_if_cancelled as _raise_if_cancelled,
@@ -100,7 +102,11 @@ def try_bfl_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
         "output_format": "png",
     }
     if ref_image is not None:
-        payload["input_image"] = base64.b64encode(ref_image).decode("ascii")
+        try:
+            ref_bytes, _ = normalize_reference_image(ref_image)
+        except ValueError as exc:
+            raise ProviderConfigError(f"BFL 图生图参考图格式不支持：{exc}") from exc
+        payload["input_image"] = base64.b64encode(ref_bytes).decode("ascii")
         log(f"► BFL {model}  图生图  {cw}×{ch}")
     else:
         log(f"► BFL {model}  文生图  {cw}×{ch}")
@@ -109,6 +115,8 @@ def try_bfl_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
         gap = time.time() - _LAST_DONE[0]
         if gap < _MIN_INTV:
             time.sleep(_MIN_INTV - gap)
+        # 提交即可能计费：后续轮询/下载失败不得重试整笔请求
+        mark_billed()
         try:
             resp = _get_session().post(f"{_BASE}/{model}", headers=headers, json=payload, timeout=_TIMEOUT)
         except requests.exceptions.ConnectionError as e:
@@ -125,8 +133,11 @@ def try_bfl_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
     if resp.status_code != 200:
         raise classify_http_error(resp.status_code, f"BFL 提交失败 {resp.status_code}: {_safe_error_text(resp)}")
 
-    j = resp.json()
-    polling_url = j.get("polling_url", "")
+    try:
+        j = resp.json()
+        polling_url = j.get("polling_url", "")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProviderInvalidResponseError(f"BFL 提交响应解析失败：{exc}") from exc
     if not polling_url:
         raise ProviderInvalidResponseError(f"BFL 响应中无 polling_url：{j}")
 
@@ -139,7 +150,14 @@ def try_bfl_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
             log(f"    轮询 {i + 1}/{_MAX_POLL} 状态异常 {poll_resp.status_code}，继续等待…")
             continue
 
-        pj = poll_resp.json()
+        try:
+            pj = poll_resp.json()
+        except ValueError:
+            log(f"    轮询 {i + 1}/{_MAX_POLL} 响应不是 JSON，继续等待…")
+            continue
+        if not isinstance(pj, dict):
+            log(f"    轮询 {i + 1}/{_MAX_POLL} 响应格式异常，继续等待…")
+            continue
         status = pj.get("status", "")
         log(f"    轮询 {i + 1}/{_MAX_POLL}：{status}")
 

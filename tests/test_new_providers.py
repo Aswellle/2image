@@ -140,6 +140,13 @@ class TestVolcengineArkProvider:
         assert PROVIDER_INFO["config_key"] == "volcengine_key"
         assert PROVIDER_INFO["category"] == "commercial"
 
+    def test_best_size_preserves_aspect_ratio(self):
+        from services.providers.volcengine_ark import _best_size
+
+        assert _best_size(1920, 1080) == "1280x720"
+        assert _best_size(1024, 576) == "1280x720"
+        assert _best_size(1024, 1024) == "1024x1024"
+
     def test_missing_key_raises_valueerror(self):
         from services.providers.volcengine_ark import try_volcengine_ark
 

@@ -44,6 +44,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
 )
 from services.providers._net import (
     raise_for_response,
@@ -151,6 +152,8 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
                 f"[xAI Grok] 尝试 {attempt}/{_MAX_RETRIES}  模型={model}"
                 f"  比例={payload['aspect_ratio']}  {payload['resolution']}…"
             )
+            # 请求一旦发出就可能计费：超时/解析失败不得内联重试
+            mark_billed()
             resp = _get_session().post(
                 _ENDPOINT,
                 headers=headers,
@@ -172,21 +175,24 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
             if resp.status_code != 200:
                 raise_for_response(resp, "💎 xAI Grok Imagine")
 
-            data = resp.json()
-            image_bytes = _extract_image(data, log)
+            try:
+                data = resp.json()
+                image_bytes = _extract_image(data, log)
+            except ProviderError:
+                raise
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"xAI 响应解析失败：{exc}") from exc
             log("[xAI Grok] 生成成功 ✓")
             return (image_bytes, f"xAI/{model}")
 
         except ProviderError:
             raise  # 类型化错误直通：重试/回退由 orchestrator 按 code 决策
+        except requests.RequestException as e:
+            # 请求可能已被服务端接收并计费：不再内联重试
+            raise ProviderTransientError(f"xAI Grok 网络请求失败：{e}") from e
         except (ValueError, RuntimeError) as e:
             last_err = e
             log(f"[xAI Grok] 错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(4 * attempt)
-        except requests.RequestException as e:
-            last_err = RuntimeError(str(e))
-            log(f"[xAI Grok] 网络错误：{e}")
             if attempt < _MAX_RETRIES:
                 time.sleep(4 * attempt)
 
@@ -209,6 +215,9 @@ def _extract_image(data: dict, log: Callable) -> bytes:
 
     b64 = items[0].get("b64_json", "")
     if b64:
-        return base64.b64decode(b64)
+        try:
+            return base64.b64decode(b64)
+        except (ValueError, TypeError) as exc:
+            raise ProviderInvalidResponseError(f"xAI base64 解码失败：{exc}") from exc
 
     raise ProviderInvalidResponseError(f"xAI 响应无 url 或 b64_json：{items[0]}")

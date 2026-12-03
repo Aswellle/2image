@@ -28,7 +28,12 @@ from services.generation.errors import (
     ProviderRateLimitError,
     classify_http_error,
 )
-from services.providers._net import get_session as _get_session, safe_error_text as _safe_error_text
+from services.providers._net import (
+    get_session as _get_session,
+    mark_billed,
+    normalize_reference_image,
+    safe_error_text as _safe_error_text,
+)
 
 PROVIDER_INFO = {
     "id": "openai_image",
@@ -55,10 +60,18 @@ def _gpt2_size(w: int, h: int) -> str:
       - 长边 ≤3840
       - 宽高比 1:3–3:1
       - 总像素 0.65MP–8.3MP
+
+    小尺寸必须整体等比放大，不能交替放大短边：后者会把 1024×576
+    这类常见宽屏请求收敛成 816×816 方图，用户选的比例被静默丢弃。
     """
+    w = max(1, int(w))
+    h = max(1, int(h))
 
     def up16(v):
-        return max(_GPT2_MULT, (v + _GPT2_MULT // 2) // _GPT2_MULT * _GPT2_MULT)
+        return max(_GPT2_MULT, ((int(v) + _GPT2_MULT - 1) // _GPT2_MULT) * _GPT2_MULT)
+
+    def down16(v):
+        return max(_GPT2_MULT, (int(v) // _GPT2_MULT) * _GPT2_MULT)
 
     # 先约束宽高比 1:3–3:1
     if w / h > 3:
@@ -66,40 +79,45 @@ def _gpt2_size(w: int, h: int) -> str:
     elif h / w > 3:
         h = w * 3
 
-    # 先满足最小像素：先放大再取整，确保取整后仍 ≥ min
+    # 按统一缩放因子进入合法像素区间，保持原始宽高比
     px = w * h
     if px < _GPT2_MIN_PX:
-        # 先向上取整到16的倍数，再验证像素；若仍不足则继续放大短边
-        w, h = up16(w), up16(h)
-        while w * h < _GPT2_MIN_PX:
-            # 放大较短的一边（保持宽高比更接近原始请求）
-            if w <= h:
-                w = up16(w + _GPT2_MULT)
-            else:
-                h = up16(h + _GPT2_MULT)
-            # 安全检查：如果长边超限则停止
-            if max(w, h) > _GPT2_LONG_MAX:
-                w, h = _GPT2_LONG_MAX, up16(_GPT2_LONG_MAX // 3)
-                break
+        scale = (_GPT2_MIN_PX / px) ** 0.5
+        w, h = up16(w * scale), up16(h * scale)
+    elif px > _GPT2_MAX_PX:
+        scale = (_GPT2_MAX_PX / px) ** 0.5
+        w, h = down16(w * scale), down16(h * scale)
     else:
         w, h = up16(w), up16(h)
 
-    # 约束长边 ≤3840，然后约束像素上限（可能需要多次迭代）
-    for _ in range(5):  # 最多 5 次迭代确保收敛
+    # 长边上限
+    if max(w, h) > _GPT2_LONG_MAX:
+        scale = _GPT2_LONG_MAX / max(w, h)
+        w, h = down16(w * scale), down16(h * scale)
+
+    # 取整可能把像素数/宽高比推出边界：迭代修正，直到三项约束同时满足
+    for _ in range(8):
+        changed = False
+        if w / h > 3:
+            w = max(_GPT2_MULT, down16(h * 3))
+            changed = True
+        elif h / w > 3:
+            h = max(_GPT2_MULT, down16(w * 3))
+            changed = True
+        px = w * h
+        if px < _GPT2_MIN_PX:
+            scale = (_GPT2_MIN_PX / px) ** 0.5 * 1.01
+            w, h = up16(w * scale), up16(h * scale)
+            changed = True
+        elif px > _GPT2_MAX_PX:
+            scale = (_GPT2_MAX_PX / px) ** 0.5 * 0.99
+            w, h = down16(w * scale), down16(h * scale)
+            changed = True
         if max(w, h) > _GPT2_LONG_MAX:
-            if w > h:
-                scale = _GPT2_LONG_MAX / w
-                w = _GPT2_LONG_MAX
-                h = up16(int(h * scale))
-            else:
-                scale = _GPT2_LONG_MAX / h
-                h = _GPT2_LONG_MAX
-                w = up16(int(w * scale))
-        if w * h > _GPT2_MAX_PX:
-            scale = (_GPT2_MAX_PX / (w * h)) ** 0.5 * 0.99  # 稍微保守
-            w = up16(int(w * scale))
-            h = up16(int(h * scale))
-        if max(w, h) <= _GPT2_LONG_MAX and w * h <= _GPT2_MAX_PX and w * h >= _GPT2_MIN_PX:
+            scale = _GPT2_LONG_MAX / max(w, h)
+            w, h = down16(w * scale), down16(h * scale)
+            changed = True
+        if not changed:
             break
 
     return f"{w}x{h}"
@@ -123,15 +141,28 @@ def try_openai_image(prompt, w, h, seed, cfg, log):
         if model:
             log(f"[OpenAI] 模型 {model!r} 不在目录，已归一化到默认 {GPT_IMAGE_DEFAULT}")
         model = GPT_IMAGE_DEFAULT
-    quality = _normalize_quality(cfg.get("gpt_image_quality", "auto"))
+    quality = _normalize_quality(str(cfg.get("gpt_image_quality", "auto") or "auto"))
+    if quality not in {"auto", "low", "medium", "high"}:
+        # 手改配置/旧值（standard/hd 已归一化）之外的脏值回落 auto，
+        # 避免把非法枚举发给 API 换来一次 400。
+        quality = "auto"
     size_str = _gpt2_size(w, h)  # 目录内全家族均支持任意尺寸
     ref_image = cfg.get("_ref_image")
 
     headers = {"Authorization": f"Bearer {key}"}
 
+    # 计费请求已发出：此后任何瞬态失败都不得由 orchestrator 重试，
+    # 否则同一张图会被重复提交、重复计费。
+    mark_billed()
+
     if ref_image is not None:
+        try:
+            ref_bytes, ref_mime = normalize_reference_image(ref_image)
+        except ValueError as exc:
+            raise ProviderConfigError(f"OpenAI 图生图参考图格式不支持：{exc}") from exc
+        ref_ext = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(ref_mime, "png")
         log(f"► OpenAI GPT-Image  图生图  质量={quality}  尺寸={size_str}")
-        files = {"image": ("ref.png", ref_image, "image/png")}
+        files = {"image": (f"ref.{ref_ext}", ref_bytes, ref_mime)}
         data = {"model": model, "prompt": prompt, "n": "1", "size": size_str, "quality": quality}
         resp = _get_session().post(
             "https://api.openai.com/v1/images/edits", headers=headers, files=files, data=data, timeout=180
@@ -162,11 +193,19 @@ def try_openai_image(prompt, w, h, seed, cfg, log):
     if resp.status_code != 200:
         raise classify_http_error(resp.status_code, f"OpenAI 返回 {resp.status_code}: {_safe_error_text(resp)}")
 
-    j = resp.json()
-    data_items = j.get("data") or []
-    b64 = data_items[0].get("b64_json", "") if data_items else ""
+    try:
+        j = resp.json()
+        data_items = j.get("data") or []
+        b64 = data_items[0].get("b64_json", "") if data_items else ""
+    except (ValueError, TypeError, AttributeError) as exc:
+        # 200 已返回，请求已计费；响应畸形不能变成可重试的 transient
+        raise ProviderInvalidResponseError(f"GPT-Image 响应解析失败: {exc}") from exc
     if not b64:
         raise ProviderInvalidResponseError("GPT-Image 返回数据中无图片")
+    try:
+        image_bytes = base64.b64decode(b64)
+    except (ValueError, TypeError) as exc:
+        raise ProviderInvalidResponseError(f"GPT-Image base64 解码失败: {exc}") from exc
     display_name = GPT_IMAGE_NAMES.get(model, model)
     log(f"  ✓ GPT-Image 成功 ({display_name}/{quality})")
-    return base64.b64decode(b64), f"OpenAI/{display_name}-{quality}"
+    return image_bytes, f"OpenAI/{display_name}-{quality}"

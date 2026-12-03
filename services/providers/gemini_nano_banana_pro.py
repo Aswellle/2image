@@ -5,7 +5,7 @@ Google Gemini 3 Pro Image ("Nano Banana Pro") — 旗舰级图像模型
 认证: Header x-goog-api-key（与 gemini.py 共用同一个 Google AI Studio Key）
 响应: candidates[0].content.parts[].inlineData.data  (base64)
 
-与 gemini.py（Nano Banana / gemini-2.5-flash-image）的区别：
+与 gemini.py（Nano Banana 2.1 / 2 / Lite 等免费档）的区别：
   · 画质更高、支持原生 1K 输出并可放大到 2K/4K，推理式生成
   · 官方定价无免费额度（付费按量计费），因此归类为 paid
   · 复用同一个 gemini_key，只是调用更贵的模型，无需单独申请 Key
@@ -26,6 +26,8 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import get_session as _get_session
+from services.providers._net import mark_billed
+from services.providers._net import normalize_reference_image
 from services.providers._net import raise_for_response
 
 PROVIDER_INFO = {
@@ -47,17 +49,6 @@ _TIMEOUT = 120
 _MAX_RETRIES = 3
 
 
-def _guess_mime(image_bytes: bytes) -> str:
-    """按文件魔数猜测参考图 MIME 类型，供 inline_data.mimeType 使用。"""
-    if image_bytes[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png"
-    if image_bytes[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP":
-        return "image/webp"
-    return "image/png"
-
-
 def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
     key = cfg.get("gemini_key", "").strip()
     if not key:
@@ -71,15 +62,19 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
     ref_image = cfg.get("_ref_image")  # bytes or None（图生图参考图）
     parts = [{"text": prompt}]
     if ref_image is not None:
+        try:
+            ref_bytes, mime = normalize_reference_image(ref_image)
+        except ValueError as exc:
+            raise ProviderConfigError(f"Nano Banana Pro 图生图参考图格式不支持：{exc}") from exc
         parts.append(
             {
                 "inline_data": {
-                    "mime_type": _guess_mime(ref_image),
-                    "data": base64.b64encode(ref_image).decode("ascii"),
+                    "mime_type": mime,
+                    "data": base64.b64encode(ref_bytes).decode("ascii"),
                 }
             }
         )
-        log(f"[Nano Banana Pro] 图生图模式，参考图 {len(ref_image) // 1024}KB")
+        log(f"[Nano Banana Pro] 图生图模式，参考图 {len(ref_bytes) // 1024}KB")
 
     payload = {
         "contents": [{"parts": parts}],
@@ -100,6 +95,8 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             log(f"[Nano Banana Pro] 尝试 {attempt}/{_MAX_RETRIES}…")
+            # 请求一旦发出就可能计费：超时/解析失败不得内联重试
+            mark_billed()
             resp = _get_session().post(
                 _ENDPOINT,
                 headers=headers,
@@ -113,21 +110,24 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
             if resp.status_code != 200:
                 raise_for_response(resp, "💎 Nano Banana Pro")
 
-            data = resp.json()
-            image_bytes = _extract_image(data)
+            try:
+                data = resp.json()
+                image_bytes = _extract_image(data)
+            except ProviderError:
+                raise
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"Nano Banana Pro 响应解析失败：{exc}") from exc
             log("[Nano Banana Pro] 生成成功 ✓")
             return (image_bytes, "Gemini/Nano-Banana-Pro")
 
         except ProviderError:
             raise  # 类型化错误直通：重试/回退由 orchestrator 按 code 决策
+        except requests.RequestException as e:
+            # 请求可能已被服务端接收并计费：不再内联重试
+            raise ProviderTransientError(f"Nano Banana Pro 网络请求失败：{e}") from e
         except (ValueError, RuntimeError) as e:
             last_err = e
             log(f"[Nano Banana Pro] 错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
-        except requests.RequestException as e:
-            last_err = RuntimeError(str(e))
-            log(f"[Nano Banana Pro] 网络错误：{e}")
             if attempt < _MAX_RETRIES:
                 time.sleep(3 * attempt)
 

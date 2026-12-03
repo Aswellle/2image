@@ -26,6 +26,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
 )
@@ -77,6 +78,9 @@ def try_ideogram(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
 
     aspect = _best_aspect(w, h)
     rendering_speed = cfg.get("ideogram_rendering_speed", "DEFAULT")
+    if rendering_speed not in {"TURBO", "DEFAULT", "QUALITY"}:
+        log(f"[Ideogram] 未知渲染速度 {rendering_speed!r}，回落 DEFAULT")
+        rendering_speed = "DEFAULT"
     log(f"► Ideogram v4  宽高比={aspect}  速度={rendering_speed}")
 
     # v4 使用 multipart/form-data，需显式传 model=V_4
@@ -92,6 +96,8 @@ def try_ideogram(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
         gap = time.time() - _LAST_DONE[0]
         if gap < _MIN_INTV:
             time.sleep(_MIN_INTV - gap)
+        # 提交即可能计费：下载/解析失败不得重试整笔请求
+        mark_billed()
         try:
             resp = _get_session().post(
                 _ENDPOINT,
@@ -114,9 +120,12 @@ def try_ideogram(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
     if resp.status_code != 200:
         raise classify_http_error(resp.status_code, f"Ideogram 返回 {resp.status_code}: {_safe_error_text(resp)}")
 
-    data = resp.json().get("data", [])
-    if not data:
-        raise ProviderInvalidResponseError("Ideogram 返回数据为空")
+    try:
+        data = resp.json().get("data", [])
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProviderInvalidResponseError(f"Ideogram 响应解析失败: {exc}") from exc
+    if not data or not isinstance(data[0], dict):
+        raise ProviderInvalidResponseError("Ideogram 返回数据为空或格式异常")
     item = data[0]
     if not item.get("is_image_safe", True):
         raise ProviderInvalidResponseError("Ideogram 安全过滤：该提示词未通过审核，无图片返回")
