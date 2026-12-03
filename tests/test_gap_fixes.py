@@ -252,10 +252,33 @@ def test_fts_trigger_maintenance_on_update(mem_db):
 def test_user_version_migration_applied(mem_db):
     conn = repo._conn()
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    assert version == 1
+    assert version == repo.DB_SCHEMA_VERSION == 2
     # 幂等：重复 init_db 不变
     repo.init_db()
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+
+
+def test_tag_csv_migration_fills_partially_migrated_db(mem_db):
+    """tag 表已有内容时仍须补齐剩余 CSV 标签（旧实现会整体跳过）。"""
+    conn = repo._conn()
+    cur = conn.execute("INSERT INTO history (timestamp, prompt, tags) VALUES ('2026-01-01', 'p', 'alpha,beta')")
+    entry_id = cur.lastrowid
+    # 模拟部分迁移现场：已有一个标签，但 CSV 里的 beta 尚未入库
+    conn.execute("INSERT INTO tag (name) VALUES ('alpha')")
+    conn.execute("PRAGMA user_version = 1")
+    conn.commit()
+
+    repo.init_db()
+
+    names = {
+        row[0]
+        for row in conn.execute(
+            "SELECT t.name FROM tag t JOIN entry_tag et ON et.tag_id = t.id WHERE et.entry_id = ?",
+            (entry_id,),
+        )
+    }
+    assert names == {"alpha", "beta"}
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
 
 
 # ── 字体 SHA256 校验 ──────────────────────────────────────────

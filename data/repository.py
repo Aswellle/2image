@@ -38,7 +38,7 @@ def _conn() -> sqlite3.Connection:
 
 # 当前 schema 版本（DATA-004）。新增 schema 变更时 +1 并在
 # _MIGRATIONS 中注册步骤；每个步骤必须幂等。
-DB_SCHEMA_VERSION = 1
+DB_SCHEMA_VERSION = 2
 
 
 # ─── 初始化 ───────────────────────────────────────────────────
@@ -78,7 +78,6 @@ def init_db() -> None:
         c.execute("CREATE INDEX IF NOT EXISTS idx_entry_tag_tag ON entry_tag(tag_id)")
         c.commit()
         _run_schema_migrations(c)
-        _migrate_tags_from_csv()
 
         # Setup FTS5 search
         from data.search import setup_fts5
@@ -103,9 +102,30 @@ def _migrate_v0_to_v1(c: sqlite3.Connection) -> None:
             pass
 
 
+def _migrate_v1_to_v2(c: sqlite3.Connection) -> None:
+    """v1 → v2：把 history.tags 的 CSV 列迁到 junction 表。
+
+    旧实现以「tag 表非空」判断已迁移，遇到部分迁移（例如先手工建过
+    一个标签）会整体跳过，剩余 CSV 标签永远丢失。这里改为按行
+    INSERT OR IGNORE，可重复执行，也能补齐任何漏迁的行。
+    """
+    rows = c.execute("SELECT id, tags FROM history WHERE tags IS NOT NULL AND tags != ''").fetchall()
+    for row in rows:
+        entry_id = row["id"]
+        for tag_name in str(row["tags"]).split(","):
+            tag_name = tag_name.strip()
+            if not tag_name:
+                continue
+            c.execute("INSERT OR IGNORE INTO tag (name) VALUES (?)", (tag_name,))
+            tag_id = c.execute("SELECT id FROM tag WHERE name = ?", (tag_name,)).fetchone()[0]
+            c.execute("INSERT OR IGNORE INTO entry_tag (entry_id, tag_id) VALUES (?, ?)", (entry_id, tag_id))
+    c.commit()
+
+
 # version -> migration step（按版本号升序执行，跳过已应用的版本）
 _MIGRATIONS: dict = {
     1: _migrate_v0_to_v1,
+    2: _migrate_v1_to_v2,
 }
 
 
@@ -121,31 +141,6 @@ def _run_schema_migrations(c: sqlite3.Connection) -> None:
             _MIGRATIONS[version](c)
             c.execute(f"PRAGMA user_version = {version}")
     c.commit()
-
-
-def _migrate_tags_from_csv():
-    """Migrate tags from CSV column to junction tables (one-time)."""
-    with _conn() as c:
-        # Check if migration already done
-        cnt = c.execute("SELECT COUNT(*) FROM tag").fetchone()[0]
-        if cnt > 0:
-            return  # already migrated
-
-        rows = c.execute("SELECT id, tags FROM history WHERE tags IS NOT NULL AND tags != ''").fetchall()
-        migrated = 0
-        for row in rows:
-            entry_id = row["id"]
-            tags_csv = row["tags"]
-            for tag_name in tags_csv.split(","):
-                tag_name = tag_name.strip()
-                if not tag_name:
-                    continue
-                c.execute("INSERT OR IGNORE INTO tag (name) VALUES (?)", (tag_name,))
-                tag_id = c.execute("SELECT id FROM tag WHERE name = ?", (tag_name,)).fetchone()[0]
-                c.execute("INSERT OR IGNORE INTO entry_tag (entry_id, tag_id) VALUES (?, ?)", (entry_id, tag_id))
-                migrated += 1
-        c.commit()
-        return migrated
 
 
 # ─── 写入 ─────────────────────────────────────────────────────
