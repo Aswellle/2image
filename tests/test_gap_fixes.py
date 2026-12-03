@@ -252,26 +252,34 @@ def test_fts_trigger_maintenance_on_update(mem_db):
 def test_user_version_migration_applied(mem_db):
     conn = repo._conn()
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    assert version == repo.DB_SCHEMA_VERSION == 3
+    assert version == repo.DB_SCHEMA_VERSION == 4
     # 幂等：重复 init_db 不变
     repo.init_db()
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
 
 
-def test_day_expression_index_created(mem_db):
-    """按天聚合的表达式索引必须存在，年度查询才能走索引。"""
+def test_stats_indexes_created(mem_db):
+    """统计/筛选索引必须存在，且对应查询计划确实命中。"""
     conn = repo._conn()
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index'")}
-    assert "idx_history_day" in names
-    plan = " ".join(
-        str(tuple(r))
-        for r in conn.execute(
-            "EXPLAIN QUERY PLAN SELECT substr(timestamp,1,10) AS day, COUNT(*) FROM history "
-            "WHERE substr(timestamp,1,10) >= '2026-01-01' AND substr(timestamp,1,10) <= '2026-12-31' "
-            "GROUP BY day"
-        )
-    )
-    assert "idx_history_day" in plan
+    assert {"idx_history_day", "idx_history_provider", "idx_history_year", "idx_history_favorited"} <= names
+
+    plans = {
+        "day": "SELECT substr(timestamp,1,10) AS day, COUNT(*) FROM history "
+        "WHERE substr(timestamp,1,10) >= '2026-01-01' AND substr(timestamp,1,10) <= '2026-12-31' GROUP BY day",
+        "provider": "SELECT provider, COUNT(*) FROM history WHERE provider != '' GROUP BY provider",
+        "year": "SELECT DISTINCT substr(timestamp,1,4) AS yr FROM history ORDER BY yr DESC",
+        "favorited": "SELECT COUNT(*) FROM history WHERE favorited=1",
+    }
+    expected = {
+        "day": "idx_history_day",
+        "provider": "idx_history_provider",
+        "year": "idx_history_year",
+        "favorited": "idx_history_favorited",
+    }
+    for key, sql in plans.items():
+        plan = " ".join(str(tuple(r)) for r in conn.execute("EXPLAIN QUERY PLAN " + sql))
+        assert expected[key] in plan, f"{key} query did not use {expected[key]}: {plan}"
 
 
 def test_tag_csv_migration_fills_partially_migrated_db(mem_db):
@@ -294,7 +302,7 @@ def test_tag_csv_migration_fills_partially_migrated_db(mem_db):
         )
     }
     assert names == {"alpha", "beta"}
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
 
 
 # ── 字体 SHA256 校验 ──────────────────────────────────────────

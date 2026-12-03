@@ -39,7 +39,7 @@ def _conn() -> sqlite3.Connection:
 
 # 当前 schema 版本（DATA-004）。新增 schema 变更时 +1 并在
 # _MIGRATIONS 中注册步骤；每个步骤必须幂等。
-DB_SCHEMA_VERSION = 3
+DB_SCHEMA_VERSION = 4
 
 
 # ─── 初始化 ───────────────────────────────────────────────────
@@ -133,11 +133,25 @@ def _migrate_v2_to_v3(c: sqlite3.Connection) -> None:
     c.commit()
 
 
+def _migrate_v3_to_v4(c: sqlite3.Connection) -> None:
+    """v3 → v4：为统计与筛选查询补充覆盖索引。
+
+    - ``idx_history_provider``：Provider 分布 GROUP BY 不再回表
+    - ``idx_history_year``：年份列表 DISTINCT 直接走索引
+    - ``idx_history_favorited``：收藏计数/只看收藏筛选避免全表扫描
+    """
+    c.execute("CREATE INDEX IF NOT EXISTS idx_history_provider ON history(provider)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_history_year ON history(substr(timestamp,1,4))")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_history_favorited ON history(favorited)")
+    c.commit()
+
+
 # version -> migration step（按版本号升序执行，跳过已应用的版本）
 _MIGRATIONS: dict = {
     1: _migrate_v0_to_v1,
     2: _migrate_v1_to_v2,
     3: _migrate_v2_to_v3,
+    4: _migrate_v3_to_v4,
 }
 
 
@@ -374,28 +388,17 @@ def get_stats() -> dict:
         week_ago = (datetime.now() - timedelta(days=6)).strftime("%Y-%m-%d")
         month_ago = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
 
-        row = c.execute(
-            """
-            SELECT
-                COUNT(*) as total,
-                SUM(CASE WHEN favorited=1 THEN 1 ELSE 0 END) as favorites,
-                SUM(CASE WHEN timestamp >= ? THEN 1 ELSE 0 END) as week,
-                SUM(CASE WHEN timestamp >= ? THEN 1 ELSE 0 END) as month,
-                SUM(CASE WHEN timestamp LIKE ? THEN 1 ELSE 0 END) as today
-            FROM history
-        """,
-            (week_ago, month_ago, f"{today_str}%"),
-        ).fetchone()
+        # 拆成可走索引的独立查询：单条大聚合会让 SQLite 全表扫描，
+        # 无法同时利用 favorited / timestamp / 日期表达式索引。
+        total = c.execute("SELECT COUNT(*) FROM history").fetchone()[0] or 0
+        favorites = c.execute("SELECT COUNT(*) FROM history WHERE favorited=1").fetchone()[0] or 0
+        week = c.execute("SELECT COUNT(*) FROM history WHERE timestamp >= ?", (week_ago,)).fetchone()[0] or 0
+        month = c.execute("SELECT COUNT(*) FROM history WHERE timestamp >= ?", (month_ago,)).fetchone()[0] or 0
+        today = (
+            c.execute("SELECT COUNT(*) FROM history WHERE substr(timestamp,1,10) = ?", (today_str,)).fetchone()[0] or 0
+        )
 
-        # 空库时 COUNT 为 0、SUM 为 NULL——统一归一化为 0，
-        # 避免调用方把 None 渲染进界面（统计卡片曾显示 "None"）
-        total = row["total"] or 0
-        favorites = row["favorites"] or 0
-        today = row["today"] or 0
-        week = row["week"] or 0
-        month = row["month"] or 0
-
-        # Provider 分布
+        # Provider 分布（idx_history_provider 覆盖索引）
         prov_rows = c.execute(
             "SELECT provider, COUNT(*) as cnt FROM history"
             " WHERE provider != ''"
@@ -705,9 +708,9 @@ def get_available_years() -> list:
 
     current_year = _dt.now().year
     with _conn() as c:
-        rows = c.execute(
-            "SELECT DISTINCT substr(timestamp,1,4) as yr FROM history WHERE yr != '' ORDER BY yr DESC"
-        ).fetchall()
+        # 去掉 WHERE 上的别名过滤，让 DISTINCT/ORDER BY 直接走
+        # idx_history_year 覆盖索引；空/非法年份在 Python 侧过滤。
+        rows = c.execute("SELECT DISTINCT substr(timestamp,1,4) AS yr FROM history ORDER BY yr DESC").fetchall()
     years = [int(r[0]) for r in rows if r[0].isdigit()]
     if current_year not in years:
         years.insert(0, current_year)
