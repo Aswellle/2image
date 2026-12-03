@@ -6,7 +6,8 @@ domain exceptions. The orchestrator decides retry/fallback based
 on ``retryable`` and ``fallback`` flags — NOT on HTTP codes.
 
 Mapping guide:
-  400/422           → ProviderInvalidRequestError
+  400/422           → ProviderInvalidRequestError（接口参数不兼容，可回退）
+  调用方参数错误     → ProviderCallerError（与接口无关，终止整条链）
   401               → ProviderAuthError
   402 / balance     → ProviderQuotaError
   403               → ProviderAuthError (or ProviderPolicyError)
@@ -130,7 +131,24 @@ class ProviderPolicyError(ProviderError):
 
 
 class ProviderInvalidRequestError(ProviderError):
-    """400/422 — caller error, never retry."""
+    """400/422 — this provider rejected the request parameters.
+
+    fallback=True：不同接口接受的尺寸、模型与参数各不相同，换一家
+    仍可能成功。只有「所有接口都会同样失败」的调用方参数错误才用
+    ProviderCallerError 终止整条链。
+    """
+
+    code = "invalid_request"
+    retryable = False
+    fallback = True
+
+
+class ProviderCallerError(ProviderInvalidRequestError):
+    """Request invalid regardless of provider (e.g. empty/oversized prompt).
+
+    fallback=False：与具体接口无关的调用方错误，继续尝试其他接口只会
+    重复失败，直接停止整条路由链。
+    """
 
     code = "invalid_request"
     retryable = False

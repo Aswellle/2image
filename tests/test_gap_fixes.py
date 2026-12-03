@@ -2,7 +2,7 @@
 tests/test_gap_fixes.py — 《全面代码审查与开发修复优化计划》差距修复回归
 ──────────────────────────────────────────────────────────────────────
 覆盖本轮差距弥合的关键行为：
-  · orchestrator fallback=False 语义（invalid_request 终止链）
+  · orchestrator fallback 语义（ProviderCallerError 终止链、接口 400 回退）
   · orchestrator 认证错误穿透到下一 provider + 取消立即返回
   · _wrap_provider_fn 边界分类（HTTPError/缺key/配额/策略）
   · smart_router 缺 key 免费接口过滤 + PAY-001 付费 opt-in
@@ -10,8 +10,6 @@ tests/test_gap_fixes.py — 《全面代码审查与开发修复优化计划》�
   · PRAGMA user_version 版本化迁移
   · 字体 SHA256 校验
 """
-
-import sqlite3
 
 import pytest
 import requests
@@ -23,6 +21,7 @@ from services.generation.cancellation import CancellationToken
 from services.generation.errors import (
     GenerationCancelled,
     ProviderAuthError,
+    ProviderCallerError,
     ProviderInvalidRequestError,
     ProviderPolicyError,
     ProviderQuotaError,
@@ -59,10 +58,10 @@ def _make_providers(*behaviors):
     return fns
 
 
-def test_orchestrator_invalid_request_stops_chain():
-    """fallback=False（参数错误）→ 不再撞其余 provider（NET-001 验收）。"""
+def test_orchestrator_caller_error_stops_chain():
+    """ProviderCallerError（与接口无关的参数错误）→ 不再撞其余 provider。"""
     providers = _make_providers(
-        ProviderInvalidRequestError("bad size"),
+        ProviderCallerError("prompt too long"),
         _ok_provider,
         _ok_provider,
     )
@@ -75,6 +74,24 @@ def test_orchestrator_invalid_request_stops_chain():
     result = orch.run("p", 64, 64, 1, {})
     assert result.image_bytes is None
     assert len(result.errors) == 1  # 只试了第一家
+
+
+def test_orchestrator_provider_invalid_request_falls_through():
+    """接口侧 400（尺寸/模型不兼容）应回退到下一家，而不是终止整条链。"""
+    providers = _make_providers(
+        ProviderInvalidRequestError("unsupported size"),
+        _ok_provider,
+        _ok_provider,
+    )
+    orch = GenerationOrchestrator(
+        providers=providers,
+        retry_policy=__import__("services.generation.retry_policy", fromlist=["RetryPolicy"]).RetryPolicy(
+            max_attempts=2
+        ),
+    )
+    result = orch.run("p", 64, 64, 1, {})
+    assert result.image_bytes == b"image"
+    assert len(result.errors) == 1
 
 
 def test_orchestrator_auth_error_falls_through():

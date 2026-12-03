@@ -14,6 +14,7 @@ from services.generation.errors import (
     DeadlineExceeded,
     GenerationCancelled,
     ProviderAuthError,
+    ProviderCallerError,
     ProviderError,
     ProviderInvalidRequestError,
     ProviderPolicyError,
@@ -70,7 +71,14 @@ class TestErrorTaxonomy:
     def test_invalid_request_not_retryable(self):
         err = ProviderInvalidRequestError("bad params")
         assert err.retryable is False
+        # 接口侧 400 只代表这家不兼容，应回退下一家
+        assert err.fallback is True
+
+    def test_caller_error_stops_chain(self):
+        err = ProviderCallerError("prompt too long")
+        assert err.retryable is False
         assert err.fallback is False
+        assert err.code == "invalid_request"
 
     def test_policy_error_fallback_no_retry(self):
         err = ProviderPolicyError("rejected")
