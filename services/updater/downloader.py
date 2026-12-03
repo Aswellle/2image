@@ -21,6 +21,7 @@ import os
 import time
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urljoin
 
 import requests
 
@@ -38,6 +39,7 @@ CHUNK_SIZE = 128 * 1024
 MAX_ASSET_BYTES = 200 * 1024 * 1024  # installer ~20-40 MB; generous cap
 CONNECT_TIMEOUT = 10.0
 READ_TIMEOUT = 30.0
+MAX_REDIRECTS = 5
 
 # progress(stage, done_bytes, total_bytes, speed_bps); stage ∈ {"download", "verify"}
 ProgressCb = Callable[[str, int, int, float], None]
@@ -157,6 +159,35 @@ def download_verified(
     return final
 
 
+def _open_verified(session: requests.Session, url: str, token: CancellationToken | None):
+    """Open ``url`` with per-hop redirect validation.
+
+    ``requests`` 的自动重定向会先请求 Location 再返回，调用方只能事后
+    校验最终 URL；中间跳因此可以短暂访问白名单之外的地址。这里逐跳
+    关闭自动重定向，每一跳请求前都检查 allowlist。
+    """
+    current = url
+    for _ in range(MAX_REDIRECTS + 1):
+        if token is not None:
+            token.throw_if_cancelled()
+        if not _url_allowed(current):
+            raise UpdateError(UpdateErrorCode.MANIFEST_INVALID, f"redirect target not allowed: {current!r}")
+        resp = session.get(
+            current,
+            stream=True,
+            timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
+            allow_redirects=False,
+        )
+        if not (300 <= resp.status_code < 400):
+            return resp
+        location = resp.headers.get("Location")
+        resp.close()
+        if not location:
+            raise UpdateError(UpdateErrorCode.MANIFEST_INVALID, "redirect with no Location header")
+        current = urljoin(current, location)
+    raise UpdateError(UpdateErrorCode.MANIFEST_INVALID, f"too many redirects (>{MAX_REDIRECTS})")
+
+
 def _download_once(
     asset: UpdateAsset,
     partial: Path,
@@ -165,7 +196,7 @@ def _download_once(
     session: requests.Session,
     max_bytes: int,
 ) -> None:
-    resp = session.get(asset.download_url, stream=True, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+    resp = _open_verified(session, asset.download_url, token)
     try:
         resp.raise_for_status()
         # Redirect target must stay inside the release asset hosts.

@@ -27,6 +27,7 @@ def _asset(size=None, sha=None, url=URL):
 
 def _stream_resp(chunks, final_url=URL, content_length=None):
     resp = MagicMock()
+    resp.status_code = 200
     if chunks is not None:
         resp.iter_content.return_value = iter(chunks)
     resp.url = final_url
@@ -34,6 +35,14 @@ def _stream_resp(chunks, final_url=URL, content_length=None):
     if content_length is not None:
         headers["Content-Length"] = str(content_length)
     resp.headers = headers
+    resp.close = MagicMock()
+    return resp
+
+
+def _redirect_resp(location, status=302):
+    resp = MagicMock()
+    resp.status_code = status
+    resp.headers = {"Location": location}
     resp.close = MagicMock()
     return resp
 
@@ -166,6 +175,27 @@ def test_rejects_redirect_off_allowlist(tmp_path):
     with pytest.raises(UpdateError) as ei:
         dl.download_verified(_asset(), tmp_path, session=session)
     assert ei.value.code is UpdateErrorCode.MANIFEST_INVALID
+
+
+def test_redirect_hop_is_validated_before_request(tmp_path):
+    """302 指向白名单外地址时，第二跳请求根本不应发出。"""
+    session = MagicMock()
+    session.get.return_value = _redirect_resp("https://evil.example/x.exe")
+    with pytest.raises(UpdateError) as ei:
+        dl.download_verified(_asset(), tmp_path, session=session)
+    assert ei.value.code is UpdateErrorCode.MANIFEST_INVALID
+    assert session.get.call_count == 1
+
+
+def test_allowed_redirect_chain_is_followed(tmp_path):
+    session = MagicMock()
+    session.get.side_effect = [
+        _redirect_resp("https://objects.githubusercontent.com/asset.exe"),
+        _stream_resp([CONTENT]),
+    ]
+    path = dl.download_verified(_asset(), tmp_path, session=session)
+    assert path.read_bytes() == CONTENT
+    assert session.get.call_count == 2
 
 
 # ── sha256 helper ────────────────────────────────────────────

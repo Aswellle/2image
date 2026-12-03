@@ -27,7 +27,12 @@ import time
 import urllib.parse
 import requests
 from typing import Callable, Tuple
-from services.generation.errors import ProviderAuthError, ProviderConfigError, ProviderTransientError
+from services.generation.errors import (
+    ProviderAuthError,
+    ProviderConfigError,
+    ProviderInvalidResponseError,
+    ProviderTransientError,
+)
 from services.providers._net import (
     get_session as _get_session,
     validate_image_url as _validate_image_url,
@@ -55,6 +60,31 @@ _POLL_MODELS_HQ = ["flux", "gptimage", "sana"]
 _BASE_URL = "https://image.pollinations.ai/prompt/{prompt}"
 _TIMEOUT = 180
 _MAX_RETRY = 3
+_MAX_REDIRECTS = 5
+
+
+def _get_checked(url: str, params: dict | None):
+    """GET with per-hop redirect validation.
+
+    ``allow_redirects=True`` 会先把请求打到重定向目标、之后才校验最终
+    URL，中间跳可以短暂访问内网地址。这里关闭自动重定向，每个重定向
+    目标都在发起请求前过 SSRF 校验。
+    """
+    current = url
+    for hop in range(_MAX_REDIRECTS + 1):
+        # 首跳 URL 由本模块的常量拼接而成；只有重定向目标需要额外校验
+        if hop and not _validate_image_url(current):
+            raise ProviderInvalidResponseError(f"Pollinations 重定向到不安全地址: {current[:100]}")
+        resp = _get_session().get(current, params=params, timeout=_TIMEOUT, allow_redirects=False)
+        params = None  # query 只对首个 URL 生效，重定向目标自带参数
+        if not (300 <= resp.status_code < 400):
+            return resp
+        location = resp.headers.get("Location")
+        resp.close()
+        if not location:
+            raise ProviderInvalidResponseError("Pollinations 重定向缺少 Location 头")
+        current = urllib.parse.urljoin(current, location)
+    raise ProviderInvalidResponseError(f"Pollinations 重定向次数过多（>{_MAX_REDIRECTS}）")
 
 
 def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -105,7 +135,7 @@ def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
         # HTTP 请求在锁外执行，多线程可真正并发
         for attempt in range(1, _MAX_RETRY + 1):
             try:
-                resp = _get_session().get(url, params=params, timeout=_TIMEOUT, allow_redirects=True)
+                resp = _get_checked(url, params)
             except requests.exceptions.ConnectionError as e:
                 log(f"    网络错误: {e}")
                 break

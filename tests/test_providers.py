@@ -4,6 +4,7 @@ import importlib
 from pathlib import Path
 
 import pytest
+import requests as _requests
 
 
 def test_release_spec_collects_dynamic_provider_modules():
@@ -253,8 +254,6 @@ def test_validate_image_url_allows_literal_public_ip():
 # dispatcher's catch and killing the whole generation thread.
 # After fix: import requests is present, so ValueError is raised instead.
 
-import requests as _requests
-
 _NETWORK_FAILURE_CASES = [
     ("services.providers.siliconflow", "try_siliconflow", {"sf_key": "x"}, "post"),
     ("services.providers.huggingface", "try_hf_inference", {"hf_token": "x"}, "post"),
@@ -363,3 +362,29 @@ def test_pollinations_disabled_raises_config_error():
 
     with pytest.raises(ProviderConfigError):
         try_pollinations("x", 512, 512, 1, {"pollinations_enabled": False}, lambda s: None)
+
+
+def test_pollinations_redirect_target_is_validated_before_request(monkeypatch):
+    """重定向逐跳校验：指向内网的 Location 不得被请求。"""
+    from unittest.mock import MagicMock
+
+    import services.providers.pollinations as poll
+    from services.generation.errors import ProviderInvalidResponseError
+
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        resp = MagicMock()
+        resp.status_code = 302
+        resp.headers = {"Location": "http://127.0.0.1/evil"}
+        resp.close = MagicMock()
+        return resp
+
+    session = MagicMock()
+    session.get.side_effect = fake_get
+    monkeypatch.setattr(poll, "_get_session", lambda: session)
+
+    with pytest.raises(ProviderInvalidResponseError):
+        poll._get_checked("https://image.pollinations.ai/prompt/x", {})
+    assert len(calls) == 1
