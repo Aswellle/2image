@@ -90,9 +90,8 @@ GEMINI_IMAGE_NAMES: dict[str, str] = {
 GEMINI_IMAGE_DEPRECATED = {GEMINI_NB_V1}
 
 # ── MiniMax 图像家族（provider: services/providers/minimax_image.py）─────────
-# 官方模型表当前仅 image-01；无 image-02。
 # 2026-11-22 校准：H3-Image（2026-11-11 发布，文生图+编辑，最高
-# 20MP）已上架 MiniMax 官方 API 平台；image-01 退役。
+# 20MP）已上架 MiniMax 官方 API 平台；旧 image-01 已退役。
 MINIMAX_H3_IMAGE = "MiniMax-H3-Image"
 MINIMAX_H3_HS = "MiniMax-H3-Image-Highspeed"
 

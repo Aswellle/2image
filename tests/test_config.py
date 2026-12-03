@@ -3,7 +3,6 @@
 import json
 import os
 import tempfile
-import pytest
 from unittest.mock import patch
 
 
@@ -21,6 +20,51 @@ def test_load_config_corrupt_json_falls_back_to_defaults():
         assert cfg["sf_key"] == ""
     finally:
         os.unlink(tmp)
+
+
+def test_corrupt_config_is_backed_up(tmp_path, monkeypatch):
+    """结构损坏的配置在回退默认值前必须留 .corrupt.bak，避免静默丢 Key。"""
+    import config.settings as settings
+
+    cfg_path = tmp_path / "config.json"
+    cfg_path.write_text("[1, 2, 3]", encoding="utf-8")
+    monkeypatch.setattr(settings, "CONFIG_FILE", str(cfg_path))
+
+    cfg = settings.load_config()
+    assert cfg["language"] == "zh-CN"
+    assert (tmp_path / "config.json.corrupt.bak").exists()
+
+
+def test_load_config_coerces_string_booleans(tmp_path, monkeypatch):
+    """手改配置写成 "false"/"0" 时不得被当成真值（尤其付费 opt-in）。"""
+    import config.settings as settings
+
+    cfg_path = tmp_path / "config.json"
+    cfg_path.write_text(
+        json.dumps({"paid_auto_opt_in": "false", "pollinations_enabled": "0"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(settings, "CONFIG_FILE", str(cfg_path))
+
+    cfg = settings.load_config()
+    assert cfg["paid_auto_opt_in"] is False
+    assert cfg["pollinations_enabled"] is False
+
+
+def test_load_config_coerces_invalid_numeric_values(tmp_path, monkeypatch):
+    """非法数字配置不得让 App 启动时的 int()/float() 崩溃。"""
+    import config.settings as settings
+
+    cfg_path = tmp_path / "config.json"
+    cfg_path.write_text(
+        json.dumps({"sidebar_width": "abc", "paid_daily_budget_usd": "not-a-number"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(settings, "CONFIG_FILE", str(cfg_path))
+
+    cfg = settings.load_config()
+    assert cfg["sidebar_width"] == settings.DEFAULT_CONFIG["sidebar_width"]
+    assert cfg["paid_daily_budget_usd"] == settings.DEFAULT_CONFIG["paid_daily_budget_usd"]
 
 
 def test_load_config_empty_file_falls_back_to_defaults():

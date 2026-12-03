@@ -19,6 +19,7 @@ from config.model_catalog import (
     DASHSCOPE_DEFAULT,
     GEMINI_IMAGE_DEFAULT,
     GPT_IMAGE_DEFAULT,
+    MINIMAX_IMAGE_DEFAULT,
     RECRAFT_DEFAULT,
     XAI_IMAGE_DEFAULT,
 )
@@ -119,6 +120,8 @@ DEFAULT_CONFIG: dict = {
     "ark_model": ARK_IMAGE_DEFAULT,  # 可选值见 config.model_catalog（豆包系列）
     "bfl_key": "",  # BFL（FLUX 官方）API Key — wizard_paid 写入
     "minimax_key": "",  # MiniMax 图像 API Key
+    "minimax_model": MINIMAX_IMAGE_DEFAULT,  # 可选值见 config.model_catalog（MiniMax）
+    "ideogram_rendering_speed": "DEFAULT",  # TURBO | DEFAULT | QUALITY（Ideogram v4）
     "dashscope_key": "",  # 阿里云百炼（通义万相）API Key
     "bria_key": "",  # Bria AI API Key
     # ── 付费模型偏好 ───────────────────────────────────────────
@@ -159,13 +162,41 @@ def load_config() -> dict:
         if os.path.exists(CONFIG_FILE):
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
-            saved_ver = saved.get("config_version", 1)
+            try:
+                saved_ver = int(saved.get("config_version", 1) or 1)
+            except (TypeError, ValueError):
+                saved_ver = 1
             if saved_ver < 2:
                 saved = _migrate_config_v1_to_v2(saved)
             cfg.update(saved)
+            # 手改配置可能把布尔值写成字符串；"false" 在 Python 里是
+            # 真值，会让 paid_auto_opt_in / pollinations_enabled 反向生效。
+            for key, default in DEFAULT_CONFIG.items():
+                if key not in cfg:
+                    continue
+                if isinstance(default, bool):
+                    if not isinstance(cfg[key], bool):
+                        cfg[key] = _coerce_env_value(default, str(cfg[key]))
+                elif isinstance(default, (int, float)):
+                    # 手改的 "abc"/null 会让 App 启动时的 int() 直接崩溃；
+                    # 非法数值回落到默认值。
+                    if not isinstance(cfg[key], (int, float)) or isinstance(cfg[key], bool):
+                        try:
+                            cfg[key] = type(default)(cfg[key])
+                        except (TypeError, ValueError):
+                            cfg[key] = default
     except Exception as e:
         import sys
 
+        # 损坏的配置不能静默丢弃：先留一份 .corrupt.bak，用户还能手工
+        # 找回 API Key 等设置；随后本次会话使用默认值继续启动。
+        try:
+            if os.path.exists(CONFIG_FILE):
+                import shutil
+
+                shutil.copy2(CONFIG_FILE, CONFIG_FILE + ".corrupt.bak")
+        except OSError:
+            pass
         print(f"[warn] 配置加载失败，使用默认配置: {e}", file=sys.stderr)
 
     # 环境变量覆盖（最高优先级，用于 CI 密钥注入）
