@@ -596,14 +596,18 @@ class ImageViewerWindow(tk.Toplevel):
         ow_var = tk.BooleanVar(value=False)
 
         def do_apply():
-            buf = io.BytesIO()
-            cropped.save(buf, "PNG")
-            new_bytes = buf.getvalue()
-            if ow_var.get() and self._cur_path:
-                self._save_to_path(cropped, self._cur_path)
-                self._info_tip.config(text=_("viewer_crop_saved_overwrite"))
-            else:
-                self._info_tip.config(text=_("viewer_crop_saved_no_modify"))
+            try:
+                buf = io.BytesIO()
+                cropped.save(buf, "PNG")
+                new_bytes = buf.getvalue()
+                if ow_var.get() and self._cur_path:
+                    self._save_to_path(cropped, self._cur_path)
+                    self._info_tip.config(text=_("viewer_crop_saved_overwrite"))
+                else:
+                    self._info_tip.config(text=_("viewer_crop_saved_no_modify"))
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("viewer_save_failed", err=str(exc)[:200]), parent=win)
+                return
             self._crop_cancel()
             win.destroy()
             self.load_bytes(new_bytes, self._cur_path)
@@ -705,7 +709,11 @@ class ImageViewerWindow(tk.Toplevel):
             title=_("viewer_crop_save_as_title"),
         )
         if dest:
-            cropped_img.save(dest)
+            try:
+                self._save_to_path(cropped_img, dest)
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("viewer_save_failed", err=str(exc)[:200]), parent=parent_win)
+                return
             self.app._log(f"✂ 裁剪另存为: {dest}")
             self._info_tip.config(text=_("viewer_saved_as", name=os.path.basename(dest)))
             messagebox.showinfo(_("viewer_save_success"), _("viewer_saved_to", path=dest), parent=parent_win)
@@ -713,12 +721,16 @@ class ImageViewerWindow(tk.Toplevel):
     # ── 保存操作 ───────────────────────────────────────────────
     @staticmethod
     def _save_to_path(img, path: str) -> None:
-        """按扩展名选择保存格式（未知扩展名回落 PNG）。
+        """Save in the format implied by the extension (PNG fallback), atomically.
 
-        此前一律写 PNG 字节：JPEG 文件被换成 .jpg 名的 PNG 内容，
-        体积虚增且依赖扩展名的下游工具行为异常。JPEG/BMP 不支持
-        alpha 通道，先合成到白底再转 RGB。
+        Writing PNG bytes into a .jpg path used to inflate size and break
+        downstream tools; JPEG/BMP also need alpha flattened onto white.
+        Overwrite saves must go through a temp file + os.replace: writing
+        the target directly can truncate the user's original image when
+        encoding fails or the disk fills up.
         """
+        import tempfile
+
         from PIL import Image as PILImage
 
         PILImage.init()  # Pillow 10 插件懒加载，EXTENSION 表需先初始化
@@ -728,14 +740,30 @@ class ImageViewerWindow(tk.Toplevel):
             base = PILImage.new("RGB", img.size, (255, 255, 255))
             base.paste(img, mask=img.split()[-1])
             img = base
-        img.save(path, fmt)
+
+        target_dir = os.path.dirname(os.path.abspath(path)) or "."
+        fd, tmp_path = tempfile.mkstemp(dir=target_dir, suffix=".tmp")
+        try:
+            os.close(fd)
+            img.save(tmp_path, fmt)
+            os.replace(tmp_path, path)
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
 
     def _save_overwrite(self):
         if self._img_orig is None:
             messagebox.showwarning(_("dlg_tip"), _("viewer_no_image"), parent=self)
             return
         if self._cur_path:
-            self._save_to_path(self._img_orig, self._cur_path)
+            try:
+                self._save_to_path(self._img_orig, self._cur_path)
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("viewer_save_failed", err=str(exc)[:200]), parent=self)
+                return
             self._info_tip.config(text=_("viewer_saved", name=os.path.basename(self._cur_path)))
             self.app._log(f"💾 覆盖保存: {self._cur_path}")
         else:
@@ -752,7 +780,11 @@ class ImageViewerWindow(tk.Toplevel):
             initialfile=os.path.basename(self._cur_path) if self._cur_path else "image.png",
         )
         if d:
-            self._img_orig.save(d)
+            try:
+                self._save_to_path(self._img_orig, d)
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("viewer_save_failed", err=str(exc)[:200]), parent=self)
+                return
             self._info_tip.config(text=_("viewer_saved_as", name=os.path.basename(d)))
             self.app._log(f"💾 另存为: {d}")
             messagebox.showinfo(_("dlg_export_done"), _("viewer_saved_to", path=d), parent=self)
@@ -768,6 +800,9 @@ class ImageViewerWindow(tk.Toplevel):
         self._stop_event.set()
         self._polling = False
         if self._render_timer is not None:
-            self.after_cancel(self._render_timer)
+            try:
+                self.after_cancel(self._render_timer)
+            except tk.TclError:
+                pass
         self.app._viewer_win = None
         self.destroy()

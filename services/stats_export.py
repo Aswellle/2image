@@ -119,14 +119,20 @@ def _load_font(size: int, bold: bool = False, mono: bool = False):
     if mono:
         p = _bundled_font_path("JetBrainsMono-Regular.ttf")
         if p:
-            return ImageFont.truetype(p, size)
+            try:
+                return ImageFont.truetype(p, size)
+            except OSError:
+                pass
     candidates = []
     if bold:
         candidates.append("C:/Windows/Fonts/msyhbd.ttc")
     candidates.append("C:/Windows/Fonts/msyh.ttc")
     for p in candidates:
         if os.path.isfile(p):
-            return ImageFont.truetype(p, size)
+            try:
+                return ImageFont.truetype(p, size)
+            except OSError:
+                continue
     return ImageFont.load_default()
 
 

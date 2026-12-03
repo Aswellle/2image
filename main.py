@@ -10,7 +10,7 @@ import tkinter as tk
 import sys
 import os
 
-from services.logger import log_to_file
+from services.logger import flush_logs, log_to_file
 
 _APP_USER_MODEL_ID = "Aswellle.2image"
 _ICON_FILE = "ICON_256x256.ico"
@@ -101,6 +101,8 @@ def main():
 
     root.after(1200, _confirm_pending_update)
     root.mainloop()
+    # 更新器接管/正常退出后，确保异步日志队列已落盘
+    flush_logs(1.0)
 
 
 if __name__ == "__main__":

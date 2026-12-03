@@ -315,6 +315,12 @@ class App:
         ):
             return
         try:
+            from services.logger import flush_logs
+
+            flush_logs(1.0)  # 退出前尽量把已排队日志落盘
+        except Exception:
+            pass
+        try:
             self.root.destroy()
         except tk.TclError:
             pass
@@ -583,6 +589,13 @@ class App:
                         closer()
                     else:
                         win.destroy()
+                except tk.TclError:
+                    pass
+                # 关闭回调可能被用户取消（如提示词助手正在生成/有未保存
+                # 修改）；窗口仍存在时必须保留引用，否则下次会开出第二个窗口。
+                try:
+                    if win.winfo_exists():
+                        return
                 except tk.TclError:
                     pass
                 if attr == "_viewer_win":
@@ -906,6 +919,13 @@ class App:
                 return True
         except Exception:
             pass
+        # 批量变体同样是后台 daemon 线程：关窗/安装更新前必须一并守卫，
+        # 否则在飞结果会随窗口静默丢失。
+        try:
+            if bool(getattr(self.content._batch_panel, "_running", False)):
+                return True
+        except Exception:
+            pass
         return False
 
     def _show_stats(self):
@@ -975,7 +995,12 @@ class App:
             self.content.logt.see("end")
             self.content.logt.configure(state="disabled")
 
-        self.root.after(0, _a)
+        try:
+            self.root.after(0, _a)
+        except tk.TclError:
+            # 窗口已销毁：worker 线程收尾阶段的日志只落文件即可，
+            # 不能让 after() 的 TclError 反向打断取消/清理流程。
+            pass
 
     def _clr_log(self):
         self.content.logt.configure(state="normal")
@@ -1108,13 +1133,21 @@ class App:
             return
         items = get_all_entries()
         out = os.path.join(d, _("export_dir_prefix") + datetime.now().strftime("%Y%m%d_%H%M%S"))
-        os.makedirs(out, exist_ok=True)
+        try:
+            os.makedirs(out, exist_ok=True)
+        except OSError as exc:
+            messagebox.showerror(_("dlg_tip"), _("export_failed", err=str(exc)[:200]), parent=self.root)
+            return
 
         def _copy_worker():
             for i, e in enumerate(items, 1):
                 p = e.get("image_path", "")
                 if p and os.path.exists(p):
-                    shutil.copy2(p, os.path.join(out, f"{i:03d}_{os.path.basename(p)}"))
+                    try:
+                        shutil.copy2(p, os.path.join(out, f"{i:03d}_{os.path.basename(p)}"))
+                    except OSError as exc:
+                        # 单张图片缺失/被占用不应让整次导出线程静默中断
+                        self._log(f"⚠ 导出图片失败: {os.path.basename(p)}: {exc}")
             try:
                 self.root.after(0, lambda: self._finish_export(out, items))
             except (tk.TclError, RuntimeError):
@@ -1139,7 +1172,7 @@ class App:
                 if t.strip()
             )
             rows += (
-                f"<tr><td style='color:#888;font-size:11px'>{e['timestamp']}</td>"
+                f"<tr><td style='color:#888;font-size:11px'>{html.escape(str(e.get('timestamp', '')), quote=True)}</td>"
                 f"<td><b>{title}</b>{('<br>' + tag_html) if tag_html else ''}"
                 f"<br><span style='color:#aaa;font-size:10px'>{html.escape(e['prompt'], quote=True)}</span><br>"
                 f"<span style='color:#f0a500;font-size:11px'>{html.escape(e.get('translated', ''), quote=True)}</span></td>"
@@ -1160,7 +1193,14 @@ class App:
             f"<table><tr><th>{_('export_html_col_time')}</th><th>{_('export_html_col_prompt')}</th><th>{_('export_html_col_provider')}</th>"
             f"<th>{_('export_html_col_favorite')}</th><th>{_('export_html_col_image')}</th></tr>{rows}</table></body></html>"
         )
-        open(os.path.join(out, _("export_html_filename")), "w", encoding="utf-8").write(html_str)
+        try:
+            with open(os.path.join(out, _("export_html_filename")), "w", encoding="utf-8") as fh:
+                fh.write(html_str)
+        except OSError as exc:
+            messagebox.showerror(_("dlg_tip"), _("export_failed", err=str(exc)[:200]), parent=self.root)
+            self._st(_("status_failed"), "hl")
+            return
+        self._st(_("status_ready"), "ok")
         messagebox.showinfo(_("dlg_export_done"), _("dlg_export_done_body", n=len(items), out=out), parent=self.root)
 
     def _save(self):
@@ -1173,7 +1213,14 @@ class App:
             initialfile=os.path.basename(self.cur_path),
         )
         if d:
-            Image.open(self.cur_path).save(d)
+            try:
+                with Image.open(self.cur_path) as img:
+                    # 复用查看器的格式选择 + 原子写入：直接 save 到 .jpg
+                    # 会把 PNG 字节塞进 jpg 文件名，且失败会留下半截文件。
+                    ImageViewerWindow._save_to_path(img, d)
+            except Exception as exc:
+                messagebox.showerror(_("dlg_tip"), _("viewer_save_failed", err=str(exc)[:200]), parent=self.root)
+                return
             messagebox.showinfo(_("dlg_export_done"), f"{_('dlg_saved_body')}{d}", parent=self.root)
 
     def _copy_path(self):

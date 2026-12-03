@@ -41,3 +41,16 @@ def test_has_active_tasks_reflects_controller_state(app):
     assert real._has_active_tasks() is True
     real.gen_controller._running = False
     assert real._has_active_tasks() is False
+
+
+def test_has_active_tasks_includes_batch_and_queue(app):
+    """批量变体与队列同样是后台任务，关窗守卫必须覆盖。"""
+    real, _ = app
+    real.gen_controller._running = False
+    real.content._batch_panel._running = True
+    assert real._has_active_tasks() is True
+    real.content._batch_panel._running = False
+    real.content._queue_panel._running = True
+    assert real._has_active_tasks() is True
+    real.content._queue_panel._running = False
+    assert real._has_active_tasks() is False
