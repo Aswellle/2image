@@ -154,29 +154,49 @@ def test_provider_bars_rendered(stats):
     assert names
 
 
-def test_export_csv_writes_file(stats, e2e, tmp_path):
-    """导出 CSV：文件对话框打桩 → 文件落盘且为合法 CSV。"""
-    out = tmp_path / "stats.csv"
+def _export_and_wait(stats, e2e, monkeypatch, builder_name, button_text, out):
+    """点击导出并等后台线程写完文件。
+
+    导出在 worker 线程上生成文件，不在界面线程同步完成；只空转事件循环
+    几圈就去断言文件存在，机器一慢就会读到"还没写出来"。完成信号取自
+    worker 线程本身（builder 返回），等待期间照常处理界面事件——worker
+    是经 win.after 回到界面线程的，主线程不进事件循环它就回不来。
+    """
+    import services.stats_export as export_mod
+
+    done = threading.Event()
+    original = getattr(export_mod, builder_name)
+
+    def _build(path):
+        try:
+            return original(path)
+        finally:
+            done.set()
+
+    monkeypatch.setattr(export_mod, builder_name, _build)
     e2e.patch_filedialog("asksaveasfilename", str(out))
-    btns = driver.find_buttons(stats.win, "CSV")
+    btns = driver.find_buttons(stats.win, button_text)
     assert btns
     btns[0].invoke()
-    e2e.pump(8)
+    assert e2e.wait_until(done.is_set, timeout_ms=8000), "导出未在后台完成"
+    e2e.pump()
+
+
+def test_export_csv_writes_file(stats, e2e, tmp_path, monkeypatch):
+    """导出 CSV：文件对话框打桩 → 文件落盘且为合法 CSV。"""
+    out = tmp_path / "stats.csv"
+    _export_and_wait(stats, e2e, monkeypatch, "build_stats_csv", "CSV", out)
     assert out.exists()
     raw = out.read_text(encoding="utf-8-sig")
     assert "2image" in raw and "Pollinations" in raw
 
 
-def test_export_share_image_writes_png(stats, e2e, tmp_path):
+def test_export_share_image_writes_png(stats, e2e, tmp_path, monkeypatch):
     """分享图：PNG 落盘且尺寸正确。"""
     from PIL import Image
 
     out = tmp_path / "share.png"
-    e2e.patch_filedialog("asksaveasfilename", str(out))
-    btns = driver.find_buttons(stats.win, "分享图")
-    assert btns
-    btns[0].invoke()
-    e2e.pump(8)
+    _export_and_wait(stats, e2e, monkeypatch, "render_share_image", "分享图", out)
     assert out.exists()
     with Image.open(out) as im:
         assert im.size == (1280, 900)
