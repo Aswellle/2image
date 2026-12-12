@@ -20,6 +20,7 @@ from services.generation.errors import (
     ProviderConfigError,
     ProviderInvalidRequestError,
     ProviderInvalidResponseError,
+    ProviderPolicyError,
     ProviderRateLimitError,
     ProviderTransientError,
     classify_http_error,
@@ -128,7 +129,7 @@ def try_ideogram(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
         raise ProviderInvalidResponseError("Ideogram 返回数据为空或格式异常")
     item = data[0]
     if not item.get("is_image_safe", True):
-        raise ProviderInvalidResponseError("Ideogram 安全过滤：该提示词未通过审核，无图片返回")
+        raise ProviderPolicyError("Ideogram 安全过滤：该提示词未通过审核，无图片返回")
     img_url = item.get("url", "")
     if not img_url:
         raise ProviderInvalidResponseError("Ideogram 响应中无图片 URL")

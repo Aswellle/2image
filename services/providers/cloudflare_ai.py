@@ -20,7 +20,12 @@ API 响应：直接返回 base64 编码的图片数据（无需二次下载）
 import base64
 import requests
 from typing import Callable, Tuple
-from services.generation.errors import ProviderAuthError, ProviderConfigError, ProviderTransientError
+from services.generation.errors import (
+    ProviderAuthError,
+    ProviderConfigError,
+    ProviderRateLimitError,
+    ProviderTransientError,
+)
 from services.providers._net import (
     fit_size,
     get_session as _get_session,
@@ -84,7 +89,9 @@ def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
         "Content-Type": "application/json",
     }
 
+    last_error: Exception | None = None
     for model_path, steps, guidance, max_sz in model_list:
+        last_error = None  # 只保留最后一个模型的失败原因
         # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
         sw, sh = fit_size(w, h, max_sz, 64, 256)
         model_short = model_path.split("/")[-1]
@@ -121,7 +128,11 @@ def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
                 "请前往 https://dash.cloudflare.com/profile/api-tokens 重新生成"
             )
         if resp.status_code == 429:
-            log("    速率限制，等待 5s…")
+            log("    限速或当日免费额度已用完，等待 5s…")
+            last_error = ProviderRateLimitError(
+                "Cloudflare Workers AI 限速或当日免费额度已用完（HTTP 429）\n"
+                "免费额度每天 00:00 UTC 重置；用量见 https://dash.cloudflare.com"
+            )
             _wait(5, cfg)
             continue
         if resp.status_code in (400, 422):
@@ -175,6 +186,8 @@ def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
         log(f"  ✓ Cloudflare/{model_short} 成功，{len(img_bytes) // 1024}KB")
         return img_bytes, f"Cloudflare/{model_short}"
 
+    if last_error is not None:
+        raise last_error
     raise ProviderTransientError(
         "Cloudflare Workers AI 所有模型均失败\n"
         "请检查 Account ID / API Token，或访问 https://dash.cloudflare.com 查看服务状态。"

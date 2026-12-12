@@ -110,10 +110,23 @@ def bounded_download(
                     raise ProviderPayloadTooLargeError(f"Download exceeded {max_bytes} bytes")
     except requests.Timeout as exc:
         raise ProviderTransientError(f"Read timeout: {exc}") from exc
+    except requests.HTTPError as exc:
+        # 图片地址过期/被拒（403/404）不是「API Key 无效」：生成请求此刻
+        # 已经成功并计费，按鉴权失败处理会弹配置窗把用户引向错误方向
+        status = getattr(exc.response, "status_code", None) or 0
+        detail = f"Image download failed: HTTP {status}"
+        if status == 429 or status >= 500:
+            raise ProviderTransientError(detail) from exc
+        raise ProviderInvalidResponseError(detail) from exc
+    except requests.ConnectionError as exc:
+        raise ProviderTransientError(f"Connection lost while reading: {exc}") from exc
     except (GenerationCancelled, DeadlineExceeded, ProviderInvalidResponseError, ProviderPayloadTooLargeError):
         raise
     finally:
-        resp.close()
+        try:
+            resp.close()
+        except Exception:
+            pass  # 释放连接失败不能盖掉真正的错误
 
     if not data:
         raise ProviderInvalidResponseError("Empty image response")

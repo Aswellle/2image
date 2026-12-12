@@ -15,6 +15,8 @@ v7 历史：
 import pkgutil
 import importlib
 
+from services.logger import log_to_file
+
 FREE_PROVIDERS: dict[str, callable] = {}
 PAID_PROVIDERS: dict[str, callable] = {}
 COMMERCIAL_PROVIDERS: dict[str, callable] = {}
@@ -79,7 +81,7 @@ for loader, module_name, is_pkg in pkgutil.iter_modules(__path__):
     try:
         mod = importlib.import_module(f".{module_name}", __package__)
     except Exception as e:
-        print(f"[warn] 加载 {module_name} 失败: {e}")
+        log_to_file(f"[warn] 加载 {module_name} 失败: {e}")
         continue
 
     info = getattr(mod, "PROVIDER_INFO", None)
@@ -93,7 +95,7 @@ for loader, module_name, is_pkg in pkgutil.iter_modules(__path__):
     try_fn_name = info.get("try_fn", f"try_{module_name}")
     try_fn = getattr(mod, try_fn_name, None)
     if try_fn is None:
-        print(f"[warn] {module_name} 中未找到 {try_fn_name}")
+        log_to_file(f"[warn] {module_name} 中未找到 {try_fn_name}")
         continue
 
     category = info.get("category", "free")
