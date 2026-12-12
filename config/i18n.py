@@ -1196,6 +1196,10 @@ STRINGS = {
         "zh-CN": "📄 打开调试日志",
         "en": "📄 Open Debug Log",
     },
+    "menu_open_failed": {
+        "zh-CN": "无法打开：{path}\n\n{err}",
+        "en": "Couldn't open: {path}\n\n{err}",
+    },
     "variant_kept": {
         "zh-CN": "✅ 已保留变体到历史记录",
         "en": "✅ Variant saved to history",

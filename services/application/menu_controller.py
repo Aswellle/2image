@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import webbrowser
-from tkinter import Menu
+from tkinter import Menu, messagebox
 
 
 from config.settings import APP_DIR, LOG_FILE
@@ -140,12 +140,17 @@ class MenuController:
         m_data.add_separator()
 
         def _open_path(p: str) -> None:
-            if os.name == "nt":
-                os.startfile(p)
-            else:
-                import subprocess as _sp
+            # 日志文件在首次写入之前可能还不存在：打不开时给出提示，
+            # 而不是让异常落进 Tk 回调、点了没有任何反应
+            try:
+                if os.name == "nt":
+                    os.startfile(p)
+                else:
+                    import subprocess as _sp
 
-                _sp.Popen(["xdg-open", p])
+                    _sp.Popen(["xdg-open", p])
+            except OSError as exc:
+                messagebox.showerror(_("dlg_tip"), _("menu_open_failed", path=p, err=str(exc)[:160]), parent=self.root)
 
         m_data.add_command(label="  " + _("menu_open_data_dir"), command=lambda: _open_path(APP_DIR))
         m_data.add_command(label="  " + _("menu_open_log"), command=lambda: _open_path(LOG_FILE))
