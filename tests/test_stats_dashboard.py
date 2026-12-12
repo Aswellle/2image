@@ -367,3 +367,26 @@ def test_heatmap_shrinks_to_stay_inside_a_narrow_window(app, monkeypatch):
     finally:
         dash.win.destroy()
         real._stats_win = None
+
+
+def test_rank_colors_are_readable_on_the_panel():
+    """标签热度排名数字：第 3 名与之后的名次原先对比度只有 3.2:1 / 2.1:1。"""
+    import re
+    from pathlib import Path
+
+    from config.theme import C
+
+    source = Path(sd.__file__).read_text(encoding="utf-8")
+    line = next(text for text in source.splitlines() if text.strip().startswith("RANK_COLORS = "))
+    colors = [hex_color or C[token] for hex_color, token in re.findall(r'"(#[0-9a-fA-F]{6})"|C\["(\w+)"\]', line)]
+    assert len(colors) == 4, line
+
+    def _luminance(hex_color: str) -> float:
+        r, g, b = (int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+        f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+    panel = _luminance(C["panel"])
+    for fg in colors:
+        ratio = (_luminance(fg) + 0.05) / (panel + 0.05)
+        assert ratio >= 4.5, f"{fg} 在面板底色上的对比度只有 {ratio:.2f}:1"

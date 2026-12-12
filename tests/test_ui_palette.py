@@ -41,11 +41,8 @@ ALLOWED = {
     "#34d399",
     "#fbbf24",
     "#f87171",
-    # 排名奖牌色（stats_dashboard.RANK_COLORS）
-    "#f59e0b",
+    # 排名奖牌色（stats_dashboard.RANK_COLORS；第 3 名与之后的名次用主题令牌）
     "#94a3b8",
-    "#b45309",
-    "#475569",
     # KPI 着色卡（底色+亮字成对）
     "#0c2f5c",
     "#93c5fd",
@@ -59,7 +56,7 @@ ALLOWED = {
     "#a5b4fc",
     # 热力格描边（比填充色略暗的派生边界）
     "#1e3560",
-    # provider 章节品牌色（wizard_free）
+    # provider 章节品牌色（wizard_free）；也用作统计看板第 3 名的铜色
     "#ff6a00",
     "#d97706",
     "#8b5cf6",
@@ -69,6 +66,7 @@ ALLOWED = {
     "#047857",
     "#7c2d12",
     "#0e7490",
+    "#b45309",
     # 词库分类色（phrase_panel.CATEGORY_COLORS）
     "#92400e",
     "#0369a1",

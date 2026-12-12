@@ -802,7 +802,9 @@ class StatsDashboard:
                 tk.Label(tf, text=_("stats_no_tags"), font=F["body_i"], bg=BG, fg=SUB).pack(anchor="w", pady=16)
                 return
             max_tc = stats["top_tags"][0][1] or 1
-            RANK_COLORS = ["#f59e0b", "#94a3b8", "#b45309"] + ["#475569"] * 10
+            # 排名数字落在面板底色上。第 3 名与之后的名次原先用深棕/深灰，
+            # 对比度只有 3.2:1 / 2.1:1，11pt 粗体字基本看不清
+            RANK_COLORS = [C["gold"], "#94a3b8", "#d97706"] + [C["text_muted"]] * 10
             for rank, (tag, cnt) in enumerate(stats["top_tags"], 1):
                 tc = tag_color(tag)
                 row = tk.Frame(tf, bg=C["panel"], highlightbackground=BORDER, highlightthickness=1)
