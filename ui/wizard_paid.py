@@ -1,12 +1,12 @@
 """
 ui/wizard_paid.py  v3
 ──────────────────────
-付费接口配置向导。
+Paid and commercial API setup wizard.
 
-v3 新增：
-  · GPT-Image 模型选择 — 支持 gpt-image-1/1.5/2/2.5-flare/2.5-sunburst
-  · 火山引擎豆包 — 豆包 Seedream 3.0/4.0 文生图 + SeedEdit 3.0 图生图
-  · 模型下拉使用人类可读名称（内部映射到 model ID）
+Model dropdowns show human-readable names (mapped back to model IDs) and take
+their choices from config/model_catalog.py. Every dropdown is built and resolved
+through ui/model_choice.py, so a model ID outside the catalog is kept as-is when
+the wizard is saved.
 """
 
 import tkinter as tk
@@ -22,7 +22,9 @@ from config.model_catalog import (
     ARK_IMAGE_NAMES,
     BFL_IMAGE_NAMES,
     BFL_TXT2IMG_DEFAULT,
+    BFL_TXT2IMG_MODELS,
     GPT_IMAGE_DEFAULT,
+    GPT_IMAGE_MODELS,
     GPT_IMAGE_NAMES,
     MINIMAX_IMAGE_DEFAULT,
     MINIMAX_IMAGE_MODELS,
@@ -40,30 +42,9 @@ from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORD
 from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
 from config.ui_geometry import scaled
 from ui.components import bind_wraplength, wheel_steps
+from ui.model_choice import model_choices, model_id_from_display
 from ui.tooltip import attach_tooltip
 from ui.icons import glyph, icon_font
-
-
-def _model_choices(models: list[str], names: dict[str, str], current: str) -> tuple[list[str], str]:
-    """构造模型下拉选项与当前显示值。
-
-    目录外的自定义 ID（用户手改 config 接入官方新快照）原样保留在
-    选项首位，避免打开向导再保存就被静默改回目录默认值。
-    """
-    labels = [names.get(m, m) for m in models]
-    current = (current or "").strip()
-    display = names.get(current, current) if current else (labels[0] if labels else "")
-    if display and display not in labels:
-        labels.insert(0, display)
-    return labels, display
-
-
-def _model_id_from_display(display: str, name_to_id: dict[str, str], default: str) -> str:
-    """显示名 → 模型 ID；目录外自定义 ID 原样保留，空值回落默认。"""
-    text = (display or "").strip()
-    if not text:
-        return default
-    return name_to_id.get(text, text)
 
 
 class PaidWizard(tk.Toplevel):
@@ -265,15 +246,16 @@ class PaidWizard(tk.Toplevel):
         opt1.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt1, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._gpt_image_name_to_id = {v: k for k, v in GPT_IMAGE_NAMES.items()}
-        self.gpt_image_model_var = tk.StringVar(
-            value=GPT_IMAGE_NAMES.get(self.cfg.get("gpt_image_model", GPT_IMAGE_DEFAULT), GPT_IMAGE_DEFAULT)
+        gpt_values, gpt_current = model_choices(
+            GPT_IMAGE_MODELS, GPT_IMAGE_NAMES, self.cfg.get("gpt_image_model", GPT_IMAGE_DEFAULT)
         )
+        self.gpt_image_model_var = tk.StringVar(value=gpt_current)
         ttk.Combobox(
             opt1,
             textvariable=self.gpt_image_model_var,
             width=30,
             state="readonly",
-            values=list(GPT_IMAGE_NAMES.values()),
+            values=gpt_values,
         ).pack(side="left", padx=(6, 20))
         tk.Label(opt1, text=_("wizard_paid_quality_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self.gpt_image_quality_var = tk.StringVar(value=self.cfg.get("gpt_image_quality", "auto"))
@@ -376,15 +358,16 @@ class PaidWizard(tk.Toplevel):
         opt3.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt3, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._replicate_name_to_id = {v: k for k, v in REPLICATE_IMAGE_NAMES.items()}
-        self.repl_model_var = tk.StringVar(
-            value=REPLICATE_IMAGE_NAMES.get(self.cfg.get("replicate_model", "flux-2-pro"), "flux-2-pro")
+        repl_values, repl_current = model_choices(
+            REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, self.cfg.get("replicate_model", "flux-2-pro")
         )
+        self.repl_model_var = tk.StringVar(value=repl_current)
         ttk.Combobox(
             opt3,
             textvariable=self.repl_model_var,
             width=26,
             state="readonly",
-            values=[REPLICATE_IMAGE_NAMES.get(m, m) for m in REPLICATE_MODEL_ORDER],
+            values=repl_values,
         ).pack(side="left", padx=(6, 0))
         btns3 = tk.Frame(inner, bg=C["bg"])
         btns3.pack(fill="x", padx=PX, pady=(8, 0))
@@ -428,15 +411,16 @@ class PaidWizard(tk.Toplevel):
         opt4.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt4, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._ark_name_to_id = {v: k for k, v in ARK_IMAGE_NAMES.items()}
-        self.ark_model_var = tk.StringVar(
-            value=ARK_IMAGE_NAMES.get(self.cfg.get("ark_model", ARK_IMAGE_DEFAULT), ARK_IMAGE_DEFAULT)
+        ark_values, ark_current = model_choices(
+            ARK_IMAGE_MODELS, ARK_IMAGE_NAMES, self.cfg.get("ark_model", ARK_IMAGE_DEFAULT)
         )
+        self.ark_model_var = tk.StringVar(value=ark_current)
         ttk.Combobox(
             opt4,
             textvariable=self.ark_model_var,
             width=28,
             state="readonly",
-            values=[ARK_IMAGE_NAMES.get(m, m) for m in ARK_IMAGE_MODELS],
+            values=ark_values,
         ).pack(side="left", padx=(6, 0))
         tk.Label(opt4, text=_("wizard_paid_ark_model_hint"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
             side="left", padx=8
@@ -483,15 +467,16 @@ class PaidWizard(tk.Toplevel):
         opt5.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt5, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._bfl_name_to_id = {v: k for k, v in BFL_IMAGE_NAMES.items()}
-        self.bfl_model_var = tk.StringVar(
-            value=BFL_IMAGE_NAMES.get(self.cfg.get("bfl_model", BFL_TXT2IMG_DEFAULT), BFL_TXT2IMG_DEFAULT)
+        bfl_values, bfl_current = model_choices(
+            BFL_TXT2IMG_MODELS, BFL_IMAGE_NAMES, self.cfg.get("bfl_model", BFL_TXT2IMG_DEFAULT)
         )
+        self.bfl_model_var = tk.StringVar(value=bfl_current)
         ttk.Combobox(
             opt5,
             textvariable=self.bfl_model_var,
             width=24,
             state="readonly",
-            values=list(BFL_IMAGE_NAMES.values()),
+            values=bfl_values,
         ).pack(side="left", padx=(6, 0))
         btns5 = tk.Frame(inner, bg=C["bg"])
         btns5.pack(fill="x", padx=PX, pady=(8, 0))
@@ -515,7 +500,7 @@ class PaidWizard(tk.Toplevel):
         opt6.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt6, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._xai_name_to_id = {v: k for k, v in XAI_IMAGE_NAMES.items()}
-        xai_values, xai_current = _model_choices(
+        xai_values, xai_current = model_choices(
             XAI_IMAGE_MODELS, XAI_IMAGE_NAMES, self.cfg.get("xai_model", XAI_IMAGE_DEFAULT)
         )
         self.xai_model_var = tk.StringVar(value=xai_current)
@@ -601,7 +586,7 @@ class PaidWizard(tk.Toplevel):
         opt9.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt9, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._recraft_name_to_id = {v: k for k, v in RECRAFT_IMAGE_NAMES.items()}
-        recraft_values, recraft_current = _model_choices(
+        recraft_values, recraft_current = model_choices(
             RECRAFT_MODELS, RECRAFT_IMAGE_NAMES, self.cfg.get("recraft_model", RECRAFT_DEFAULT)
         )
         self.recraft_model_var = tk.StringVar(value=recraft_current)
@@ -655,15 +640,16 @@ class PaidWizard(tk.Toplevel):
         opt10.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt10, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._mm_name_to_id = {v: k for k, v in MINIMAX_IMAGE_NAMES.items()}
-        self.mm_model_var = tk.StringVar(
-            value=MINIMAX_IMAGE_NAMES.get(self.cfg.get("minimax_model", MINIMAX_IMAGE_DEFAULT), MINIMAX_IMAGE_DEFAULT)
+        mm_values, mm_current = model_choices(
+            MINIMAX_IMAGE_MODELS, MINIMAX_IMAGE_NAMES, self.cfg.get("minimax_model", MINIMAX_IMAGE_DEFAULT)
         )
+        self.mm_model_var = tk.StringVar(value=mm_current)
         ttk.Combobox(
             opt10,
             textvariable=self.mm_model_var,
             width=28,
             state="readonly",
-            values=[MINIMAX_IMAGE_NAMES.get(m, m) for m in MINIMAX_IMAGE_MODELS],
+            values=mm_values,
         ).pack(side="left", padx=(6, 0))
         btns10 = tk.Frame(inner, bg=C["bg"])
         btns10.pack(fill="x", padx=PX, pady=(8, 0))
@@ -864,32 +850,30 @@ class PaidWizard(tk.Toplevel):
         if overage_budget is None:
             messagebox.showwarning(_("dlg_tip"), _("wizard_paid_overage_budget_invalid"), parent=self)
             return
-        gpt_name = self.gpt_image_model_var.get()
-        gpt_id = self._gpt_image_name_to_id.get(gpt_name, GPT_IMAGE_DEFAULT)
-        ark_name = self.ark_model_var.get()
-        ark_id = self._ark_name_to_id.get(ark_name, ARK_IMAGE_DEFAULT)
-
         self.cfg["openai_key"] = self.oai_var.get().strip()
-        self.cfg["gpt_image_model"] = gpt_id
+        self.cfg["gpt_image_model"] = model_id_from_display(
+            self.gpt_image_model_var.get(), self._gpt_image_name_to_id, GPT_IMAGE_DEFAULT
+        )
         self.cfg["gpt_image_quality"] = self.gpt_image_quality_var.get()
         self.cfg["stability_key"] = self.stab_var.get().strip()
         self.cfg["stability_model"] = self.stab_model_var.get()
         self.cfg["replicate_key"] = self.repl_var.get().strip()
-        self.cfg["replicate_model"] = self._replicate_name_to_id.get(self.repl_model_var.get(), "flux-2-pro")
-        self.cfg["volcengine_key"] = self.ark_var.get().strip()
-        self.cfg["ark_model"] = ark_id
-        self.cfg["bfl_key"] = self.bfl_var.get().strip()
-        bfl_name = self.bfl_model_var.get()
-        self.cfg["bfl_model"] = self._bfl_name_to_id.get(bfl_name, BFL_TXT2IMG_DEFAULT)
-        self.cfg["xai_key"] = self.xai_var.get().strip()
-        self.cfg["xai_model"] = _model_id_from_display(
-            self.xai_model_var.get(), self._xai_name_to_id, XAI_IMAGE_DEFAULT
+        self.cfg["replicate_model"] = model_id_from_display(
+            self.repl_model_var.get(), self._replicate_name_to_id, "flux-2-pro"
         )
+        self.cfg["volcengine_key"] = self.ark_var.get().strip()
+        self.cfg["ark_model"] = model_id_from_display(self.ark_model_var.get(), self._ark_name_to_id, ARK_IMAGE_DEFAULT)
+        self.cfg["bfl_key"] = self.bfl_var.get().strip()
+        self.cfg["bfl_model"] = model_id_from_display(
+            self.bfl_model_var.get(), self._bfl_name_to_id, BFL_TXT2IMG_DEFAULT
+        )
+        self.cfg["xai_key"] = self.xai_var.get().strip()
+        self.cfg["xai_model"] = model_id_from_display(self.xai_model_var.get(), self._xai_name_to_id, XAI_IMAGE_DEFAULT)
         self.cfg["ideogram_key"] = self.ideo_var.get().strip()
         self.cfg["ideogram_rendering_speed"] = self.ideo_speed_var.get()
         self.cfg["fal_key"] = self.fal_var.get().strip()
         self.cfg["recraft_key"] = self.recraft_var.get().strip()
-        self.cfg["recraft_model"] = _model_id_from_display(
+        self.cfg["recraft_model"] = model_id_from_display(
             self.recraft_model_var.get(), self._recraft_name_to_id, RECRAFT_DEFAULT
         )
         style_label = self.recraft_style_var.get()
@@ -897,7 +881,9 @@ class PaidWizard(tk.Toplevel):
             (code for code, label in self._recraft_style_labels if label == style_label), "realistic_image"
         )
         self.cfg["minimax_key"] = self.mm_var.get().strip()
-        self.cfg["minimax_model"] = self._mm_name_to_id.get(self.mm_model_var.get(), MINIMAX_IMAGE_DEFAULT)
+        self.cfg["minimax_model"] = model_id_from_display(
+            self.mm_model_var.get(), self._mm_name_to_id, MINIMAX_IMAGE_DEFAULT
+        )
         self.cfg["paid_auto_opt_in"] = bool(self.paid_opt_var.get())
         self.cfg["paid_daily_budget_usd"] = budget
         self.cfg["free_overage_daily_budget_usd"] = overage_budget

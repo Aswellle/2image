@@ -13,13 +13,14 @@ from typing import Callable
 
 from config.fonts import F
 from config.i18n import _
-from config.model_catalog import GEMINI_IMAGE_DEFAULT, GEMINI_IMAGE_NAMES
+from config.model_catalog import GEMINI_IMAGE_DEFAULT, GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES
 from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
 from ui.tooltip import attach_tooltip
 from ui.icons import glyph, icon_font
+from ui.model_choice import model_choices, model_id_from_display
 
 
 class ConfigWizard(tk.Toplevel):
@@ -765,15 +766,16 @@ class ConfigWizard(tk.Toplevel):
         gm_mrow.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(gm_mrow, text=_("wz_gm_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._gemini_name_to_id = {v: k for k, v in GEMINI_IMAGE_NAMES.items()}
-        self.gm_model_var = tk.StringVar(
-            value=GEMINI_IMAGE_NAMES.get(self.cfg.get("gemini_model", GEMINI_IMAGE_DEFAULT), GEMINI_IMAGE_DEFAULT)
+        gm_values, gm_current = model_choices(
+            GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES, self.cfg.get("gemini_model", GEMINI_IMAGE_DEFAULT)
         )
+        self.gm_model_var = tk.StringVar(value=gm_current)
         ttk.Combobox(
             gm_mrow,
             textvariable=self.gm_model_var,
             width=26,
             state="readonly",
-            values=list(GEMINI_IMAGE_NAMES.values()),
+            values=gm_values,
         ).pack(side="left", padx=(6, 20))
 
         # ══════════════════════════════════════════════════════
@@ -1077,9 +1079,10 @@ class ConfigWizard(tk.Toplevel):
         self.cfg["modelslab_key"] = self.ml_var.get().strip()
         self.cfg["together_key"] = self.ta_var.get().strip()  # v5 新增
         self.cfg["gemini_key"] = self.gm_var.get().strip()  # v5 新增
-        self.cfg["gemini_model"] = self._gemini_name_to_id.get(
-            self.gm_model_var.get(), GEMINI_IMAGE_DEFAULT
-        )  # Gemini 图像模型（名称映射回 ID）
+        # Gemini 图像模型（显示名映射回 ID；目录外的手填 ID 原样保留）
+        self.cfg["gemini_model"] = model_id_from_display(
+            self.gm_model_var.get(), self._gemini_name_to_id, GEMINI_IMAGE_DEFAULT
+        )
         self.cfg["pollinations_key"] = self.pk_var.get().strip()  # v7 新增
         self.cfg["dashscope_key"] = self.ds_var.get().strip()  # v7 新增
         self.cfg["bria_key"] = self.br_var.get().strip()  # v7 新增

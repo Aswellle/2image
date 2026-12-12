@@ -138,21 +138,16 @@ def test_wizard_dropdowns_source_catalog():
     wizard_src = (ui_dir / "wizard_paid.py").read_text(encoding="utf-8")
     free_src = (ui_dir / "wizard_free.py").read_text(encoding="utf-8")
 
-    # Gemini 下拉消费 GEMINI_IMAGE_NAMES（含弃用期限标签）
-    assert "values=list(GEMINI_IMAGE_NAMES.values())" in free_src
-    # GPT 下拉消费 GPT_IMAGE_NAMES
-    assert "values=list(GPT_IMAGE_NAMES.values())" in wizard_src
-    # ARK 下拉消费 ARK_IMAGE_NAMES
-    assert "values=[ARK_IMAGE_NAMES.get(m, m) for m in ARK_IMAGE_MODELS]" in wizard_src
-    # BFL 下拉消费 BFL_IMAGE_NAMES
-    assert "values=list(BFL_IMAGE_NAMES.values())" in wizard_src
-    # Replicate 下拉消费 provider 的 MODEL_ORDER + REPLICATE_IMAGE_NAMES
-    assert "REPLICATE_IMAGE_NAMES.get(m, m) for m in REPLICATE_MODEL_ORDER" in wizard_src
-    # xAI / MiniMax / Recraft 下拉同样消费目录（xAI/Recraft 经
-    # _model_choices 组装，目录外自定义 ID 会保留在首位）
+    # 每个下拉都经由 model_choices(目录清单, 目录名称, 当前值) 组装：
+    # 选项来自目录，目录外自定义 ID 保留在首位
+    assert "GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES" in free_src
+    assert "GPT_IMAGE_MODELS, GPT_IMAGE_NAMES" in wizard_src
+    assert "REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES" in wizard_src
+    assert "ARK_IMAGE_MODELS, ARK_IMAGE_NAMES" in wizard_src
+    assert "BFL_TXT2IMG_MODELS, BFL_IMAGE_NAMES" in wizard_src
     assert "XAI_IMAGE_MODELS, XAI_IMAGE_NAMES" in wizard_src
-    assert "values=[MINIMAX_IMAGE_NAMES.get(m, m) for m in MINIMAX_IMAGE_MODELS]" in wizard_src
     assert "RECRAFT_MODELS, RECRAFT_IMAGE_NAMES" in wizard_src
+    assert "MINIMAX_IMAGE_MODELS, MINIMAX_IMAGE_NAMES" in wizard_src
 
 
 def test_retired_model_ids_absent_from_wizards():
@@ -242,18 +237,18 @@ def test_llm_chain_display_pinned():
 
 def test_wizard_model_helpers_preserve_custom_ids():
     """手改 config 接入的目录外模型 ID 不得在向导保存时被静默改回默认。"""
-    from ui.wizard_paid import _model_choices, _model_id_from_display
+    from ui.model_choice import model_choices, model_id_from_display
 
     names = {"m1": "Model 1", "m2": "Model 2"}
 
-    labels, current = _model_choices(["m1", "m2"], names, "vendor/snapshot-3")
+    labels, current = model_choices(["m1", "m2"], names, "vendor/snapshot-3")
     assert labels == ["vendor/snapshot-3", "Model 1", "Model 2"]
     assert current == "vendor/snapshot-3"
 
-    labels, current = _model_choices(["m1", "m2"], names, "")
+    labels, current = model_choices(["m1", "m2"], names, "")
     assert labels == ["Model 1", "Model 2"]
     assert current == "Model 1"
 
-    assert _model_id_from_display("Model 1", {"Model 1": "m1"}, "m1") == "m1"
-    assert _model_id_from_display("vendor/snapshot-3", {"Model 1": "m1"}, "m1") == "vendor/snapshot-3"
-    assert _model_id_from_display("", {"Model 1": "m1"}, "m1") == "m1"
+    assert model_id_from_display("Model 1", {"Model 1": "m1"}, "m1") == "m1"
+    assert model_id_from_display("vendor/snapshot-3", {"Model 1": "m1"}, "m1") == "vendor/snapshot-3"
+    assert model_id_from_display("", {"Model 1": "m1"}, "m1") == "m1"
