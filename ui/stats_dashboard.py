@@ -321,6 +321,7 @@ class StatsDashboard:
         def _heatmap_width(cell: int) -> int:
             return WLABEL_W + WEEKS_S * (cell + GAP_S) + 20
 
+        # 按容器宽度收缩格子，保证 53 列（12 个月）完整落在窗口内；边长有变化时返回 True
         def _fit_heatmap_cell(host_width: int) -> bool:
             host_width = int(host_width)
             if host_width <= 1:  # 还没排版
@@ -980,14 +981,14 @@ class StatsDashboard:
         )
 
     def _ui(self, callback) -> None:
-        """把后台线程的回执投递回主线程；窗口或解释器已不在时丢弃。"""
+        """Run ``callback`` on the UI thread; dropped when the window or the interpreter is gone."""
         try:
             self.win.after(0, callback)
         except (tk.TclError, RuntimeError):
             pass
 
     def _export_in_background(self, path: str, build) -> None:
-        """导出在后台线程执行：大历史量下导出要扫全表，不能卡住界面。"""
+        """Export on a worker thread: a large history scans the whole table and must not freeze the UI."""
         state = {}
 
         def _worker():
