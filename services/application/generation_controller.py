@@ -12,6 +12,7 @@ import threading
 from tkinter import messagebox
 
 from config.i18n import _
+from config.settings import parse_size
 from data.repository import add_entry
 from services.generation.cancellation import CancellationToken
 from services.generation.errors import DeadlineExceeded, GenerationCancelled
@@ -110,7 +111,12 @@ class GenerationController:
             return
 
         sz = content.szv.get()
-        w, h = [int(x) for x in sz.replace("×", "x").split("x")]
+        size = parse_size(sz)
+        if size is None:
+            # 只读下拉正常不会给出非法值；防御手改配置/程序化设值
+            self.app._st(_("err_invalid_size", size=sz), "err")
+            return
+        w, h = size
 
         if psel == _("provider_auto"):
             porder = self._auto_order(prompt, content, require_img2img=(mode == "i2i"))
@@ -308,16 +314,20 @@ class GenerationController:
                 seed,
                 cfg,
                 provider_order=porder,
-                status_cb=self._make_status_cb(len(porder)),
+                status_cb=self._make_status_cb(),
                 log_cb=self.app._log,
                 ref_image=ref_image,
                 strength=strength,
                 token=token,
             )
 
+            # 取消是协作式的：请求可能在取消生效前就已经完成（付费接口
+            # 此刻已经计费）。结果照常保存，不让已生成的图片白白丢弃，
+            # 但要把「取消前来不及中断」如实告诉界面，不冒充一次正常成功。
+            after_cancel = token is not None and token.is_cancelled()
             path = save_image_file(data, prompt, seed=seed, provider=used, translated=translated, size=f"{w}x{h}")
             add_entry(prompt, translated, path, used)
-            self.root.after(0, lambda: self.app._ok(data, path, used))
+            self.root.after(0, lambda: self.app._ok(data, path, used, after_cancel=after_cancel))
         except GenerationCancelled:
             self.root.after(0, self.app._cancelled)
         except DeadlineExceeded as ex:
@@ -330,13 +340,14 @@ class GenerationController:
         finally:
             self._running = False
 
-    def _make_status_cb(self, total: int):
-        """Create a status callback for progress updates."""
-        cnt = [0]
+    # 编排器状态回调：转发到状态栏。
+    # 此前给消息加 `[k/N]` 前缀，k 是尝试次数、N 是初始候选接口数，两者
+    # 口径不同——单接口重试会显示 [3/1]，兜底链追加的接口又不在分母里。
+    # 编排器的消息本身已带接口名与该接口的尝试序号。
+    def _make_status_cb(self):
 
         def cb(msg: str) -> None:
-            cnt[0] += 1
-            self.root.after(0, lambda: self.app._st(f"[{cnt[0]}/{total}] {msg}", "warn"))
+            self.root.after(0, lambda: self.app._st(msg, "warn"))
 
         return cb
 
@@ -373,7 +384,11 @@ class GenerationController:
 
         n = max(1, min(6, content.variant_n_var.get()))
         sz = content.szv.get()
-        w, h = [int(x) for x in sz.replace("×", "x").split("x")]
+        size = parse_size(sz)
+        if size is None:
+            self.app._st(_("err_invalid_size", size=sz), "err")
+            return
+        w, h = size
 
         if psel == _("provider_auto"):
             porder = self._auto_order(prompt, content)

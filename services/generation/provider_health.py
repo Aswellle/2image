@@ -90,7 +90,12 @@ class ProviderHealth:
 
     @property
     def is_available(self) -> bool:
-        """Can this provider be tried? HALF_OPEN 只放行单个探针。"""
+        """Can this provider be tried? HALF_OPEN 只放行单个探针。
+
+        注意：本查询带副作用——HALF_OPEN 下放行即占用探针名额。占用的
+        调用方必须以 record_success / record_failure 结算；没有产生成败
+        结论就退出的路径（取消、截止时间到点）要调用 release_probe()。
+        """
         state = self.state
         if state == HealthState.HALF_OPEN:
             with self._lock:
@@ -98,6 +103,24 @@ class ProviderHealth:
                     return False  # 已有并发探针，其余调用者继续等待
                 self._half_open_probes += 1
                 return True
+        return state in (HealthState.HEALTHY, HealthState.DEGRADED)
+
+    def release_probe(self) -> None:
+        """归还 is_available 占用的 HALF_OPEN 探针名额。
+
+        HALF_OPEN 没有超时出口：名额不归还，该接口在本次会话内就一直
+        被跳过。状态已离开 HALF_OPEN（并发请求已结算）时为空操作。
+        """
+        with self._lock:
+            if self._state == HealthState.HALF_OPEN and self._half_open_probes > 0:
+                self._half_open_probes -= 1
+
+    def would_be_available(self) -> bool:
+        """纯查询：此刻能否发起调用，不占用探针名额。"""
+        state = self.state
+        if state == HealthState.HALF_OPEN:
+            with self._lock:
+                return self._half_open_probes < self.HALF_OPEN_MAX
         return state in (HealthState.HEALTHY, HealthState.DEGRADED)
 
     @property
@@ -151,8 +174,9 @@ class HealthRegistry:
             return dict(self._health)
 
     def available_ids(self) -> list[str]:
+        """当前可发起调用的接口（纯查询：不占用 HALF_OPEN 探针名额）。"""
         with self._lock:
-            return [pid for pid, h in self._health.items() if h.is_available]
+            return [pid for pid, h in self._health.items() if h.would_be_available()]
 
     def reset(self, provider_id: str | None = None) -> None:
         with self._lock:

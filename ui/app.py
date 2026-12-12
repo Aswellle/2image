@@ -1007,13 +1007,14 @@ class App:
     def _gen(self, event=None) -> None:
         self.gen_controller.generate(event)
 
-    def _ok(self, data: bytes, path: str, prov: str) -> None:
+    def _ok(self, data: bytes, path: str, prov: str, after_cancel: bool = False) -> None:
         """单张生成成功回调：恢复按钮、刷新预览/历史/查看器。
 
         b8dd17b 重构中误删导致生成成功后界面不更新，按原实现恢复。
+        after_cancel：请求在用户取消生效前已完成——结果照常保存，但状态栏
+        如实说明，不把它显示成一次正常的成功。
         """
-        self.content.pb.stop()
-        self.content.pb.pack_forget()
+        self.content.pb.stop()  # 进度条常驻占位：只停动画，不撤下
         self.content.gb.config(state="normal", text=_("btn_generate"))
         self.cur_path = path
         self._cur_bytes = data
@@ -1021,7 +1022,8 @@ class App:
         # 查看器仅在已打开时同步刷新：首次成功不再强行弹第二个窗口抢焦点
         if self._viewer_win is not None:
             self._push_to_viewer(data, path)
-        self._st(_("status_success", prov=prov), "ok")
+        key = "status_success_after_cancel" if after_cancel else "status_success"
+        self._st(_(key, prov=prov), "ok" if not after_cancel else "warn")
         self._log(f"✓ 成功 provider={prov}")
         self._batch_params = None
         self._refresh_hist()

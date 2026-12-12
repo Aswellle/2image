@@ -24,6 +24,7 @@ from config.fonts import F
 from config.theme import DARK_THEME as C
 from ui.icons import glyph, icon_font
 from config.i18n import _
+from config.settings import parse_size
 from ui.tooltip import attach_tooltip
 from ui.button_states import set_enabled
 from services.providers import provider_id_for
@@ -464,7 +465,12 @@ class QueuePanel(tk.Frame):
 
             try:
                 prompt = item.prompt
-                w_n, h_n = [int(x) for x in item.size.replace("×", "x").split("x")]
+                size = parse_size(item.size)
+                if size is None:
+                    # 只读下拉正常不会给出非法值；防御手改配置/程序化入队，
+                    # 不能让整条队列线程因为一次 ValueError 直接崩掉
+                    raise ValueError(_("err_invalid_size", size=item.size))
+                w_n, h_n = size
                 translated = prompt
                 if has_chinese(prompt):
                     translated = translate_zh_to_en(prompt, log_cb=self.app._log, token=self._job_token)

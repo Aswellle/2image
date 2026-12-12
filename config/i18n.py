@@ -314,6 +314,10 @@ STRINGS = {
         "zh-CN": "✅ 成功！来自: {prov}",
         "en": "✅ Success! From: {prov}",
     },
+    "status_success_after_cancel": {
+        "zh-CN": "⚠ 取消前来不及中断，请求已完成并已保存：{prov}",
+        "en": "⚠ Finished before the cancel took effect — result saved: {prov}",
+    },
     "status_failed": {
         "zh-CN": "❌ 生成失败，查看「调试日志」",
         "en": "❌ Generation failed, check Debug Log",
@@ -3755,6 +3759,14 @@ STRINGS = {
     "status_provider_attempt": {
         "zh-CN": "⏳ {provider}（尝试 {attempt}）…",
         "en": "⏳ {provider} (attempt {attempt})…",
+    },
+    "status_provider_failed": {
+        "zh-CN": "⚠ {provider} 未成功",
+        "en": "⚠ {provider} did not succeed",
+    },
+    "err_invalid_size": {
+        "zh-CN": "尺寸「{size}」无效，请在尺寸下拉框中重新选择",
+        "en": "Invalid size “{size}” — pick one from the size dropdown",
     },
     "err_i2i_need_ref": {
         "zh-CN": "图生图模式需要先选取参考图",
