@@ -16,6 +16,8 @@ aspect_ratio 未设 custom 被忽略（出图恒 1:1），num_outputs 字段
 import base64
 import time
 
+import requests
+
 from services.generation.errors import (
     ProviderAuthError,
     ProviderConfigError,
@@ -154,13 +156,28 @@ def try_replicate(prompt, w, h, seed, cfg, log):
         for i in range(40):
             _raise_if_cancelled(cfg)
             time.sleep(3)
-            pr = _get_session().get(
-                f"https://api.replicate.com/v1/predictions/{pred_id}",
-                headers={"Authorization": f"Bearer {key}"},
-                timeout=20,
-            )
-            pr.raise_for_status()
-            pj = pr.json()
+            # prediction 已创建并计费：轮询抖动时继续等待，而不是放弃结果
+            try:
+                pr = _get_session().get(
+                    f"https://api.replicate.com/v1/predictions/{pred_id}",
+                    headers={"Authorization": f"Bearer {key}"},
+                    timeout=20,
+                )
+                pr.raise_for_status()
+                pj = pr.json()
+            except requests.HTTPError as exc:
+                code = getattr(getattr(exc, "response", None), "status_code", None)
+                if code is not None and code != 429 and 400 <= code < 500:
+                    # 任务不存在/无权访问：继续轮询只会空转到超时
+                    raise ProviderInvalidResponseError(f"Replicate 轮询失败：HTTP {code}") from exc
+                log(f"  [{i + 1}/40] 轮询异常，继续等待: {exc}")
+                continue
+            except (requests.RequestException, ValueError) as exc:
+                log(f"  [{i + 1}/40] 轮询异常，继续等待: {exc}")
+                continue
+            if not isinstance(pj, dict):
+                log(f"  [{i + 1}/40] 轮询响应格式异常，继续等待")
+                continue
             status = pj.get("status", "")
             log(f"  [{i + 1}/40] status={status}")
             if status == "succeeded":

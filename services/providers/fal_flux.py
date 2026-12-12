@@ -17,6 +17,8 @@ import base64
 import threading
 import time
 from typing import Callable, Tuple
+
+import requests
 from services.generation.errors import (
     ProviderAuthError,
     ProviderConfigError,
@@ -81,7 +83,15 @@ def _poll_fal(request_id: str, queue_base: str, headers: dict, cfg: dict, log: C
             continue
         log(f"  [{i + 1}] {status}")
         if status == "COMPLETED":
-            res = _get_session().get(result_url, headers=headers, timeout=20)
+            # 任务已完成并计费：取结果时的网络抖动应重试，不能丢掉已付费的结果
+            try:
+                res = _get_session().get(result_url, headers=headers, timeout=20)
+            except requests.RequestException as exc:
+                log(f"  [{i + 1}] 结果获取异常，重试: {exc}")
+                continue
+            if res.status_code == 429 or res.status_code >= 500:
+                log(f"  [{i + 1}] 结果获取失败 HTTP {res.status_code}，重试…")
+                continue
             if res.status_code != 200:
                 raise classify_http_error(res.status_code, f"fal.ai 结果获取失败: {res.status_code}")
             try:

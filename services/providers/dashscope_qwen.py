@@ -147,16 +147,23 @@ def try_dashscope_qwen(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
     for i in range(_MAX_POLL):
         _raise_if_cancelled(cfg)
         time.sleep(_POLL_INTERVAL)
-        poll_resp = _get_session().get(
-            _TASK_URL.format(task_id=task_id),
-            headers={"Authorization": f"Bearer {key}"},
-            timeout=_TIMEOUT,
-        )
-        if poll_resp.status_code != 200:
-            log(f"    轮询 {i + 1}/{_MAX_POLL} 状态异常 {poll_resp.status_code}，继续等待…")
+        # 任务已在服务端运行：单次轮询的网络抖动不能让整笔任务作废
+        try:
+            poll_resp = _get_session().get(
+                _TASK_URL.format(task_id=task_id),
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=_TIMEOUT,
+            )
+            if poll_resp.status_code != 200:
+                log(f"    轮询 {i + 1}/{_MAX_POLL} 状态异常 {poll_resp.status_code}，继续等待…")
+                continue
+            output = poll_resp.json().get("output", {})
+        except (requests.RequestException, ValueError, AttributeError) as exc:
+            log(f"    轮询 {i + 1}/{_MAX_POLL} 请求异常，继续等待: {exc}")
             continue
-
-        output = poll_resp.json().get("output", {})
+        if not isinstance(output, dict):
+            log(f"    轮询 {i + 1}/{_MAX_POLL} 响应格式异常，继续等待…")
+            continue
         status = output.get("task_status", "")
         log(f"    轮询 {i + 1}/{_MAX_POLL}：{status}")
 

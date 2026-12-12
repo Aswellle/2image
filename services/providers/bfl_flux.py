@@ -145,7 +145,12 @@ def try_bfl_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
     for i in range(_MAX_POLL):
         _raise_if_cancelled(cfg)
         time.sleep(_POLL_INTERVAL)
-        poll_resp = _get_session().get(polling_url, headers={"x-key": key}, timeout=_TIMEOUT)
+        # 任务已提交并计费：轮询抖动时继续等待，而不是放弃结果
+        try:
+            poll_resp = _get_session().get(polling_url, headers={"x-key": key}, timeout=_TIMEOUT)
+        except requests.RequestException as exc:
+            log(f"    轮询 {i + 1}/{_MAX_POLL} 请求异常，继续等待: {exc}")
+            continue
         if poll_resp.status_code != 200:
             log(f"    轮询 {i + 1}/{_MAX_POLL} 状态异常 {poll_resp.status_code}，继续等待…")
             continue
