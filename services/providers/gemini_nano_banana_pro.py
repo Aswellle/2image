@@ -5,9 +5,9 @@ Google Gemini 3 Pro Image ("Nano Banana Pro") — 旗舰级图像模型
 认证: Header x-goog-api-key（与 gemini.py 共用同一个 Google AI Studio Key）
 响应: candidates[0].content.parts[].inlineData.data  (base64)
 
-与 gemini.py（Nano Banana 2.1 / 2 / Lite 等免费档）的区别：
+与 gemini.py（Nano Banana 2.1 / 2 / Lite 等标准档）的区别：
   · 画质更高、支持原生 1K 输出并可放大到 2K/4K，推理式生成
-  · 官方定价无免费额度（付费按量计费），因此归类为 paid
+  · 单价更高，按付费档归类并计入付费日预算（官方图像模型均无免费层）
   · 复用同一个 gemini_key，只是调用更贵的模型，无需单独申请 Key
 """
 

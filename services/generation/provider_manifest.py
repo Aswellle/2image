@@ -48,10 +48,10 @@ FREE_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "gemini": ProviderManifest(
         id="gemini",
-        name="Gemini Nano Banana (免费)",
+        name="Gemini Nano Banana (按量计费)",
         category="free",
         config_key="gemini_key",
-        description="Google Gemini，免费额度",
+        description="Google Gemini 图像模型，按张计费",
         supports_img2img=True,
     ),
     "cloudflare_ai": ProviderManifest(
@@ -63,17 +63,17 @@ FREE_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "modelslab": ProviderManifest(
         id="modelslab",
-        name="ModelsLab (免费100次/天)",
+        name="ModelsLab (付费订阅)",
         category="free",
         config_key="modelslab_key",
-        description="ModelsLab 免费额度",
+        description="ModelsLab 付费订阅",
     ),
     "segmind": ProviderManifest(
         id="segmind",
-        name="Segmind (注册送$5)",
+        name="Segmind (按量计费)",
         category="free",
         config_key="segmind_key",
-        description="Segmind 注册送 $5",
+        description="Segmind 按量计费",
     ),
     "openrouter": ProviderManifest(
         id="openrouter",
@@ -105,14 +105,14 @@ FREE_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "dashscope_qwen": ProviderManifest(
         id="dashscope_qwen",
-        name="通义万相 Qwen-Image (阿里云免费额度)",
+        name="通义万相 (阿里云免费额度)",
         category="free",
         config_key="dashscope_key",
         description="阿里云通义万相",
     ),
     "bria_ai": ProviderManifest(
         id="bria_ai",
-        name="Bria AI Fibo (免费1000次)",
+        name="Bria AI Fibo (免费100次)",
         category="free",
         config_key="bria_key",
         description="Bria AI 免费额度",

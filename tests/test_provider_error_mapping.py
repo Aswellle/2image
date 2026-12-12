@@ -161,6 +161,14 @@ def test_cloudflare_other_failures_keep_the_generic_message(monkeypatch):
     [
         ("cloudflare_ai", "Cloudflare AI (免费1万次/天)", ("1万次", "10k")),
         ("together_ai", "Together AI (FLUX Free·免费)", ("Free", "免费")),
+        # 官方已取消免费层 / 赠送额度，展示名不再承诺
+        ("gemini", "Gemini Nano Banana (免费)", ("免费", "free")),
+        ("modelslab", "ModelsLab (免费100次/天)", ("免费", "100")),
+        ("segmind", "Segmind (注册送$5)", ("$5", "送")),
+        # 官方试用是 100 次而非 1000 次
+        ("bria_ai", "Bria AI Fibo (免费1000次)", ("1000",)),
+        # 本接口只调用通义万相 wan 系列
+        ("dashscope_qwen", "通义万相 Qwen-Image (阿里云免费额度)", ("Qwen-Image",)),
     ],
 )
 def test_renamed_providers_keep_legacy_aliases(provider_id, old_name, forbidden):

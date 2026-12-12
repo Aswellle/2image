@@ -42,7 +42,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "modelslab",
-    "name": "ModelsLab (免费100次/天)",
+    "name": "ModelsLab (付费订阅)",
     "category": "free",
     "config_key": "modelslab_key",
 }

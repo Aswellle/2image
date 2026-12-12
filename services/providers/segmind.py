@@ -39,7 +39,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "segmind",
-    "name": "Segmind (注册送$5)",
+    "name": "Segmind (按量计费)",
     "category": "free",
     "config_key": "segmind_key",
 }

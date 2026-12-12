@@ -36,7 +36,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "dashscope_qwen",
-    "name": "通义万相 Qwen-Image (阿里云免费额度)",
+    "name": "通义万相 (阿里云免费额度)",
     "category": "free",
     "config_key": "dashscope_key",
 }

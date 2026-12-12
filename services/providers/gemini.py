@@ -39,7 +39,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "gemini",
-    "name": "Gemini Nano Banana (免费)",
+    "name": "Gemini Nano Banana (按量计费)",
     "category": "free",
     "config_key": "gemini_key",
     "description": "Nano Banana 系列：v1/v2/v2 Lite/Pro",
@@ -148,7 +148,7 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
                 payload["generationConfig"].pop("imageConfig", None)
                 continue
             if resp.status_code != 200:
-                raise_for_response(resp, "Gemini Nano Banana (免费)")
+                raise_for_response(resp, PROVIDER_INFO["name"])
 
             try:
                 data = resp.json()

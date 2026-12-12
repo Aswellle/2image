@@ -30,7 +30,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "bria_ai",
-    "name": "Bria AI Fibo (免费1000次)",
+    "name": "Bria AI Fibo (免费100次)",
     "category": "free",
     "config_key": "bria_key",
 }

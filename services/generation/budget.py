@@ -48,8 +48,9 @@ PRICING_USD_PER_IMAGE: dict[str, float] = {
 FALLBACK_ESTIMATE = 0.05
 
 # ── 免费档超额计费（独立预算桶）─────────────────────────────────
-# 以下接口按 free 分类（有免费额度、自动路由默认可用），但额度用尽后
-# 可能按量计费。它们不进入 paid/commercial 预算桶，而是单独累计到
+# 以下接口按 free 分类（自动路由默认可用），可能产生按量费用：多数有
+# 免费额度、用尽后计费；Gemini 与 ModelsLab 的官方图像接口已无免费层，
+# 每次调用都计费。它们不进入 paid/commercial 预算桶，而是单独累计到
 # free_overage_daily_budget_usd：默认 0 = 不启用，保持历史行为。
 # 新增有免费额度但可能超额的接口时在此登记。
 OVERAGE_PROVIDERS: frozenset[str] = frozenset(
