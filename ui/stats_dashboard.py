@@ -812,6 +812,10 @@ class StatsDashboard:
         # ── 后台加载：大历史量下 get_stats / streak / heatmap 会扫描全表，
         #    主线程只负责渲染；generation 计数丢弃过期结果（刷新/切年竞态）。
         _stats_gen = [0]
+        # 同一时刻只跑一轮查询：连点刷新/快速切年时只保留最后一个请求，
+        # 等当前这轮结束再跑，避免多轮全表扫描叠加
+        _load_lock = threading.Lock()
+        _load_state = {"busy": False, "queued": None}
 
         def _set_streak(streak: int):
             daily_sub_lbl.config(text=_("stats_streak", n=streak) if streak >= 2 else "")
@@ -831,7 +835,12 @@ class StatsDashboard:
 
         def _load_stats(full: bool = True, year: int | None = None):
             target_year = _sel_year[0] if year is None else year
-            _stats_gen[0] += 1
+            with _load_lock:
+                _stats_gen[0] += 1
+                if _load_state["busy"]:
+                    _load_state["queued"] = (full, target_year)
+                    return
+                _load_state["busy"] = True
             gen = _stats_gen[0]
 
             def _query():
@@ -848,7 +857,7 @@ class StatsDashboard:
                     )
                 return bundle
 
-            def _worker():
+            def _run():
                 try:
                     bundle = _query()
                 except Exception as exc:
@@ -887,6 +896,17 @@ class StatsDashboard:
                 except (tk.TclError, RuntimeError):
                     pass
 
+            def _worker():
+                try:
+                    _run()
+                finally:
+                    with _load_lock:
+                        _load_state["busy"] = False
+                        queued = _load_state["queued"]
+                        _load_state["queued"] = None
+                    if queued is not None:
+                        _load_stats(full=queued[0], year=queued[1])
+
             threading.Thread(target=_worker, daemon=True, name="stats-load").start()
 
         # ── 就地刷新：后台重读数据重绘全部动态区，窗口/滚动位置/年份选择保留 ──
@@ -921,30 +941,50 @@ class StatsDashboard:
             parent=self.win,
         )
 
+    def _ui(self, callback) -> None:
+        """把后台线程的回执投递回主线程；窗口或解释器已不在时丢弃。"""
+        try:
+            self.win.after(0, callback)
+        except (tk.TclError, RuntimeError):
+            pass
+
+    def _export_in_background(self, path: str, build) -> None:
+        """导出在后台线程执行：大历史量下导出要扫全表，不能卡住界面。"""
+        state = {}
+
+        def _worker():
+            try:
+                state["result"] = build()
+            except Exception as exc:
+                self._ui(lambda exc=exc: self._export_failed(exc))
+                return
+            self._ui(lambda: self._export_done(path, state["result"]))
+
+        threading.Thread(target=_worker, daemon=True, name="stats-export").start()
+
+    def _export_failed(self, exc: Exception) -> None:
+        if self.winfo_exists():
+            self.app._toast(_("stats_export_failed", err=str(exc)[:200]), "error")
+
+    def _export_done(self, path: str, result) -> None:
+        if not self.winfo_exists():
+            return
+        self.app._toast(_("stats_export_done", name=os.path.basename(path)), "success")
+        if isinstance(result, int):  # CSV 导出返回写入的行数
+            self.app._log(f"📊 统计导出 CSV: {result} 行 → {path}")
+        else:
+            self.app._log(f"📊 统计分享图: {path}")
+
     def _export_csv(self):
         from services.stats_export import build_stats_csv
 
         path = self._export_common(".csv", [("CSV", "*.csv")])
-        if not path:
-            return
-        try:
-            n = build_stats_csv(path)
-        except Exception as exc:
-            self.app._toast(_("stats_export_failed", err=str(exc)), "error")
-            return
-        self.app._toast(_("stats_export_done", name=os.path.basename(path)), "success")
-        self.app._log(f"📊 统计导出 CSV: {n} 行 → {path}")
+        if path:
+            self._export_in_background(path, lambda: build_stats_csv(path))
 
     def _export_share_image(self):
         from services.stats_export import render_share_image
 
         path = self._export_common(".png", [("PNG", "*.png")])
-        if not path:
-            return
-        try:
-            render_share_image(path)
-        except Exception as exc:
-            self.app._toast(_("stats_export_failed", err=str(exc)), "error")
-            return
-        self.app._toast(_("stats_export_done", name=os.path.basename(path)), "success")
-        self.app._log(f"📊 统计分享图: {path}")
+        if path:
+            self._export_in_background(path, lambda: render_share_image(path))

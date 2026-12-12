@@ -241,3 +241,99 @@ def test_small_wheel_deltas_add_up_to_a_scroll(app, monkeypatch):
     finally:
         dash.win.destroy()
         real._stats_win = None
+
+
+def test_refresh_clicks_do_not_stack_full_table_queries(app, monkeypatch):
+    """连点刷新：每次都是全表扫描，查询不能叠成多个线程同时跑。"""
+    from config.i18n import _
+
+    gate = threading.Event()
+    calls: list[str] = []
+
+    def slow_heatmap(_y):
+        calls.append(threading.current_thread().name)
+        gate.wait(5.0)
+        return {}
+
+    _fake_data(monkeypatch, heatmap=slow_heatmap)
+    real, _saved = app
+    real._show_stats()  # 首次加载卡在查询里
+    dash = real._stats_win
+    try:
+        assert _pump(dash.win, lambda: len(calls) == 1)
+        refresh = _find(
+            dash.win.winfo_children(),
+            lambda w: isinstance(w, tk.Button) and w.cget("text") == _("stats_refresh"),
+        )
+        assert refresh is not None
+
+        for _ in range(5):
+            refresh.invoke()
+        time.sleep(0.2)
+        assert len(calls) == 1, "上一轮查询还没结束，新一轮就起了线程"
+
+        gate.set()
+        assert _pump(dash.win, lambda: len(calls) == 2 and _heatmap_canvas(dash.win) is not None)
+        time.sleep(0.1)
+        assert len(calls) == 2, "多次点击只应补跑最后一次请求"
+    finally:
+        gate.set()
+        dash.win.destroy()
+        real._stats_win = None
+
+
+def test_csv_export_runs_off_the_main_thread_and_reports_back(app, monkeypatch, tmp_path):
+    import services.stats_export as export_mod
+
+    _fake_data(monkeypatch)
+    real, _saved = app
+    real._show_stats()
+    dash = real._stats_win
+    threads: list[str] = []
+    toasts: list[tuple[str, str]] = []
+    logs: list[str] = []
+    monkeypatch.setattr(real, "_toast", lambda msg, level="info": toasts.append((msg, level)))
+    monkeypatch.setattr(real, "_log", logs.append)
+    target = tmp_path / "stats.csv"
+    monkeypatch.setattr(dash, "_export_common", lambda ext, filetypes: str(target))
+
+    def build(path):
+        threads.append(threading.current_thread().name)
+        return 7
+
+    monkeypatch.setattr(export_mod, "build_stats_csv", build)
+    try:
+        dash._export_csv()
+
+        assert _pump(dash.win, lambda: bool(toasts))
+        assert threads and threads[0] != "MainThread", "导出在界面线程里同步执行，会卡住窗口"
+        assert toasts[0][1] == "success" and "stats.csv" in toasts[0][0]
+        assert any("7 行" in line for line in logs)
+    finally:
+        dash.win.destroy()
+        real._stats_win = None
+
+
+def test_export_failure_is_reported_from_the_worker(app, monkeypatch, tmp_path):
+    import services.stats_export as export_mod
+
+    _fake_data(monkeypatch)
+    real, _saved = app
+    real._show_stats()
+    dash = real._stats_win
+    toasts: list[tuple[str, str]] = []
+    monkeypatch.setattr(real, "_toast", lambda msg, level="info": toasts.append((msg, level)))
+    monkeypatch.setattr(dash, "_export_common", lambda ext, filetypes: str(tmp_path / "share.png"))
+
+    def boom(_path):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(export_mod, "render_share_image", boom)
+    try:
+        dash._export_share_image()
+
+        assert _pump(dash.win, lambda: bool(toasts))
+        assert toasts[0][1] == "error" and "disk full" in toasts[0][0]
+    finally:
+        dash.win.destroy()
+        real._stats_win = None
