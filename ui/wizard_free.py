@@ -72,9 +72,9 @@ class ConfigWizard(tk.Toplevel):
         ]:
             _var.trace("w", lambda *_: setattr(self, "_dirty", True))
 
-    # ── 滚轮清理：销毁前必须解绑，否则 bind_all 残留在根 Tk 上 ──────
+    # ── 关闭 ──────────────────────────────────────────────────
+    # 滚轮绑定挂在窗口自身（见 _build），随窗口销毁自动失效，无需解绑
     def _on_close(self):
-        """关闭窗口前先解绑 bind_all，防止 Canvas 销毁后仍触发 TclError。"""
         if self._closing:
             return
         if self._dirty:
@@ -83,12 +83,6 @@ class ConfigWizard(tk.Toplevel):
             ):
                 return
         self._closing = True
-        try:
-            self.unbind_all("<MouseWheel>")
-            self.unbind_all("<Button-4>")
-            self.unbind_all("<Button-5>")
-        except Exception:
-            pass
         # 未保存就关闭（跳过/取消）→ 不再自动弹出；已保存则尊重复选框，
         # 否则「下次启动不再显示」的勾选状态会被关闭动作无条件覆盖。
         if not self._saved:
@@ -183,11 +177,13 @@ class ConfigWizard(tk.Toplevel):
             except tk.TclError:
                 pass
 
-        self.bind_all("<MouseWheel>", _scroll_win)
-        self.bind_all("<Button-4>", _scroll_up)
-        self.bind_all("<Button-5>", _scroll_dn)
+        # 滚轮绑在窗口自身：bind_all 是进程级的唯一槽位，会冲掉/被冲掉
+        # 其他窗口（统计看板、对比窗）的滚轮绑定
+        self.bind("<MouseWheel>", _scroll_win)
+        self.bind("<Button-4>", _scroll_up)
+        self.bind("<Button-5>", _scroll_dn)
 
-        # ══════════════════════════════════════════════════════
+        # ════════════════════════════════════════════════════════
         #   1. 硅基流动（强烈推荐）
         # ══════════════════════════════════════════════════════
         self._section(inner, "1", _("wz_sf_title"), _("wz_sf_tag"), C["ok"], PX)

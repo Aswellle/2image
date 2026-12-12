@@ -122,7 +122,6 @@ class PaidWizard(tk.Toplevel):
         self.grab_set()
 
     def _on_close(self):
-        """关闭窗口前先解绑 bind_all，防止 Canvas 销毁后仍触发 TclError。"""
         if self._closing:
             return
         if self._dirty and not self._closing:
@@ -131,12 +130,7 @@ class PaidWizard(tk.Toplevel):
             ):
                 return
         self._closing = True
-        try:
-            self.unbind_all("<MouseWheel>")
-            self.unbind_all("<Button-4>")
-            self.unbind_all("<Button-5>")
-        except tk.TclError:
-            pass
+        # 滚轮绑定挂在窗口自身（见 _build），随窗口销毁自动失效，无需解绑
         self.destroy()
 
     def _build(self):
@@ -224,9 +218,11 @@ class PaidWizard(tk.Toplevel):
             except tk.TclError:
                 pass
 
-        self.bind_all("<MouseWheel>", _scroll_win)
-        self.bind_all("<Button-4>", _scroll_up)
-        self.bind_all("<Button-5>", _scroll_dn)
+        # 滚轮绑在窗口自身：bind_all 是进程级的唯一槽位，会冲掉/被冲掉
+        # 其他窗口（统计看板、对比窗）的滚轮绑定
+        self.bind("<MouseWheel>", _scroll_win)
+        self.bind("<Button-4>", _scroll_up)
+        self.bind("<Button-5>", _scroll_dn)
 
         # ══ 1. OpenAI GPT-Image ══
         self._section(inner, "💡", _("wizard_paid_openai_section_title"), _("wizard_paid_openai_section_sub"), PX)

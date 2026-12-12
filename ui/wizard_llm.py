@@ -85,12 +85,7 @@ class LLMWizard(tk.Toplevel):
             ):
                 return
         self._closing = True
-        try:
-            self.unbind_all("<MouseWheel>")
-            self.unbind_all("<Button-4>")
-            self.unbind_all("<Button-5>")
-        except Exception:
-            pass
+        # 滚轮绑定挂在窗口自身（见 _build），随窗口销毁自动失效，无需解绑
         self.destroy()
 
     # ──────────────────────────────────────────────────────────────
@@ -191,9 +186,11 @@ class LLMWizard(tk.Toplevel):
             except tk.TclError:
                 pass
 
-        self.bind_all("<MouseWheel>", _scroll)
-        self.bind_all("<Button-4>", _scroll_up)
-        self.bind_all("<Button-5>", _scroll_dn)
+        # 滚轮绑在窗口自身：bind_all 是进程级的唯一槽位，会冲掉/被冲掉
+        # 其他窗口（统计看板、对比窗）的滚轮绑定
+        self.bind("<MouseWheel>", _scroll)
+        self.bind("<Button-4>", _scroll_up)
+        self.bind("<Button-5>", _scroll_dn)
 
         # ══════════════════════════════════════════════════════════
         #   顶部：已配置状态提示

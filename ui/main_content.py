@@ -862,7 +862,9 @@ class MainContent:
         inner.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
         cv.bind("<Configure>", lambda e: cv.itemconfig(_w2, width=e.width))
 
-        # 滚轮：绑到 win 级别，在窗口内任意位置均可滚动
+        # 滚轮：绑在窗口自身，在窗口内任意位置均可滚动。bind_all 是进程级的
+        # 唯一槽位，会冲掉/被冲掉其他窗口（统计看板、配置向导）的滚轮绑定；
+        # 窗口销毁时绑定随之消失
         def _wheel(ev):
             try:
                 cv.yview_scroll(int(-1 * (ev.delta / 120)), "units")
@@ -875,18 +877,10 @@ class MainContent:
             except tk.TclError:
                 pass
 
-        win.bind_all("<MouseWheel>", _wheel)
-        win.bind_all("<Button-4>", _wheel_linux)
-        win.bind_all("<Button-5>", _wheel_linux)
-        win.protocol(
-            "WM_DELETE_WINDOW",
-            lambda: (
-                win.unbind_all("<MouseWheel>"),
-                win.unbind_all("<Button-4>"),
-                win.unbind_all("<Button-5>"),
-                win.destroy(),
-            ),
-        )
+        win.bind("<MouseWheel>", _wheel)
+        win.bind("<Button-4>", _wheel_linux)
+        win.bind("<Button-5>", _wheel_linux)
+        win.protocol("WM_DELETE_WINDOW", win.destroy)
 
         # ── 网格参数 ──────────────────────────────────────────
         COLS = 4
@@ -912,9 +906,6 @@ class MainContent:
         win.bind("<Destroy>", _shutdown_pool)
 
         def _select(path, dialog):
-            dialog.unbind_all("<MouseWheel>")
-            dialog.unbind_all("<Button-4>")
-            dialog.unbind_all("<Button-5>")
             if path and os.path.exists(path):
                 with open(path, "rb") as _fh:
                     data = _fh.read()

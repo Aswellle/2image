@@ -187,21 +187,39 @@ class StatsDashboard:
         inner.bind("<Configure>", lambda e: main_cv.configure(scrollregion=main_cv.bbox("all")))
         main_cv.bind("<Configure>", lambda e: main_cv.itemconfig(_cwin, width=e.width))
 
+        # 滚轮绑在窗口自身。bind_all 是进程级的唯一槽位：配置向导、对比窗
+        # 一开一关就会把它冲掉或解绑，看板的滚动随之失效；Toplevel 级绑定
+        # 经 bindtags 对窗口内所有控件生效，随窗口销毁自动消失。
+        _wheel_acc = [0.0]
+
+        def _wheel_steps(delta: float) -> int:
+            # 高分辨率滚轮/触控板单次增量常小于 120：不足一格的累计到下次
+            _wheel_acc[0] -= delta
+            units = _wheel_acc[0] / 120.0
+            nearest = round(units)
+            if abs(units - nearest) < 1e-6:
+                units = float(nearest)
+            steps = int(units)
+            _wheel_acc[0] -= steps * 120.0
+            return steps
+
         def _scroll(ev):
             try:
                 path = str(ev.widget)
-                if path == str(main_cv):
-                    return  # 画布类绑定已滚动，避免双倍速度
+                if path == str(vsb):
+                    return  # 滚动条有自己的类绑定，再滚一次会变成双倍速度
                 if not path.startswith(str(win)):
                     return  # 仅响应本窗口内的滚轮，不劫持其他窗口
-                main_cv.yview_scroll(int(-1 * (ev.delta / 120)), "units")
+                steps = _wheel_steps(ev.delta)
+                if steps:
+                    main_cv.yview_scroll(steps, "units")
             except tk.TclError:
                 pass
 
         def _scroll_lin(ev):
             try:
                 path = str(ev.widget)
-                if path == str(main_cv):
+                if path == str(vsb):
                     return
                 if not path.startswith(str(win)):
                     return
@@ -210,15 +228,12 @@ class StatsDashboard:
                 pass
 
         def _close_win():
-            # bind_all 是进程级注册，任何关闭路径都必须先解绑再销毁
             _hide_tip()  # 悬停提示定时器/单例窗一并收掉
-            for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-                win.unbind_all(seq)
             win.destroy()
 
-        win.bind_all("<MouseWheel>", _scroll)
-        win.bind_all("<Button-4>", _scroll_lin)
-        win.bind_all("<Button-5>", _scroll_lin)
+        win.bind("<MouseWheel>", _scroll)
+        win.bind("<Button-4>", _scroll_lin)
+        win.bind("<Button-5>", _scroll_lin)
         win.protocol("WM_DELETE_WINDOW", _close_win)
         win.bind("<Escape>", lambda _e: _close_win())
 
