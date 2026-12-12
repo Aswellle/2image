@@ -27,7 +27,9 @@ from config.i18n import _
 from config.settings import parse_size
 from ui.tooltip import attach_tooltip
 from ui.button_states import set_enabled
+from ui.error_text import short_error_text
 from services.providers import provider_id_for
+from services.generation.errors import format_error_record
 from services.generation.router import get_provider_order
 
 
@@ -528,8 +530,9 @@ class QueuePanel(tk.Frame):
 
             except Exception as ex:
                 elapsed = time.time() - t0
-                emsg = str(ex)[:120]
-                self.app._log(f"❌ 队列任务失败: {emsg}")
+                # 行内只放一句本地化概述（按错误码取文案）；完整异常写调试日志
+                emsg = short_error_text(ex)[:120]
+                self.app._log(f"❌ 队列任务失败: {format_error_record(ex)}")
 
                 def _on_fail(w=next_widget, e=emsg, el=elapsed):
                     if not w.winfo_exists():

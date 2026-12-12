@@ -3885,6 +3885,22 @@ STRINGS = {
         "zh-CN": "✅ 已保留",
         "en": "✅ Kept",
     },
+    "batch_keep_failed": {
+        "zh-CN": "变体 #{cell} 未能保留：{reason}，可重试或丢弃",
+        "en": "Couldn't keep variant #{cell}: {reason} — retry or discard it",
+    },
+    "batch_keep_failed_nodata": {
+        "zh-CN": "图片数据已失效",
+        "en": "the image data is gone",
+    },
+    "batch_keep_failed_resave": {
+        "zh-CN": "图片文件缺失且无法重新保存",
+        "en": "the image file is missing and couldn't be re-saved",
+    },
+    "batch_keep_failed_db": {
+        "zh-CN": "历史记录写入失败",
+        "en": "couldn't write the history record",
+    },
     "batch_cell_discarded": {
         "zh-CN": "— 已丢弃 —",
         "en": "— Discarded —",

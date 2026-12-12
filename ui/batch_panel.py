@@ -23,14 +23,26 @@ from config.i18n import _
 from services.generation.errors import GenerationCancelled
 from ui.button_states import set_enabled
 from ui.canvas_image import draw_image
+from ui.error_text import short_error_text
 
 
 CELL_W = 260
 CELL_H = 200
-BOT_H = 38  # 底部按钮栏固定高度
+BOT_H = 38  # 底部按钮栏高度
 MAX_CELLS = 6
 COLS = 3
 ROWS = 2
+
+
+def _remove_variant_file(path: str) -> None:
+    # 删除未被保留的变体文件。走 safe_delete_file()：路径必须落在受管图片
+    # 目录内才删除，不能绕过路径穿越/符号链接防护；越界或已被移除时静默。
+    from data.file_ownership import safe_delete_file
+
+    try:
+        safe_delete_file(path)
+    except (ValueError, OSError):
+        pass
 
 
 class _Cell:
@@ -60,6 +72,8 @@ class _Cell:
         # 图片 Canvas
         self.canvas = tk.Canvas(self.frame, bg=C["empty"], width=CELL_W, height=CELL_H, bd=0, highlightthickness=0)
         self.canvas.grid(row=0, column=0, sticky="nsew")
+        self._thumb_pending = False  # 结果早于布局到达：按默认尺寸先画，布局后再重画
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
 
         # 占位文字（空态说明，需满足正文 4.5:1）
         self._ph_id = self.canvas.create_text(
@@ -134,7 +148,12 @@ class _Cell:
         self.path = path
         self.used = used
         self.img_obj = Image.open(io.BytesIO(data))
-        self._render_thumb()
+        try:
+            self._render_thumb()
+        except Exception as exc:
+            # 缩略图渲染失败不能中断状态更新：否则按钮不启用、批次计数
+            # 不前进，整个面板会永远停在「生成中」并挡住单图生成
+            self.bp.app._log(f"⚠ 变体缩略图渲染失败 #{self.idx + 1}: {exc}")
         set_enabled(self.keep_btn, True)
         set_enabled(self.dis_btn, True)
         set_enabled(self.cmp_btn, True)
@@ -150,8 +169,15 @@ class _Cell:
 
     def _render_thumb(self):
         self.canvas.update_idletasks()
-        cw = self.canvas.winfo_width() or CELL_W
-        ch = self.canvas.winfo_height() or CELL_H
+        cw = self.canvas.winfo_width()
+        ch = self.canvas.winfo_height()
+        # 画布还没完成布局（变体页不是当前页 / 窗口尚未显示）时宽高只有 1：
+        # 拿它算缩略图会得到非正数。先按默认尺寸画，布局就绪后重画一次。
+        if cw < 32 or ch < 32:
+            cw, ch = CELL_W, CELL_H
+            self._thumb_pending = True
+        else:
+            self._thumb_pending = False
         img = self.img_obj.copy()
         img.thumbnail((cw - 4, ch - 4), Image.LANCZOS)
         self._photo = ImageTk.PhotoImage(img)
@@ -159,11 +185,20 @@ class _Cell:
         draw_image(self.canvas, cw // 2, ch // 2, self._photo, C["empty"], tags=("img",))
         self.canvas.bind("<Double-Button-1>", lambda e: self.bp._open_cell_viewer(self))
 
+    def _on_canvas_configure(self, _event=None):
+        if self._thumb_pending and self.img_obj is not None:
+            self._render_thumb()
+
     # ── 操作 ────────────────────────────────────────────────────
     def _keep(self):
         if self.state != "done":
             return
-        self.bp._keep_cell(self)
+        if not self.bp._keep_cell(self):
+            # 保留失败（重存图片/写库异常）：必须停在「完成」态，让用户能
+            # 重试或丢弃。此前无条件标成「已保留」并禁用按钮，历史上没有
+            # 这条记录、图片也找不回来，是一次假成功。
+            set_enabled(self.keep_btn, True, text=_("btn_keep"), bg=C["keep_bg"])
+            return
         self.state = "kept"
         set_enabled(self.keep_btn, False, text=_("batch_cell_kept"), bg=C["ok"])
         set_enabled(self.dis_btn, False)
@@ -207,6 +242,7 @@ class _Cell:
         self.used = ""
         self.state = "empty"
         self.cmp_role = None
+        self._thumb_pending = False
         self.canvas.delete("all")
         self._ph_id = self.canvas.create_text(
             CELL_W // 2,
@@ -409,6 +445,7 @@ class BatchPanel(tk.Frame):
         if self._running:
             log_fn("⚠ 批量生成正在进行中，请等待完成后再次触发")
             return
+        self._drop_unkept_variants()
         self._running = True
         self._params = dict(params or {})  # 快照：飞行中 app._batch_params 可能被单图生成覆写
         params = self._params  # 闭包统一读快照，绝不跟随 app._batch_params 变化
@@ -474,7 +511,13 @@ class BatchPanel(tk.Frame):
             return params["translated"]
 
         def _gen_one(cell_idx: int):
-            import time as _t, random as _r
+            import copy as _copy
+            import random as _r
+
+            # 本批次的令牌与版本号：错峰等待、生成、过期判断都认这一份，
+            # 不能在等待结束后再读 self._batch_token（届时可能已换成新批次的）
+            token = self._batch_token
+            gen = self._batch_gen
 
             # ── 根据质量模式确定请求间距 ──────────────────────────
             # standard：1.2s 间距（比原 0.8s 更大，减少并发限速）
@@ -483,15 +526,19 @@ class BatchPanel(tk.Frame):
             base_cfg = params.get("cfg", {})
             variant_qual = base_cfg.get("variant_quality", "high")
             stagger_sec = 2.0 if variant_qual == "high" else 1.2
-            _t.sleep(cell_idx * stagger_sec)
+            # 错峰等待用令牌等待而不是纯 sleep：点「停止」后最后一格不必
+            # 再空等十来秒才变成「已取消」
+            if token.wait(cell_idx * stagger_sec):
+                self.after(
+                    0, lambda c=self._cells[cell_idx], g=gen: self._on_cell_error(c, _("batch_status_cancelled"), g)
+                )
+                return
 
             # ── 每张图使用独立随机 seed，确保变体多样性 ──────────
             seed = _r.randint(0, 2_147_483_647)
 
             # ── 注入高质量模式标志（deep copy cfg，不修改原始对象）──
             # variant_hq=True 告知各 provider 使用更高步数/更好模型
-            import copy as _copy
-
             hq_cfg = _copy.copy(base_cfg)
             if variant_qual == "high":
                 hq_cfg["variant_hq"] = True
@@ -503,12 +550,11 @@ class BatchPanel(tk.Frame):
                 log_fn(f"  ⚠ 翻译失败，使用原文: {te}")
                 translated = params["prompt"]
 
-            gen = self._batch_gen  # 捕获版本号，stale-callback 检测用
             cell = self._cells[cell_idx]
             self.after(0, lambda c=cell, g=gen: c.set_loading() if g == self._batch_gen else None)
 
             try:
-                gen_kw = {"token": self._batch_token} if self._gen_accepts_token else {}
+                gen_kw = {"token": token} if self._gen_accepts_token else {}
                 data, used = generate_fn(
                     translated,
                     params["w"],
@@ -528,11 +574,16 @@ class BatchPanel(tk.Frame):
                     translated=translated,
                     size=f"{params['w']}x{params['h']}",
                 )
+                if gen != self._batch_gen:
+                    # 批次在生成期间被重置：这张图不会再进界面，不留成孤儿文件
+                    _remove_variant_file(path)
+                    return
                 self.after(0, lambda c=cell, d=data, p=path, u=used, g=gen: self._on_cell_done(c, d, p, u, g))
             except GenerationCancelled:
                 self.after(0, lambda c=cell, g=gen: self._on_cell_error(c, _("batch_status_cancelled"), g))
             except Exception as ex:
-                self.after(0, lambda c=cell, e=str(ex), g=gen: self._on_cell_error(c, e, g))
+                log_fn(f"❌ 变体 #{cell_idx + 1} 失败: {ex}")
+                self.after(0, lambda c=cell, e=short_error_text(ex), g=gen: self._on_cell_error(c, e, g))
 
         for i in range(self._n):
             threading.Thread(target=_gen_one, args=(i,), daemon=True).start()
@@ -574,6 +625,10 @@ class BatchPanel(tk.Frame):
     def reset(self):
         """完全重置面板（Fix-4: 先 hide_compare 恢复布局）。"""
         self._hide_compare()  # 确保 ctrl+grid_host 可见
+        if self._batch_token is not None:
+            self._batch_token.cancel()  # 旧批次的在飞请求立即中断，不再白跑
+        self._batch_gen += 1  # 旧批次挂起的回调全部作废
+        self._drop_unkept_variants()
         self._running = False  # 允许新批次启动
         self._cmp_a = self._cmp_b = None
         self._progress_lbl.config(text="")
@@ -581,61 +636,68 @@ class BatchPanel(tk.Frame):
             cell.reset()
             cell.frame.grid()  # 恢复所有格显示
 
-    # ── 保留 / 丢弃 ──────────────────────────────────────────
-    def _keep_cell(self, cell):
-        """
-        保留变体 — 修复版。
+    def _drop_unkept_variants(self):
+        # 清掉「已生成但既没保留也没丢弃」的变体文件。保留是变体入库的唯一
+        # 路径，这类文件不在历史库里；格子一被重置用户就再也看不到它们，
+        # 留在磁盘上只会一直占空间（Windows 上进回收站，仍可找回）。
+        stale = [cell for cell in self._cells if cell.state == "done" and cell.path]
+        for cell in stale:
+            self._discard_cell(cell)
+        if len(stale) > 1:
+            self.app._log(f"🧹 清理 {len(stale)} 个未保留的变体文件")
 
-        问题根因：
-          1. 原代码未验证 cell.path 对应的文件是否真实存在；若文件缺失
-             （多线程时序 / 并发 discard 竞争），DB 中会存入一个死路径，
-             导致历史缩略图和预览都无法显示。
-          2. 原代码将空字典 {} 传给 on_keep 回调，导致 _on_variant_kept
-             无法知道刚保留了哪条记录，无法自动预览。
-        修复策略：
-          - 写 DB 前先确认文件存在；若 cell.path 无效则用 cell.data 重新
-            保存（data 始终是刚从 API 拿到的原始字节，不受路径问题影响）。
-          - 将 add_entry() 返回值（完整 entry dict）传给 on_keep，
-            主界面可直接自动预览并高亮选中该条目。
-        """
+    # ── 保留 / 丢弃 ──────────────────────────────────────────
+    # 保留变体到历史记录；返回是否成功。
+    #  · 写库前先确认图片文件真实存在；文件缺失时用内存里的原始字节重新
+    #    保存一份，避免历史里出现打不开的死路径。
+    #  · 把 add_entry() 返回的完整 entry 传给 on_keep，主界面可直接自动
+    #    预览并高亮这条记录。
+    #  · 任何一步失败都返回 False 并提示用户，由调用方保持格子原状态。
+    def _keep_cell(self, cell) -> bool:
         import os
+
         from data.repository import add_entry
 
         params = self._params if self._params is not None else (self.app._batch_params or {})
         prompt = params.get("prompt", "")
         translated = params.get("translated", "")
 
+        def _fail(reason_key: str, detail: str = "") -> bool:
+            self.app._log(f"⚠ 保留失败 [{reason_key}] 变体 #{cell.idx + 1} {detail}")
+            self.app._toast(_("batch_keep_failed", cell=cell.idx + 1, reason=_(reason_key)), "error")
+            return False
+
         # ── 1. 确保图片文件真实存在 ──────────────────────────────
         path = cell.path
 
         if not path or not os.path.exists(path):
             # 原始文件不存在：用内存中的 bytes 重新保存一份
-            if cell.data:
-                try:
-                    from services.image_service import save_image_file
+            if not cell.data:
+                return _fail("batch_keep_failed_nodata")
+            try:
+                from services.image_service import save_image_file
 
-                    path = save_image_file(cell.data, prompt or "variant", provider=cell.used, translated=translated)
-                    cell.path = path  # 同步更新 cell 内记录
-                    self.app._log(f"  ⚠ 原始文件缺失，重新保存至: {path}")
-                except Exception as e:
-                    self.app._log(f"⚠ 保留失败（重存图片异常）: {e}")
-                    return
-            else:
-                self.app._log(f"⚠ 保留失败：cell #{cell.idx + 1} 既无有效路径也无图片数据")
-                return
-
+                path = save_image_file(cell.data, prompt or "variant", provider=cell.used, translated=translated)
+                cell.path = path  # 同步更新 cell 内记录
+                self.app._log(f"  ⚠ 原始文件缺失，重新保存至: {path}")
+            except Exception as e:
+                return _fail("batch_keep_failed_resave", f"{type(e).__name__}: {e}")
         # ── 2. 写入数据库，获得完整 entry（含 id / image_path）─────
         try:
             entry = add_entry(prompt, translated, path, cell.used)
         except Exception as e:
-            self.app._log(f"⚠ 保留失败（数据库写入异常）: {e}")
-            return
+            return _fail("batch_keep_failed_db", f"{type(e).__name__}: {e}")
 
         self.app._log(f"✅ 保留变体 #{cell.idx + 1}: {path}")
 
         # ── 3. 将完整 entry 传给回调，主界面可直接预览 ─────────────
+        # 记录已经入库：回调异常不能让调用方以为保留失败而重试，造成重复入库
         if self._on_keep:
-            self._on_keep(entry)
+            try:
+                self._on_keep(entry)
+            except Exception as e:
+                self.app._log(f"⚠ 保留后的界面刷新异常（记录已入库）: {e}")
+        return True
 
     def _discard_cell(self, cell):
         # 修复 #5：从对比槽移除，防止对比模式展示已丢弃的图片
@@ -644,20 +706,9 @@ class BatchPanel(tk.Frame):
         if self._cmp_b is cell:
             self._cmp_b = None
         # 修复 #8：后台线程删除文件，避免主线程同步 I/O 阻塞
-        # 走 safe_delete_file()：图片路径必须校验在 IMAGES_DIR 内才删除，
-        # 直接 os.remove 会绕过路径穿越/符号链接防护。
         if cell.path:
-            import threading as _th
-
-            from data.file_ownership import safe_delete_file
-
-            def _rm(p=cell.path):
-                try:
-                    safe_delete_file(p)
-                except (ValueError, OSError):
-                    pass  # 越界路径或已被移除：丢弃变体不因删除失败中断
-
-            _th.Thread(target=_rm, daemon=True).start()
+            path, cell.path = cell.path, None
+            threading.Thread(target=_remove_variant_file, args=(path,), daemon=True).start()
         self.app._log(f"✕ 丢弃变体 #{cell.idx + 1}")
 
     def _keep_all(self):

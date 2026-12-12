@@ -42,6 +42,7 @@ from config.theme import DARK_THEME as C
 from config.theme import init_theme, tag_color
 from ui.button_states import install_button_state_defaults
 from ui.components.toast import ToastManager
+from ui.error_text import CODE_MSG_KEYS as _CODE_MSG_KEYS
 from ui.main_content import MainContent
 from ui.phrase_panel import PhrasePanel
 from ui.prompt_wizard import PromptWizard
@@ -64,20 +65,6 @@ CONTENT_MIN = 760
 SASH_W = 6
 MAX_NICK_LEN = 20  # 昵称/提示符显示截断长度
 
-
-# ══════════════════════════════════════════════════════════════
-# ProviderError.code → 状态栏文案键；未命中码型（如 not_configured）
-# 自带配置指引文案，直接展示原文
-_CODE_MSG_KEYS = {
-    "auth_failed": "err_api_key",
-    "quota_exhausted": "err_balance",
-    "rate_limited": "err_rate_limit",
-    "policy_rejected": "err_policy",
-    "invalid_request": "err_invalid_request",
-    "invalid_response": "err_invalid_response",
-    "transient": "err_connection",
-    "payload_too_large": "err_invalid_response",
-}
 
 # 需要用户离开应用去处理（向导 / 接口控制台）才弹窗打断的错误码；
 # 其余类型由状态栏概述 + 自动重试/换源兜住，不打断。
