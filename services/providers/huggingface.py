@@ -39,6 +39,7 @@ import requests
 from typing import Callable, Tuple
 from services.generation.errors import ProviderAuthError, ProviderConfigError, ProviderTransientError
 from services.providers._net import (
+    fit_size,
     get_session as _get_session,
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
@@ -91,12 +92,9 @@ def try_hf_inference(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
         "x-use-cache": "false",
     }
 
-    def snap(v: int, mx: int) -> int:
-        return max(64, min(v, mx) // 64 * 64)
-
     for model_id, steps, guidance, max_w, max_h in model_list:
-        mw = snap(w, max_w)
-        mh = snap(h, max_h)
+        # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
+        mw, mh = fit_size(w, h, max_w, 64, 64)
         sn = model_id.split("/")[-1]
         log(f"  模型: {sn}  {mw}×{mh}  steps={steps}")
 

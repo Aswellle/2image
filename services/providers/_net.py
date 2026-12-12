@@ -451,7 +451,12 @@ def fit_size(w: int, h: int, max_side: int, step: int, min_side: int) -> tuple[i
 
     def snap(value: float) -> int:
         aligned = int(value * scale / step + 0.5) * step
-        return int(max(min_side, min(max_side, aligned)))
+        # 夹到上下限后仍须是 step 的倍数：上限本身可能不对齐（如 1440）
+        if aligned > max_side:
+            aligned = (max_side // step) * step
+        if aligned < min_side:
+            aligned = ((min_side + step - 1) // step) * step
+        return aligned
 
     return snap(w), snap(h)
 

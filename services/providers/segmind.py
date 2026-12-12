@@ -28,6 +28,7 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import (
+    fit_size,
     get_session as _get_session,
     mark_billed,
     retry_after_seconds as _retry_after,
@@ -75,14 +76,11 @@ def try_segmind(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
         "Content-Type": "application/json",
     }
 
-    def snap(v: int, mx: int) -> int:
-        return min(max(512, (v // 64) * 64), mx)
-
     for endpoint, steps, guidance, use_neg, max_w, max_h, is_flux in _SEGMIND_MODELS:
         # HQ 模式适当增加步数（FLUX 步数有上限，不超 8）
         use_steps = steps + (4 if hq_mode and not is_flux else (2 if hq_mode and is_flux else 0))
-        sw = snap(w, max_w)
-        sh = snap(h, max_h)
+        # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
+        sw, sh = fit_size(w, h, max_w, 64, 512)
         url = f"{_API_BASE}/{endpoint}"
         log(f"  模型: {endpoint}  {sw}×{sh}  steps={use_steps}")
 

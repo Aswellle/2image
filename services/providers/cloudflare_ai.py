@@ -22,6 +22,7 @@ import requests
 from typing import Callable, Tuple
 from services.generation.errors import ProviderAuthError, ProviderConfigError, ProviderTransientError
 from services.providers._net import (
+    fit_size,
     get_session as _get_session,
     safe_error_text as _safe_error_text,
     read_bounded as _read_bounded,
@@ -83,12 +84,9 @@ def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
         "Content-Type": "application/json",
     }
 
-    def snap(v: int, mx: int) -> int:
-        return min(max(256, (v // 64) * 64), mx)
-
     for model_path, steps, guidance, max_sz in model_list:
-        sw = snap(w, max_sz)
-        sh = snap(h, max_sz)
+        # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
+        sw, sh = fit_size(w, h, max_sz, 64, 256)
         model_short = model_path.split("/")[-1]
         log(f"  模型: {model_short}  {sw}×{sh}  steps={steps}")
 

@@ -25,6 +25,7 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import (
+    fit_size,
     get_session as _get_session,
     mark_billed,
     safe_get_image as _safe_get_image,
@@ -60,12 +61,13 @@ def try_together_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
     }
+    cw, ch = _fit(w, h)
     payload = {
         "model": _MODEL,
         "prompt": prompt,
         "n": 1,
-        "width": _clamp(w),
-        "height": _clamp(h),
+        "width": cw,
+        "height": ch,
     }
     if seed and seed > 0:
         payload["seed"] = seed
@@ -145,8 +147,7 @@ def _extract_image(data: dict, log: Callable) -> bytes:
     return _safe_get_image(url, timeout=60)
 
 
-# Together AI FLUX Free 端点支持的尺寸：必须是 64 的倍数，范围 256~1440
-def _clamp(px: int) -> int:
-    """将像素值对齐到最近的 64 倍数，并限制在 [256, 1440] 范围内。"""
-    px = max(256, min(1440, px))
-    return round(px / 64) * 64
+def _fit(w: int, h: int) -> tuple[int, int]:
+    """对齐到 64 的倍数并限制在 [256, 1440]，同时保持请求的宽高比。"""
+    # 分别钳制两边会把 1920×1080 压成 1440×1088，比例明显失真
+    return fit_size(w, h, 1440, 64, 256)

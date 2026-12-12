@@ -26,6 +26,7 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import (
+    fit_size,
     get_session as _get_session,
     retry_after_seconds as _retry_after,
     safe_get_image as _safe_get_image,
@@ -56,8 +57,8 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
     anon = api_key == "0000000000"
     log(f"► StableHorde（{'匿名' if anon else '自定义Key'}）…")
 
-    sw = max(64, min(w, 1024) - (min(w, 1024) % 64))
-    sh = max(64, min(h, 1024) - (min(h, 1024) % 64))
+    # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
+    sw, sh = fit_size(w, h, 1024, 64, 64)
 
     sub_headers = {
         "apikey": api_key,

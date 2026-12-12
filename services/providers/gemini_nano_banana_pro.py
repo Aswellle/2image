@@ -26,6 +26,7 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import get_session as _get_session
+from services.providers._net import nearest_aspect_ratio
 from services.providers._net import mark_billed
 from services.providers._net import normalize_reference_image
 from services.providers._net import raise_for_response
@@ -48,6 +49,22 @@ _MODEL = GEMINI_NB_PRO  # 与目录值锁定（tests/test_model_catalog_consiste
 _ENDPOINT = f"https://generativelanguage.googleapis.com/v1beta/models/{_MODEL}:generateContent"
 _TIMEOUT = 120
 _MAX_RETRIES = 3
+
+
+# 文生图宽高比：官方 generationConfig.imageConfig.aspectRatio 的通用取值
+_ASPECTS = ("1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16")
+
+
+def _image_config(w: int, h: int, ref_image) -> dict:
+    """文生图按所选尺寸传宽高比。
+
+    此前请求体不带任何尺寸信息，用户选的 16:9 / 9:16 被静默忽略、出图
+    恒为方图。方图与图生图（沿用参考图比例）不传，保持与原请求一致。
+    """
+    if ref_image is not None:
+        return {}
+    aspect = nearest_aspect_ratio(w, h, _ASPECTS)
+    return {"aspectRatio": aspect} if aspect != "1:1" else {}
 
 
 def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -77,11 +94,12 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
         )
         log(f"[Nano Banana Pro] 图生图模式，参考图 {len(ref_bytes) // 1024}KB")
 
-    payload = {
-        "contents": [{"parts": parts}],
-        # responseModalities 必须同时包含 TEXT 和 IMAGE，纯 IMAGE 会被拒绝
-        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
-    }
+    # responseModalities 必须同时包含 TEXT 和 IMAGE，纯 IMAGE 会被拒绝
+    generation_config = {"responseModalities": ["TEXT", "IMAGE"]}
+    image_config = _image_config(w, h, ref_image)
+    if image_config:
+        generation_config["imageConfig"] = image_config
+    payload = {"contents": [{"parts": parts}], "generationConfig": generation_config}
 
     # ── 持锁范围仅限限速等待：预占时间槽后立即放锁 ──────────────────
     # 修复：原版锁覆盖整个重试循环，429 退避与 HTTP 超时都持锁，
@@ -107,6 +125,11 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
             if resp.status_code == 429:
                 log("[Nano Banana Pro] 触发速率限制，等待 30s…")
                 _wait(30, cfg)
+                continue
+            if resp.status_code == 400 and "imageConfig" in payload["generationConfig"]:
+                # 个别模型不接受宽高比配置：请求未被受理（未计费），去掉后重发一次
+                log("[Nano Banana Pro] 模型未接受宽高比配置，按默认比例重试…")
+                payload["generationConfig"].pop("imageConfig", None)
                 continue
             if resp.status_code != 200:
                 raise_for_response(resp, "💎 Nano Banana Pro")

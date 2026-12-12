@@ -30,6 +30,7 @@ from services.generation.errors import (
 from services.providers._net import (
     get_session as _get_session,
     mark_billed,
+    nearest_aspect_ratio,
     normalize_reference_image,
     raise_for_response,
     wait_before_retry as _wait,
@@ -53,6 +54,22 @@ _DEFAULT_MODEL = GEMINI_IMAGE_DEFAULT  # 默认图像模型（可选值见 confi
 _ENDPOINT_TPL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 _TIMEOUT = 90
 _MAX_RETRIES = 3
+
+
+# 文生图宽高比：官方 generationConfig.imageConfig.aspectRatio 的通用取值
+_ASPECTS = ("1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16")
+
+
+def _image_config(w: int, h: int, ref_image) -> dict:
+    """文生图按所选尺寸传宽高比。
+
+    此前请求体不带任何尺寸信息，用户选的 16:9 / 9:16 被静默忽略、出图
+    恒为方图。方图与图生图（沿用参考图比例）不传，保持与原请求一致。
+    """
+    if ref_image is not None:
+        return {}
+    aspect = nearest_aspect_ratio(w, h, _ASPECTS)
+    return {"aspectRatio": aspect} if aspect != "1:1" else {}
 
 
 def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -95,12 +112,11 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
     # Gemini generateContent 图像生成请求体
     # 注意：responseModalities 必须同时包含 TEXT 和 IMAGE，
     # 只传 IMAGE 会被官方 API 拒绝（哪怕文本部分被忽略不用）。
-    payload = {
-        "contents": [{"parts": parts}],
-        "generationConfig": {
-            "responseModalities": ["TEXT", "IMAGE"],
-        },
-    }
+    generation_config = {"responseModalities": ["TEXT", "IMAGE"]}
+    image_config = _image_config(w, h, ref_image)
+    if image_config:
+        generation_config["imageConfig"] = image_config
+    payload = {"contents": [{"parts": parts}], "generationConfig": generation_config}
 
     # ── 持锁范围仅限限速等待：预占时间槽后立即放锁 ──────────────────
     # 修复：原版锁覆盖整个重试循环，429 等待与 HTTP 超时都持锁，
@@ -125,6 +141,11 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
             if resp.status_code == 429:
                 log("[Gemini] 触发速率限制，等待 30s…")
                 _wait(30, cfg)
+                continue
+            if resp.status_code == 400 and "imageConfig" in payload["generationConfig"]:
+                # 个别模型不接受宽高比配置：请求未被受理（未计费），去掉后重发一次
+                log("[Gemini] 模型未接受宽高比配置，按默认比例重试…")
+                payload["generationConfig"].pop("imageConfig", None)
                 continue
             if resp.status_code != 200:
                 raise_for_response(resp, "Gemini Nano Banana (免费)")

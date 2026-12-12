@@ -32,6 +32,7 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import (
+    fit_size,
     get_session as _get_session,
     mark_billed,
     retry_after_seconds as _retry_after,
@@ -104,11 +105,8 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
     model_list = _ML_HQ_MODELS if hq_mode else _ML_MODELS
     log(f"► ModelsLab（免费 100次/天）[{mode_tag}]…")
 
-    def snap(v: int, mx: int = 1024) -> int:
-        return min(max(256, (v // 64) * 64), mx)
-
-    sw = snap(w)
-    sh = snap(h)
+    # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
+    sw, sh = fit_size(w, h, 1024, 64, 256)
 
     for model_id, steps_str, guidance_str, has_neg in model_list:
         log(f"  模型: {model_id}  {sw}×{sh}  steps={steps_str}")

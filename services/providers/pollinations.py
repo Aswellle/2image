@@ -35,6 +35,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     UnsafeURLError as _UnsafeURLError,
+    fit_size,
     get_session as _get_session,
     secure_get as _secure_get,
     retry_after_seconds as _retry_after,
@@ -105,11 +106,8 @@ def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
     mode_tag = "HQ变体" if hq_mode else "标准"
     log(f"► Pollinations.AI（完全免费，无需 Key）[{mode_tag}]…")
 
-    def _snap(v: int, mx: int = 1280) -> int:
-        return min(max(64, (v // 64) * 64), mx)
-
-    sw = _snap(w)
-    sh = _snap(h)
+    # 等比缩放：分别钳制两边会把 1920×1080 压成接近方图
+    sw, sh = fit_size(w, h, 1280, 64, 64)
     enc = urllib.parse.quote(prompt, safe="")
     model_list = _POLL_MODELS_HQ if hq_mode else _POLL_MODELS_STD
     api_key = cfg.get("pollinations_key", "").strip()  # 可选，新平台可能需要

@@ -19,6 +19,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    fit_size,
     mark_billed as _mark_billed,
     safe_get_image as _safe_get_image,
     wait_before_retry as _wait,
@@ -85,11 +86,9 @@ def try_siliconflow(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         "Content-Type": "application/json",
     }
 
-    def snap(v, mx):
-        return min(max(128, (v // 128) * 128), mx)
-
     for model_id, max_sz, steps, use_guid, guidance in model_list:
-        sw, sh = snap(w, max_sz), snap(h, max_sz)
+        # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
+        sw, sh = fit_size(w, h, max_sz, 128, 128)
         log(
             f"  模型: {model_id.split('/')[-1]}  {sw}x{sh}  steps={steps}"
             + (f"  guidance={guidance}" if use_guid else "")
