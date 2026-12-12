@@ -4,6 +4,7 @@
   必须原样保留——_model_choices 的文档承诺对所有模型族成立，而不只对
   用了它的那两个下拉成立
 · 下拉选项必须逐项来自模型目录（顺序一致），不允许另抄一份清单
+· 通义万相族在目录里有可选值，向导必须提供下拉（此前只能手改配置）
 """
 
 from __future__ import annotations
@@ -20,6 +21,9 @@ from config.model_catalog import (
     BFL_IMAGE_NAMES,
     BFL_TXT2IMG_DEFAULT,
     BFL_TXT2IMG_MODELS,
+    DASHSCOPE_DEFAULT,
+    DASHSCOPE_MODELS,
+    DASHSCOPE_NAMES,
     GEMINI_IMAGE_DEFAULT,
     GEMINI_IMAGE_MODELS,
     GEMINI_IMAGE_NAMES,
@@ -52,6 +56,7 @@ PAID_FAMILIES = [
 ]
 FREE_FAMILIES = [
     ("gemini_model", GEMINI_IMAGE_DEFAULT, GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES, "gm_model_var"),
+    ("dashscope_model", DASHSCOPE_DEFAULT, DASHSCOPE_MODELS, DASHSCOPE_NAMES, "ds_model_var"),
 ]
 
 CUSTOM_ID = "vendor/future-snapshot-9"
@@ -221,3 +226,35 @@ def test_free_wizard_options_come_from_the_catalog(app):
             assert list(box.cget("values")) == [names[m] for m in models], cfg_key
     finally:
         _destroy(win)
+
+
+# ── 通义万相：向导介绍的就是目录默认模型 ────────────────────────
+
+
+def _labels(widget):
+    for child in widget.winfo_children():
+        if isinstance(child, tk.Label):
+            yield child
+        yield from _labels(child)
+
+
+@pytest.mark.parametrize("lang", ["zh-CN", "en"])
+def test_dashscope_intro_names_the_catalog_default(app, lang):
+    """介绍文案曾写死旧默认模型（wan2.5），而代码默认值早已是 wan2.6。"""
+    from config.i18n import set_language
+    from ui.wizard_free import ConfigWizard
+
+    set_language(lang)
+    real, _cfg_backup = app
+    win = ConfigWizard(real.root, dict(DEFAULT_CONFIG), lambda _cfg: None)
+    try:
+        texts = [str(lbl.cget("text")) for lbl in _labels(win)]
+    finally:
+        _destroy(win)
+        set_language("zh-CN")
+
+    assert any(t.startswith("•") and DASHSCOPE_DEFAULT in t for t in texts), (
+        f"{lang}: 通义万相的介绍里没有出现目录默认模型 {DASHSCOPE_DEFAULT}"
+    )
+    stale = ("wan2.5-t2i 模型（现役默认）", "wan2.5-t2i model (current default)")
+    assert not any(any(old in t for old in stale) for t in texts)

@@ -13,7 +13,14 @@ from typing import Callable
 
 from config.fonts import F
 from config.i18n import _
-from config.model_catalog import GEMINI_IMAGE_DEFAULT, GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES
+from config.model_catalog import (
+    DASHSCOPE_DEFAULT,
+    DASHSCOPE_MODELS,
+    DASHSCOPE_NAMES,
+    GEMINI_IMAGE_DEFAULT,
+    GEMINI_IMAGE_MODELS,
+    GEMINI_IMAGE_NAMES,
+)
 from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
@@ -67,6 +74,7 @@ class ConfigWizard(tk.Toplevel):
             self.qual_var,
             self.pk_var,
             self.ds_var,
+            self.ds_model_var,
             self.br_var,
             self.or_var,
             self.or_model_var,
@@ -779,14 +787,15 @@ class ConfigWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 20))
 
         # ══════════════════════════════════════════════════════
-        #   10. 阿里云 DashScope 通义万相 Qwen-Image（v7 新增）
+        #   10. 阿里云 DashScope 通义万相（v7 新增）
         # ══════════════════════════════════════════════════════
         self._divider(inner)
         self._section(inner, "10", _("wz_ds_title"), _("wz_ds_tag"), "#ff6a00", PX)
         self._info_card(
             inner,
             [
-                _("wz_ds_info1"),
+                # 默认模型取自目录：目录换代时介绍跟着变，不再写死旧模型名
+                _("wz_ds_info1", model=DASHSCOPE_DEFAULT),
                 _("wz_ds_info2"),
                 _("wz_ds_info3"),
             ],
@@ -837,6 +846,18 @@ class ConfigWizard(tk.Toplevel):
             cursor="hand2",
             command=lambda: webbrowser.open("https://dashscope.console.aliyun.com/apiKey"),
         ).pack(side="left", padx=(8, 0))
+        # 模型下拉：此前本族只能手改 config.json 才能换模型
+        ds_model_row = tk.Frame(inner, bg=C["bg"])
+        ds_model_row.pack(fill="x", padx=PX, pady=(8, 0))
+        tk.Label(ds_model_row, text=_("wz_ds_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
+        self._ds_name_to_id = {v: k for k, v in DASHSCOPE_NAMES.items()}
+        ds_values, ds_current = model_choices(
+            DASHSCOPE_MODELS, DASHSCOPE_NAMES, self.cfg.get("dashscope_model", DASHSCOPE_DEFAULT)
+        )
+        self.ds_model_var = tk.StringVar(value=ds_current)
+        ttk.Combobox(ds_model_row, textvariable=self.ds_model_var, width=26, state="readonly", values=ds_values).pack(
+            side="left", padx=(6, 0)
+        )
 
         # ══════════════════════════════════════════════════════
         #   11. Bria AI（v7 新增）
@@ -1085,6 +1106,9 @@ class ConfigWizard(tk.Toplevel):
         )
         self.cfg["pollinations_key"] = self.pk_var.get().strip()  # v7 新增
         self.cfg["dashscope_key"] = self.ds_var.get().strip()  # v7 新增
+        self.cfg["dashscope_model"] = model_id_from_display(
+            self.ds_model_var.get(), self._ds_name_to_id, DASHSCOPE_DEFAULT
+        )
         self.cfg["bria_key"] = self.br_var.get().strip()  # v7 新增
         self.cfg["openrouter_key"] = self.or_var.get().strip()
         self.cfg["openrouter_model"] = self.or_model_var.get().strip() or OPENROUTER_DEFAULT_MODEL

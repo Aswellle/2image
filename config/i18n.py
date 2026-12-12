@@ -3686,24 +3686,28 @@ STRINGS = {
         "en": "Image model:",
     },
     "wz_ds_title": {
-        "zh-CN": "阿里云 通义万相 / Qwen-Image",
-        "en": "Alibaba Tongyi Wanxiang / Qwen-Image",
+        "zh-CN": "阿里云 通义万相（DashScope）",
+        "en": "Alibaba Tongyi Wanxiang (DashScope)",
     },
     "wz_ds_tag": {
         "zh-CN": "🆓 新用户免费额度 · 国内直连速度快",
         "en": "🆓 Free credits for new users · fast direct connection in China",
     },
     "wz_ds_info1": {
-        "zh-CN": "• 阿里云 DashScope 平台，wan2.5-t2i 模型（现役默认），新用户有免费调用额度",
-        "en": "• Alibaba Cloud DashScope, wan2.5-t2i model (current default); free quota for new users",
+        "zh-CN": "• 阿里云百炼 DashScope 平台，默认模型 {model}，可在下方「模型」下拉切换；新用户有免费调用额度",
+        "en": "• Alibaba Cloud Model Studio (DashScope); default model {model}, switchable in the Model dropdown below; free quota for new users",
     },
     "wz_ds_info2": {
         "zh-CN": "• 国内网络直连，无需代理，速度稳定",
         "en": "• Direct connection within China — no proxy needed, stable speed",
     },
     "wz_ds_info3": {
-        "zh-CN": "• 提交任务后异步轮询，出图通常在 10~30 秒内完成",
-        "en": "• Async polling after submit; images usually ready in 10–30 s",
+        "zh-CN": "• 默认模型直接同步返回图片；旧版 wan2.5 仍是提交后轮询，通常 10~30 秒出图",
+        "en": "• The default model returns the image synchronously; legacy wan2.5 still submits and polls, usually 10–30 s",
+    },
+    "wz_ds_model_label": {
+        "zh-CN": "模型:",
+        "en": "Model:",
     },
     "wz_ds_key_label": {
         "zh-CN": "DashScope API Key:",
