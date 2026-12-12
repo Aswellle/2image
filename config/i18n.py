@@ -318,6 +318,10 @@ STRINGS = {
         "zh-CN": "⚠ 取消前来不及中断，请求已完成并已保存：{prov}",
         "en": "⚠ Finished before the cancel took effect — result saved: {prov}",
     },
+    "status_unexpected_error": {
+        "zh-CN": "⚠ 操作失败，详情已写入调试日志",
+        "en": "⚠ Something went wrong — details were written to the debug log",
+    },
     "status_failed": {
         "zh-CN": "❌ 生成失败，查看「调试日志」",
         "en": "❌ Generation failed, check Debug Log",

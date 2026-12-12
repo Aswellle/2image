@@ -9,8 +9,10 @@ main.py — 程序入口
 import tkinter as tk
 import sys
 import os
+import traceback
+from datetime import datetime
 
-from services.logger import flush_logs, log_to_file
+from services.logger import flush_logs, install_stdlib_bridge, log_to_file
 
 _APP_USER_MODEL_ID = "Aswellle.2image"
 _ICON_FILE = "ICON_256x256.ico"
@@ -47,9 +49,77 @@ def _enable_dpi_awareness():
         pass
 
 
+def _install_exception_reporters(root: tk.Tk, app) -> None:
+    """让未捕获异常对用户可见、对开发者可查。
+
+    发布版没有控制台：Tk 回调里的异常默认只打到 stderr（打包后为 None），
+    等于被静默吞掉——按钮点了没反应，调试日志里也没有任何记录。
+    """
+
+    def _report_callback(exc_type, exc_value, exc_tb):
+        detail = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+        if sys.stderr is not None:
+            sys.stderr.write(detail)  # 开发环境保留原有的控制台输出
+        log_to_file(f"[未捕获异常] Tk 回调: {detail}")
+        try:
+            from config.i18n import _
+
+            app._toast(_("status_unexpected_error"), "error")
+        except Exception:
+            pass  # 界面自身已经损坏时，至少日志里留了完整堆栈
+
+    root.report_callback_exception = _report_callback
+
+
+def _report_startup_failure() -> None:
+    """启动失败时留下完整堆栈并明确告知用户，而不是无声退出。"""
+    detail = traceback.format_exc()
+    log_path = ""
+    try:
+        # 异步日志此时可能还没起来：直接同步追加写
+        from config.settings import LOG_FILE
+
+        os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(f"\n[{datetime.now():%Y-%m-%d %H:%M:%S}] [启动失败]\n{detail}\n")
+        log_path = LOG_FILE
+    except Exception:
+        pass
+    try:
+        from tkinter import messagebox
+
+        last_line = detail.strip().splitlines()[-1] if detail.strip() else "unknown error"
+        body = (
+            "应用启动失败，无法继续。\n\n"
+            f"错误：{last_line}\n\n"
+            + (f"完整信息已写入调试日志：\n{log_path}\n反馈问题时请附上该文件。\n\n" if log_path else "")
+            + "The application failed to start.\n"
+            + (f"Details were written to the debug log:\n{log_path}" if log_path else last_line)
+        )
+        box = tk.Tk()
+        box.withdraw()
+        messagebox.showerror("2image — 启动失败 / Failed to start", body)
+        box.destroy()
+    except Exception:
+        pass
+
+
 def main():
+    try:
+        _run_app()
+    except Exception:
+        _report_startup_failure()
+        # 不再向上抛：打包版的引导程序会再弹一个只有异常类型、没有堆栈的
+        # 对话框；这里已经把完整信息写进日志并告知用户
+        sys.exit(1)
+
+
+def _run_app():
     _set_windows_app_user_model_id()
     _enable_dpi_awareness()
+    # stdlib logging 的告警（数据层、网络库等）并入调试日志：发布版没有
+    # stderr，不接管的话这些记录全部丢失
+    install_stdlib_bridge()
 
     from PIL import Image
 
@@ -84,7 +154,8 @@ def main():
     root = tk.Tk()
     root.withdraw()
     _configure_window_icon(root)
-    App(root)
+    app = App(root)
+    _install_exception_reporters(root, app)
     root.deiconify()
 
     # ── 更新确认（独立更新器等待的完成标记，见 services/updater/state.py）──

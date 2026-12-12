@@ -10,6 +10,7 @@ AsyncLogger 是 stdlib logging 通道的 QueueHandler 实现（结构化 JSON）
 供需要 correlation 字段的模块选用。
 """
 
+import logging
 import os
 import queue
 import threading
@@ -17,6 +18,9 @@ from datetime import datetime
 from typing import Callable, Optional
 
 from config.settings import LOG_FILE
+
+# Re-export async logger components
+from services.logger.async_logger import AsyncLogger, get_logger
 
 # ── 异步写线程（PERF-002）──────────────────────────────────────
 _QUEUE: "queue.Queue[Optional[str]]" = queue.Queue(maxsize=10000)
@@ -110,13 +114,44 @@ def make_log_callback(ui_cb: Optional[Callable[[str], None]] = None) -> Callable
     return _cb
 
 
-# Re-export async logger components
-from services.logger.async_logger import AsyncLogger, get_logger
+# ── stdlib logging → 调试日志 ──────────────────────────────────
+_BRIDGE_INSTALLED = False
+
+
+class _FileLogHandler(logging.Handler):
+    """把 stdlib logging 的记录转进应用调试日志。"""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            log_to_file(f"[{record.levelname}] {record.name}: {self.format(record)}")
+        except Exception:
+            pass
+
+
+def install_stdlib_bridge(level: int = logging.WARNING) -> None:
+    """把 stdlib logging 的 WARNING 及以上记录并入 debug.log（幂等）。
+
+    应用从未给 logging 配置 handler：有控制台时记录打到 stderr，发布版
+    的 stderr 为 None，数据层迁移、全文索引、网络库重试等告警会全部丢失。
+    """
+    global _BRIDGE_INSTALLED
+    if _BRIDGE_INSTALLED:
+        return
+    with _WRITER_LOCK:
+        if _BRIDGE_INSTALLED:
+            return
+        handler = _FileLogHandler()
+        handler.setLevel(level)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logging.getLogger().addHandler(handler)
+        _BRIDGE_INSTALLED = True
+
 
 __all__ = [
     "log_to_file",
     "flush_logs",
     "make_log_callback",
+    "install_stdlib_bridge",
     "AsyncLogger",
     "get_logger",
 ]
