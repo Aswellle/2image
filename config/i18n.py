@@ -713,12 +713,16 @@ STRINGS = {
         "en": "A task is still running",
     },
     "about_tasks_running_body": {
-        "zh-CN": "检测到正在进行的生成任务或队列任务，安装更新会退出应用并中断任务。\n\n[是] 仍要退出并更新\n[否] 等待任务完成后自行重试\n[取消] 暂不更新",
-        "en": "A generation or queue task is running; installing exits the app and interrupts it.\n\n[Yes] exit and install anyway\n[No] wait for the task to finish, retry later\n[Cancel] do not update now",
+        "zh-CN": "检测到正在进行的生成任务或队列任务，安装更新会退出应用并中断它们。\n\n[是] 仍要退出并安装（未完成的任务结果会丢失）\n[否] 暂不安装，更新包会保留，可稍后再来",
+        "en": "A generation or queue task is running; installing exits the app and interrupts it.\n\n[Yes] exit and install anyway (unfinished task results are lost)\n[No] do not update now — the package is kept for later",
     },
     "about_tasks_wait_hint": {
         "zh-CN": "已保留更新包，可稍后在此窗口继续安装。",
         "en": "The update package is kept; you can install it later from this window.",
+    },
+    "about_package_changed": {
+        "zh-CN": "更新包已被移动、删除或与校验值不符，请重新下载。",
+        "en": "The update package was moved, deleted or no longer matches its checksum; please download it again.",
     },
     "about_portable_ready_body": {
         "zh-CN": "更新包已下载并通过校验：\n{path}\n\n是否立即运行安装包安装正式版？（选「否」将打开发布页）",
@@ -755,6 +759,10 @@ STRINGS = {
     "upd_err_hash": {
         "zh-CN": "SHA-256 校验失败，已删除下载文件",
         "en": "SHA-256 verification failed; the download was deleted",
+    },
+    "upd_err_download": {
+        "zh-CN": "下载失败",
+        "en": "Download failed",
     },
     "upd_err_launch": {
         "zh-CN": "无法启动安装程序",

@@ -59,6 +59,7 @@ _ERR_KEYS = {
     UpdateErrorCode.VERSION_INVALID: "upd_err_version",
     UpdateErrorCode.SIZE_MISMATCH: "upd_err_size",
     UpdateErrorCode.HASH_MISMATCH: "upd_err_hash",
+    UpdateErrorCode.DOWNLOAD_FAILED: "upd_err_download",
     UpdateErrorCode.INSTALLER_LAUNCH_FAILED: "upd_err_launch",
     UpdateErrorCode.INSTALL_FAILED: "upd_err_install",
     UpdateErrorCode.CANCELLED: "upd_err_cancel",
@@ -244,7 +245,14 @@ class AboutDialog(tk.Toplevel):
     def _apply_ui(self):
         """Single place mapping the flow state onto widgets."""
         state = self._flow.state
-        busy = state in (UpdateState.CHECKING, UpdateState.DOWNLOADING, UpdateState.VERIFYING)
+        # 交给更新器之后的两个状态同样不可再检查：应用马上就要退出
+        busy = state in (
+            UpdateState.CHECKING,
+            UpdateState.DOWNLOADING,
+            UpdateState.VERIFYING,
+            UpdateState.WAITING_APP_EXIT,
+            UpdateState.INSTALLING,
+        )
         set_enabled(self._check_btn, not busy)
         installable = state in (UpdateState.UPDATE_AVAILABLE, UpdateState.READY_TO_INSTALL)
         set_enabled(
@@ -277,8 +285,13 @@ class AboutDialog(tk.Toplevel):
 
     # ── check ────────────────────────────────────────────────
     def start_check(self):
-        if self._flow.state in (UpdateState.CHECKING, UpdateState.DOWNLOADING, UpdateState.VERIFYING):
+        state = self._flow.state
+        if state in (UpdateState.CHECKING, UpdateState.DOWNLOADING, UpdateState.VERIFYING):
             return
+        if state is UpdateState.READY_TO_INSTALL:
+            # READY 不能直接回到 CHECKING；先退回「有更新」。已下载的包
+            # 保留：清单没变的话，再点下载会直接复用它
+            self._transition(UpdateState.UPDATE_AVAILABLE)
         self._token = None  # a stale cancelled token must not poison the check
         self._transition(UpdateState.CHECKING)
         self._set_status(_("about_checking"), C["sub"])
@@ -446,6 +459,10 @@ class AboutDialog(tk.Toplevel):
             return
         if self._package_path is None or self._manifest is None:
             return
+        if not self._package_is_intact():
+            self._fail_install(_("about_package_changed"))
+            self._set_status(_("about_package_changed"), C["hl"])
+            return
         if not getattr(sys, "frozen", False):
             # dev environment: no in-app install
             messagebox.showinfo(_("about_title"), _("about_dev_hint"), parent=self)
@@ -456,15 +473,31 @@ class AboutDialog(tk.Toplevel):
         else:
             self._portable_install()
 
+    def _package_is_intact(self) -> bool:
+        """The package is still on disk and still the verified one.
+
+        Checked right before anything is launched: the download may be long
+        ago, and the degraded path (no bundled updater) runs the installer
+        without a second verification.
+        """
+        path, manifest = self._package_path, self._manifest
+        if path is None or manifest is None or not path.is_file():
+            return False
+        try:
+            return _downloader.sha256_file(path) == manifest.installer.sha256
+        except OSError:
+            return False
+
     def _installer_install(self):
-        # §18: never force-exit over running generation/queue tasks
-        if self.app._has_active_tasks():
-            choice = messagebox.askyesnocancel(
-                _("about_tasks_running_title"), _("about_tasks_running_body"), parent=self
-            )
-            if choice is not True:
-                self._set_status(_("about_tasks_wait_hint"), C["sub"])
-                return
+        if self.app._has_active_tasks() and not messagebox.askyesno(
+            _("about_tasks_running_title"),
+            _("about_tasks_running_body"),
+            parent=self,
+            icon="warning",
+            default=messagebox.NO,
+        ):
+            self._set_status(_("about_tasks_wait_hint"), C["sub"])
+            return
         if not messagebox.askyesno(_("about_title"), _("about_confirm_install_body"), parent=self):
             return
 
@@ -494,9 +527,7 @@ class AboutDialog(tk.Toplevel):
                 # (no re-verification / rollback protection)
                 messagebox.showwarning(_("about_title"), _("about_updater_missing"), parent=self)
                 append_update_log("2image_updater.exe missing — falling back to direct silent install")
-                cmd = _installer.build_installer_command(
-                    self._package_path, install_dir, _state.log_path().with_name("update-install.log")
-                )
+                cmd = _installer.build_installer_command(self._package_path, install_dir, _state.installer_log_path())
                 subprocess.Popen(
                     cmd, close_fds=True, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
                 )
