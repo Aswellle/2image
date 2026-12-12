@@ -4,7 +4,8 @@ rollback behavior — the installer itself is never executed here."""
 
 import hashlib
 import importlib.util
-import sys
+import json
+import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -59,16 +60,20 @@ def test_wait_for_pid_nonexistent_exits_fast(upd):
     assert upd.wait_for_pid(4_000_000, timeout=1.0) is True
 
 
-def test_wait_for_confirmation_checks_success_marker(upd):
+def test_wait_for_confirmation_needs_the_marker_of_this_update(upd):
     from services.updater import state as st
 
-    assert upd.wait_for_confirmation(0.1, poll=0.05) is False
-    st.success_path().parent.mkdir(parents=True, exist_ok=True)
-    st.success_path().write_text("{}", encoding="utf-8")
+    marker = st.success_path()
+    marker.parent.mkdir(parents=True, exist_ok=True)
     try:
-        assert upd.wait_for_confirmation(1.0, poll=0.05) is True
+        assert upd.wait_for_confirmation(0.05, poll=0.02, nonce="run-b") is False
+        # 上一轮更新遗留的完成标记：nonce 对不上，不能算这一次已确认
+        marker.write_text(json.dumps({"nonce": "run-a", "to": "2.7.0"}), encoding="utf-8")
+        assert upd.wait_for_confirmation(0.1, poll=0.02, nonce="run-b") is False
+        marker.write_text(json.dumps({"nonce": "run-b", "to": "2.8.0"}), encoding="utf-8")
+        assert upd.wait_for_confirmation(1.0, poll=0.02, nonce="run-b") is True
     finally:
-        st.success_path().unlink(missing_ok=True)
+        marker.unlink(missing_ok=True)
 
 
 # ── child flow ───────────────────────────────────────────────
@@ -103,8 +108,6 @@ def test_child_refuses_tampered_installer_before_running_it(upd, tmp_path):
 
 
 def test_child_rollback_restores_old_exe_on_install_failure(upd, tmp_path):
-    from services.updater import state as st
-
     install_dir = tmp_path / "install"
     install_dir.mkdir(parents=True)
     old_exe = install_dir / "2image.exe"
@@ -145,12 +148,11 @@ def test_child_waits_for_confirmation_and_cleans_up(upd, tmp_path):
     args.confirm_timeout = 2.0
 
     new_proc = MagicMock()
+    new_proc.poll = lambda: None  # 新版本一直在运行
 
     def fake_launch(exe, cmd_args=None):
-        # emulate the new build writing its success marker
-        st.success_path().parent.mkdir(parents=True, exist_ok=True)
-        st.write_pending("2.6.0", "2.7.0")
-        st.confirm_pending_update("2.7.0")
+        # 新版本启动后确认更新器写下的 pending 标记（沿用同一个 nonce）
+        assert st.confirm_pending_update("2.7.0") is True
         return new_proc
 
     monkey = pytest.MonkeyPatch()
@@ -180,6 +182,7 @@ def test_child_rolls_back_when_new_build_never_confirms(upd, tmp_path):
     args.confirm_timeout = 0.3
 
     new_proc = MagicMock()
+    new_proc.poll = lambda: None  # 卡住的新版本：进程还在，但始终不确认
     new_proc.kill = lambda: None
     new_proc.wait = lambda timeout=None: 0
 
@@ -197,5 +200,165 @@ def test_child_rolls_back_when_new_build_never_confirms(upd, tmp_path):
         # call 1: launch the (never-confirming) new build; call 2: the
         # rollback relaunching the restored old exe
         assert relaunched == [old_exe, old_exe]
+        assert st.read_pending() is None  # 回滚后确认标记不能留给下一次启动
+        assert not st.success_path().exists()
     finally:
         monkey.undo()
+
+
+# ── confirmation must belong to the running update ────────────
+
+
+def _installed_tree(tmp_path):
+    install_dir = tmp_path / "install"
+    install_dir.mkdir(parents=True)
+    old_exe = install_dir / "2image.exe"
+    old_exe.write_bytes(b"old-build")
+    pkg = tmp_path / "pkg.exe"
+    pkg.write_bytes(b"payload")
+    args = _args(tmp_path, parent_exe=str(old_exe))
+    args.expected_sha256 = hashlib.sha256(b"payload").hexdigest()
+    return install_dir, old_exe, pkg, args
+
+
+def _hung_build():
+    proc = MagicMock()
+    proc.poll = lambda: None
+    proc.kill = lambda: None
+    proc.wait = lambda timeout=None: 0
+    return proc
+
+
+def test_stale_success_marker_cannot_confirm_a_new_update(upd, tmp_path, monkeypatch):
+    """上一轮遗留的完成标记不能让这一次被瞬间判定为成功。"""
+    from services.updater import state as st
+
+    _install_dir, old_exe, _pkg, args = _installed_tree(tmp_path)
+    st.success_path().parent.mkdir(parents=True, exist_ok=True)
+    st.success_path().write_text(json.dumps({"nonce": "left-over", "to": "2.6.5"}), encoding="utf-8")
+    args.confirm_timeout = 0.3
+
+    relaunched = []
+    monkeypatch.setattr(upd.upd_installer, "run_installer", lambda cmd: 0)
+    monkeypatch.setattr(
+        upd.upd_installer, "launch_detached", lambda exe, cmd_args=None: relaunched.append(Path(exe)) or _hung_build()
+    )
+    monkeypatch.setattr(upd, "_fatal", lambda *a, **k: None)
+
+    rc = upd.run_child(args)
+
+    assert rc == upd.EXIT_ROLLBACK
+    assert old_exe.read_bytes() == b"old-build"
+    # 第一次启动的是没确认的新版本，回滚后再启动旧版本（同一个 exe 路径）
+    assert relaunched == [old_exe, old_exe]
+    # 回滚备份还在：没有被当成“更新成功”清掉
+    assert st.backup_dir("2.6.0").joinpath("2image.exe").is_file()
+    assert st.read_pending() is None and not st.success_path().exists()
+
+
+def test_new_build_that_exits_before_confirming_rolls_back_at_once(upd, tmp_path, monkeypatch):
+    """新版本启动即退出时不干等确认超时。"""
+    _install_dir, old_exe, _pkg, args = _installed_tree(tmp_path)
+    args.confirm_timeout = 30.0
+    crashed = MagicMock()
+    crashed.poll = lambda: 1
+    crashed.returncode = 1
+
+    relaunched = []
+    monkeypatch.setattr(upd.upd_installer, "run_installer", lambda cmd: 0)
+    monkeypatch.setattr(
+        upd.upd_installer, "launch_detached", lambda exe, cmd_args=None: relaunched.append(Path(exe)) or crashed
+    )
+    monkeypatch.setattr(upd, "_fatal", lambda *a, **k: None)
+
+    started = time.monotonic()
+    rc = upd.run_child(args)
+
+    assert rc == upd.EXIT_ROLLBACK
+    assert time.monotonic() - started < 10
+    assert old_exe.read_bytes() == b"old-build"
+
+
+def test_rollback_ends_the_whole_process_tree(upd, monkeypatch):
+    """单文件程序有引导进程和应用进程两层：回滚必须连同子进程一起结束。"""
+    proc = MagicMock()
+    proc.pid = 4242
+    commands = []
+    monkeypatch.setattr(upd.subprocess, "run", lambda cmd, **kwargs: commands.append(cmd))
+
+    upd._kill_tree(proc)
+
+    assert commands == [["taskkill", "/PID", "4242", "/T", "/F"]]
+    proc.kill.assert_called_once()
+
+
+def test_kill_tree_falls_back_to_the_launcher_without_a_pid(upd, monkeypatch):
+    def _boom(cmd, **kwargs):
+        raise AssertionError("taskkill must not run without a usable pid")
+
+    monkeypatch.setattr(upd.subprocess, "run", _boom)
+    proc = MagicMock()
+    proc.pid = None  # 拿不到进程号：退回到只结束引导进程
+    upd._kill_tree(proc)
+    proc.kill.assert_called_once()
+
+
+# ── abort paths after the app has exited ──────────────────────
+
+
+def test_backup_failure_aborts_before_the_installer_runs(upd, tmp_path, monkeypatch):
+    """没有回滚备份就不安装；应用已退出，所以把旧版本重新打开。"""
+    _install_dir, old_exe, _pkg, args = _installed_tree(tmp_path)
+
+    events = []
+    monkeypatch.setattr(upd.upd_state, "backup_file", lambda src, version: None)  # 磁盘已满 / 无权限
+    monkeypatch.setattr(upd.upd_installer, "run_installer", lambda cmd: events.append("installer") or 0)
+    monkeypatch.setattr(upd.upd_installer, "launch_detached", lambda exe, cmd_args=None: events.append(Path(exe)))
+    monkeypatch.setattr(upd, "_fatal", lambda *a, **k: None)
+
+    assert upd.run_child(args) == upd.EXIT_INSTALL
+    assert events == [old_exe]
+    assert old_exe.read_bytes() == b"old-build"
+
+
+def test_tampered_package_relaunches_the_previous_build(upd, tmp_path, monkeypatch):
+    install_dir = tmp_path / "install"
+    install_dir.mkdir(parents=True)
+    old_exe = install_dir / "2image.exe"
+    old_exe.write_bytes(b"old-build")
+    (tmp_path / "pkg.exe").write_bytes(b"tampered-content")
+    args = _args(tmp_path, parent_exe=str(old_exe))  # expected sha is all-zero → mismatch
+
+    relaunched = []
+    monkeypatch.setattr(upd.upd_installer, "run_installer", lambda cmd: 0)
+    monkeypatch.setattr(upd.upd_installer, "launch_detached", lambda exe, cmd_args=None: relaunched.append(Path(exe)))
+    monkeypatch.setattr(upd, "_fatal", lambda *a, **k: None)
+
+    assert upd.run_child(args) == upd.EXIT_HASH
+    assert relaunched == [old_exe]
+
+
+# ── logs ──────────────────────────────────────────────────────
+
+
+def test_installer_log_does_not_overwrite_the_audit_log(upd, tmp_path, monkeypatch):
+    """Inno 的 /LOG= 会覆盖目标文件：安装前写下的审计记录必须还在。"""
+    from services.updater import state as st
+
+    _install_dir, _old_exe, _pkg, args = _installed_tree(tmp_path)
+    args.confirm_timeout = 0.2
+
+    def inno_like_run(cmd):
+        log_file = next(a.split("=", 1)[1] for a in cmd if a.startswith("/LOG="))
+        Path(log_file).write_text("Inno Setup log line\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(upd.upd_installer, "run_installer", inno_like_run)
+    monkeypatch.setattr(upd.upd_installer, "launch_detached", lambda exe, cmd_args=None: _hung_build())
+    monkeypatch.setattr(upd, "_fatal", lambda *a, **k: None)
+
+    upd.run_child(args)
+
+    assert st.installer_log_path() != st.log_path()
+    assert "updater child started" in st.log_path().read_text(encoding="utf-8")
+    assert "Inno Setup log line" in st.installer_log_path().read_text(encoding="utf-8")

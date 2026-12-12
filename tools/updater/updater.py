@@ -150,17 +150,73 @@ def verify_installer(installer: Path, expected_sha: str) -> bool:
     return ok
 
 
-def wait_for_confirmation(timeout: float, poll: float = 1.0) -> bool:
-    """Poll for the success marker written by the new build."""
+def wait_for_confirmation(timeout: float, poll: float = 1.0, *, nonce: str, proc=None) -> bool:
+    """Poll for the success marker written by the new build.
+
+    Only a marker carrying ``nonce`` — the one written into pending.json for
+    this update — counts.  A marker left over from an earlier update must not
+    confirm this one.  When the new build's process exits before confirming,
+    it never will: stop waiting right away instead of sitting out the timeout.
+    """
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            if upd_state.success_path().is_file():
-                return True
-        except OSError:
-            pass
+    while True:
+        if upd_state.is_confirmed(nonce):
+            return True
+        if proc is not None and proc.poll() is not None:
+            upd_state.append_update_log(f"new build exited before confirming (exit code {proc.returncode})")
+            return False
+        if time.monotonic() >= deadline:
+            return False
         time.sleep(poll)
-    return False
+
+
+def _kill_tree(proc) -> None:
+    """End the new build together with its child processes.
+
+    A single-file build consists of a launcher process that starts the real
+    application process.  Ending only the launcher leaves the application
+    running (measured with PyInstaller 6.19): the failed new build would stay
+    open next to the old build relaunched by the rollback.
+    """
+    pid = getattr(proc, "pid", None)
+    if sys.platform == "win32" and isinstance(pid, int) and pid > 0:
+        try:
+            # /T includes the children; a non-zero exit just means the process is already gone
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                timeout=15,
+                check=False,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            upd_state.append_update_log(f"process tree kill unavailable ({exc}); ending the launcher only")
+    try:
+        proc.kill()
+    except Exception as exc:
+        upd_state.append_update_log(f"kill new build failed: {exc}")
+        return
+    try:
+        proc.wait(timeout=10)
+        upd_state.append_update_log("new build process terminated")
+    except Exception as exc:
+        upd_state.append_update_log(f"wait for new build exit failed: {exc}")
+
+
+def _relaunch_old(install_dir: Path) -> None:
+    """Start the previous build again after an update aborted post-exit.
+
+    By then the app has already been closed for the update; without this the
+    user would be left with no window at all.
+    """
+    old_exe = install_dir / APP_EXE
+    if not old_exe.is_file():
+        return
+    try:
+        upd_installer.launch_detached(old_exe)
+        upd_state.append_update_log("old build relaunched")
+    except OSError as exc:
+        upd_state.append_update_log(f"relaunch old build failed: {exc}")
 
 
 def rollback(args, new_proc: subprocess.Popen | None) -> int:
@@ -171,31 +227,28 @@ def rollback(args, new_proc: subprocess.Popen | None) -> int:
     """
     upd_state.append_update_log("ROLLBACK initiated")
     if new_proc is not None:
-        try:
-            new_proc.kill()
-            new_proc.wait(timeout=10)
-            upd_state.append_update_log("new build process terminated")
-        except Exception as exc:
-            upd_state.append_update_log(f"kill new build failed: {exc}")
+        _kill_tree(new_proc)
     install_dir = Path(args.install_dir)
+    # 回滚后两个确认标记都已失效：留着的 pending 会让之后启动的同版本
+    # 程序写出一个没人消费的完成标记
+    upd_state.clear_pending()
     restored = upd_state.restore_backup(args.from_version, APP_EXE, install_dir / APP_EXE)
     if not restored:
         upd_state.append_update_log("rollback FAILED — old exe unrestored")
         _fatal(
-            "2image update",
-            "Update failed and rollback could not restore the old "
-            "version. A backup is kept at:\n"
-            f"{upd_state.backup_dir(args.from_version)}",
+            "2image 更新 / update",
+            "更新失败，且无法恢复旧版本。旧版程序备份保存在：\n"
+            f"{upd_state.backup_dir(args.from_version)}\n\n"
+            "The update failed and the previous version could not be restored.\n"
+            "A backup of the previous build is kept at the folder shown above.",
         )
         return EXIT_ROLLBACK_FAILED
-    old_exe = install_dir / APP_EXE
-    if old_exe.is_file():
-        try:
-            upd_installer.launch_detached(old_exe)
-            upd_state.append_update_log("old build relaunched after rollback")
-        except OSError as exc:
-            upd_state.append_update_log(f"relaunch old build failed: {exc}")
-    _fatal("2image update", "The update did not complete.\nThe previous version has been restored and restarted.")
+    _relaunch_old(install_dir)
+    _fatal(
+        "2image 更新 / update",
+        "更新未能完成，已恢复并重新启动之前的版本。\n\n"
+        "The update did not complete. The previous version has been restored and restarted.",
+    )
     return EXIT_ROLLBACK
 
 
@@ -209,32 +262,69 @@ def run_child(args) -> int:
     install_dir = Path(args.install_dir)
     if len(args.expected_sha256) != 64:
         upd_state.append_update_log("bad expected sha256 length")
-        _fatal("2image update", "Updater arguments are invalid.")
+        _fatal(
+            "2image 更新 / update",
+            "更新程序的参数无效，更新没有进行。\n\nUpdater arguments are invalid; nothing was changed.",
+        )
         return EXIT_ARGS
     if not installer.is_file() or not install_dir.is_dir():
         upd_state.append_update_log(f"missing installer/install dir: {installer} / {install_dir}")
-        _fatal("2image update", "Updater arguments are invalid.")
+        _fatal(
+            "2image 更新 / update",
+            "找不到更新包或安装目录，更新没有进行。\n\nThe update package or install folder is missing; nothing was changed.",
+        )
         return EXIT_ARGS
 
     # 2 · wait for the app to exit (never force-kill it)
     started = time.monotonic()
     if not wait_for_pid(args.parent_pid, timeout=args.wait_timeout):
         upd_state.append_update_log("parent did not exit in time — aborting")
+        # 应用此刻还在运行，而它已经显示“即将退出并安装”：不说明的话，
+        # 用户只看到更新悄悄没有发生
+        _fatal(
+            "2image 更新 / update",
+            f"2image 未在 {args.wait_timeout / 60:.0f} 分钟内退出，本次更新没有进行。\n"
+            "请先关闭正在显示的对话框，或等待任务结束后重试。\n\n"
+            "2image did not exit in time, so the update was not started.\n"
+            "Close any open dialog or wait for running tasks to finish, then try again.",
+        )
         return EXIT_INSTALL
     upd_state.append_update_log(f"parent exited after {time.monotonic() - started:.1f}s")
 
     # 3 · re-verify the package right before executing it
     if not verify_installer(installer, args.expected_sha256):
-        _fatal("2image update", "The downloaded installer failed verification and will not be run.")
+        _relaunch_old(install_dir)
+        _fatal(
+            "2image 更新 / update",
+            "下载的安装包未通过校验，不会运行。\n"
+            "当前版本没有改动，已重新打开。\n\n"
+            "The downloaded installer failed verification and will not be run.\n"
+            "Nothing was changed; the previous version has been restarted.",
+        )
         return EXIT_HASH
 
-    # 4 · backup the old exe (rollback kit)
+    # 4 · backup the old exe (rollback kit).  Without a backup a failed
+    #     install could not be undone — stop here instead of gambling.
     parent_exe = Path(args.parent_exe) if args.parent_exe else (install_dir / APP_EXE)
-    if parent_exe.is_file():
-        upd_state.backup_file(parent_exe, args.from_version)
+    if not parent_exe.is_file():
+        parent_exe = install_dir / APP_EXE
+    backup = upd_state.backup_file(parent_exe, args.from_version) if parent_exe.is_file() else None
+    if backup is None:
+        upd_state.append_update_log("backup of the old exe unavailable — update aborted before install")
+        _relaunch_old(install_dir)
+        _fatal(
+            "2image 更新 / update",
+            "无法备份当前版本的程序文件，本次更新已取消，安装尚未开始。\n"
+            "请检查磁盘剩余空间或安装目录的写入权限后重试。\n\n"
+            "The current build could not be backed up, so the update was cancelled before "
+            "anything was installed.\nCheck free disk space and write access to the install folder, "
+            "then try again.",
+        )
+        return EXIT_INSTALL
 
-    # 5 · silent in-place install; exit code 0 is the only success
-    cmd = upd_installer.build_installer_command(installer, install_dir, upd_state.log_path())
+    # 5 · silent in-place install; exit code 0 is the only success.
+    #     Inno overwrites its /LOG= target, so it gets a file of its own.
+    cmd = upd_installer.build_installer_command(installer, install_dir, upd_state.installer_log_path())
     upd_state.append_update_log(f"running installer: {installer.name}")
     try:
         rc = upd_installer.run_installer(cmd)
@@ -252,7 +342,7 @@ def run_child(args) -> int:
         return rollback(args, None)
 
     # 7 · hand over: pending marker + launch the new build
-    upd_state.write_pending(args.from_version, args.target_version)
+    pending = upd_state.write_pending(args.from_version, args.target_version)
     try:
         new_proc = upd_installer.launch_detached(new_exe)
     except OSError as exc:
@@ -260,7 +350,7 @@ def run_child(args) -> int:
         return rollback(args, None)
 
     # 8 · the new build must confirm itself within the timeout
-    if wait_for_confirmation(args.confirm_timeout):
+    if wait_for_confirmation(args.confirm_timeout, nonce=pending["nonce"], proc=new_proc):
         upd_state.append_update_log(f"update confirmed: v{args.target_version} is running")
         upd_state.cleanup_after_success(
             target_version=args.target_version,
