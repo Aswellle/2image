@@ -229,7 +229,9 @@ class _DimRow:
         """把滚动事件从子控件传递到 canvas_ref，使悬停任意控件均可滚动。"""
 
         def _fwd(e):
+            # 指针悬停在下拉框上滚滚轮：滚动表单，不悄悄改掉已选项
             self._canvas.event_generate("<MouseWheel>", delta=e.delta, when="now")
+            return "break"
 
         def _fwd4(e):
             self._canvas.event_generate("<Button-4>", when="now")
@@ -407,11 +409,27 @@ class PromptWizard(tk.Toplevel):
     #   左面板：固定参数页 + 可滚动模板页
     # ══════════════════════════════════════════════════════════
     def _build_left(self, parent):
+        self._wheel_acc = [0.0]  # 滚轮不足一格的增量累计器（参数页与模板页共用）
+        self.bind("<MouseWheel>", self._on_wheel)
+
         self._param_host = tk.Frame(parent, bg=C["bg"])
         self._param_host.rowconfigure(0, weight=1)
         self._param_host.columnconfigure(0, weight=1)
-        self._param_frame = tk.Frame(self._param_host, bg=C["bg"])
-        self._param_frame.grid(row=0, column=0, sticky="nsew")
+        # 表单放在可滚动画布里：窗口不够高时（矮屏 / 高 DPI / 展开高级维度），
+        # 固定表单下半部分的「额外补充」会被挤出窗口且无从滚到
+        self._param_canvas = tk.Canvas(self._param_host, bg=C["bg"], bd=0, highlightthickness=0)
+        param_vs = ttk.Scrollbar(self._param_host, orient="vertical", command=self._param_canvas.yview)
+        self._param_canvas.configure(yscrollcommand=param_vs.set)
+        param_vs.grid(row=0, column=1, sticky="ns")
+        self._param_canvas.grid(row=0, column=0, sticky="nsew")
+        self._param_frame = tk.Frame(self._param_canvas, bg=C["bg"])
+        param_win = self._param_canvas.create_window((0, 0), window=self._param_frame, anchor="nw")
+        self._param_frame.bind(
+            "<Configure>", lambda _event: self._param_canvas.configure(scrollregion=self._param_canvas.bbox("all"))
+        )
+        self._param_canvas.bind(
+            "<Configure>", lambda event: self._param_canvas.itemconfig(param_win, width=event.width)
+        )
         self._build_param_tab(self._param_frame)
         self._build_param_floating_action(self._param_host)
 
@@ -428,8 +446,6 @@ class PromptWizard(tk.Toplevel):
             "<Configure>", lambda _event: self._left_canvas.configure(scrollregion=self._left_canvas.bbox("all"))
         )
         self._left_canvas.bind("<Configure>", lambda event: self._left_canvas.itemconfig(window_id, width=event.width))
-
-        self._wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
 
         def _scroll(event):
             if event.delta:
@@ -588,7 +604,7 @@ class PromptWizard(tk.Toplevel):
 
         # ── 7 个维度参数（P1-25 渐进披露：默认只展示风格/氛围）──
         self._sec_label(parent, _("wizard_label_dimensions"), PX)
-        cv_ref = None
+        cv_ref = self._param_canvas  # 维度行上的滚轮转给表单画布
 
         dim_host = tk.Frame(parent, bg=C["bg"])
         dim_host.pack(fill="x", padx=PX, pady=(6, 0))
@@ -859,6 +875,30 @@ class PromptWizard(tk.Toplevel):
         self._set_result(pos)
         self._set_template_state(self._TEMPLATE_PREVIEWING)
         self._tmpl_status.config(text=_("wizard_previewing", name=t["name"]), fg=C["ok"])
+
+    # ── 参数页滚动 ────────────────────────────────────────────
+    def _on_wheel(self, event):
+        """Scroll the parameter form with the wheel while the pointer is in the left pane.
+
+        Template-tab cards bind their own wheel handler and return "break", so the
+        event never reaches this binding there. Comboboxes and scrollbars keep their
+        own wheel semantics.
+        """
+        if isinstance(event.widget, (ttk.Combobox, ttk.Scrollbar)):
+            return None
+        if not self._param_host.winfo_ismapped():  # 模板页显示中
+            return None
+        node = event.widget
+        while node is not None and node is not self:
+            if node is self._left_host:
+                break
+            node = getattr(node, "master", None)
+        else:
+            return None
+        steps = wheel_steps(self._wheel_acc, event.delta)
+        if steps:
+            self._param_canvas.yview_scroll(steps, "units")
+        return "break"
 
     # ── Tab 切换 ──────────────────────────────────────────────
     def _show_param_tab(self):
