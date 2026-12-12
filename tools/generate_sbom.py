@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -46,21 +47,27 @@ def get_pyinstaller_version() -> str:
 
 
 def get_dependencies() -> list[dict]:
-    """Get installed pip packages as SPDX packages."""
+    """Get installed pip packages as SPDX packages.
+
+    Raises RuntimeError when pip cannot be queried: an SBOM that silently
+    lists no dependencies still looks like a valid file and is worth nothing.
+    """
+    result = subprocess.run([sys.executable, "-m", "pip", "list", "--format=json"], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"pip list failed (exit {result.returncode}): {result.stderr.strip()[:200]}")
     try:
-        result = subprocess.run([sys.executable, "-m", "pip", "list", "--format=json"], capture_output=True, text=True)
         packages = json.loads(result.stdout)
-        return [
-            {
-                "SPDXID": f"SPDXRef-Package-{p['name']}",
-                "name": p["name"],
-                "versionInfo": p["version"],
-                "downloadLocation": "https://pypi.org/project/" + p["name"],
-            }
-            for p in packages
-        ]
-    except Exception:
-        return []
+    except ValueError as exc:
+        raise RuntimeError(f"pip list returned invalid JSON: {exc}") from exc
+    return [
+        {
+            "SPDXID": f"SPDXRef-Package-{p['name']}",
+            "name": p["name"],
+            "versionInfo": p["version"],
+            "downloadLocation": "https://pypi.org/project/" + p["name"],
+        }
+        for p in packages
+    ]
 
 
 def generate_sbom(src_dir: str = ".", out_dir: str = "dist") -> dict:
@@ -93,7 +100,8 @@ def generate_sbom(src_dir: str = ".", out_dir: str = "dist") -> dict:
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
         "name": f"2image-{version}",
-        "documentNamespace": f"https://github.com/Aswellle/2image/{version}",
+        # SPDX 要求每个文档的命名空间唯一：同一版本重复构建也要不同
+        "documentNamespace": f"https://spdx.org/spdxdocs/2image-{version}-{uuid.uuid4()}",
         "creationInfo": {
             "created": datetime.now(timezone.utc).isoformat(),
             "creators": [

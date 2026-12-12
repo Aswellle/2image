@@ -61,10 +61,17 @@ def build(
     with tempfile.NamedTemporaryFile("w", suffix=".iss", delete=False, encoding="utf-8") as f:
         iss_path = f.name
         f.write(rendered)
-    print(f"生成临时 .iss：{iss_path}")
-    cmd = [iscc_path, iss_path]
-    print("调用 Inno Setup 编译器:", " ".join(cmd))
-    proc = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    try:
+        print(f"生成临时 .iss：{iss_path}")
+        cmd = [iscc_path, iss_path]
+        print("调用 Inno Setup 编译器:", " ".join(cmd))
+        proc = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    finally:
+        # 编译器只在构建期间需要这份脚本，读完即删，不在临时目录里堆积
+        try:
+            os.remove(iss_path)
+        except OSError:
+            pass
     print(proc.stdout)
     if proc.stderr:
         print(proc.stderr, file=sys.stderr)
