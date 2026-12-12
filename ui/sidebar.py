@@ -159,9 +159,11 @@ class HistorySidebar:
         self._filter_timer = None
         self._wheel_acc = 0.0
         self._thumb_loader = ThumbnailLoader(app.root, workers=4)
-        # 增量物化队列：gen → 待物化条目；调度标志防重复排程
+        # 增量物化队列：gen → 待物化条目；调度标志记录已排程的代号，防同一代号重复排程
         self._pending: dict[int, list] = {}
-        self._mater_scheduled = False
+        self._mater_scheduled = 0  # 0 = 当前无排程
+        # 「加载更多」按钮：等该代号的分批队列排空后再排到整页卡片末尾
+        self._more_pending: tuple[int, int] | None = None
         # 宿主 Frame 销毁时关闭加载器，避免常驻线程泄漏
         parent.bind("<Destroy>", self._on_parent_destroy, add="+")
 
@@ -198,8 +200,7 @@ class HistorySidebar:
         self.sv = tk.StringVar()
 
         def _on_search(*_):
-            if self._search_timer:
-                self.app.root.after_cancel(self._search_timer)
+            self._cancel_search_timer()
 
             def _fire_search():
                 self._search_timer = None
@@ -356,6 +357,9 @@ class HistorySidebar:
         ).pack(fill="x", padx=6, pady=(0, 6))
 
     def _refresh_tag_chips(self):
+        # 构造时挂的 after(150) 可能在宿主已销毁后才到点（测试/极速关闭）
+        if not self._tag_bar_inner.winfo_exists():
+            return
         for w in self._tag_bar_inner.winfo_children():
             w.destroy()
         tags = get_all_tags()
@@ -422,8 +426,21 @@ class HistorySidebar:
         self.hc.yview_scroll(-1 if event.num == 4 else 1, "units")
 
     # ── 搜索 / 筛选清除（P0-08）─────────────────────────────
+    # 取消尚未触发的搜索防抖刷新（定时器已到点时静默忽略）
+    def _cancel_search_timer(self):
+        timer, self._search_timer = self._search_timer, None
+        if timer is not None:
+            try:
+                self.app.root.after_cancel(timer)
+            except tk.TclError:
+                pass
+
     def _clear_search(self):
+        # sv 的 trace 会为这次写入排一次 250ms 防抖刷新；不取消的话它与
+        # 下面的 150ms 刷新相隔 100ms 先后到达，整页卡片被连续重建两遍
         self.sv.set("")
+        self._cancel_search_timer()
+        self._last_search = ""  # 查询已变：下次输入同一关键词应回到顶部
         self._debounced_refresh()
 
     def _clear_filters(self):
@@ -513,34 +530,37 @@ class HistorySidebar:
             self._schedule_materialize(gen)
 
     def _schedule_materialize(self, gen: int) -> None:
-        if self._mater_scheduled:
+        # 标志必须带代号：只记布尔的话，新刷新恰好落在上一代的分批链
+        # 中间时，它的队列会被塞进 _pending 却再也没有人来调度
+        if self._mater_scheduled == gen:
             return
-        self._mater_scheduled = True
+        self._mater_scheduled = gen
         self.app.root.after(1, lambda: self._drain_pending(gen))
 
     def _drain_pending(self, gen: int) -> None:
         """物化下一批；gen 过期（期间又刷新）则整队作废。"""
-        self._mater_scheduled = False
+        if self._mater_scheduled == gen:
+            self._mater_scheduled = 0
         if gen != self._hist_gen:
             self._pending.pop(gen, None)
             return
         queue = self._pending.get(gen)
-        if not queue:
-            self._pending.pop(gen, None)
-            return
-        batch, queue[:] = queue[: self._MATER_BATCH], queue[self._MATER_BATCH :]
-        base = len(self._card_widgets)
-        for i, e in enumerate(batch):
-            self._card(e, gen, prio=base + i)
         if queue:
+            batch, queue[:] = queue[: self._MATER_BATCH], queue[self._MATER_BATCH :]
+            base = len(self._card_widgets)
+            for i, e in enumerate(batch):
+                self._card(e, gen, prio=base + i)
+        if self._pending.get(gen):
             self._schedule_materialize(gen)
         else:
             self._pending.pop(gen, None)
+            self._flush_more_btn(gen)
 
     def _refresh_hist(self, load_all: bool = False, keep_scroll: bool = False):
         # §44: 滚动锚点 —— 过滤/搜索触发的刷新保持用户当前查看位置
         anchor = self.hc.yview() if keep_scroll else None
         self._thumbs.clear()
+        self._more_pending = None  # 上一代挂起的「加载更多」随之作废
         # Fix-5: 每次刷新递增代号，使旧线程的回调自动失效
         self._hist_gen += 1
         cur_gen = self._hist_gen
@@ -573,7 +593,7 @@ class HistorySidebar:
             return
         self._materialize(cur_gen, items)  # P0-02: 页首优先，其余分批
         if _has_more:
-            self._append_more_btn(cur_gen, items[-1]["id"])
+            self._queue_more_btn(cur_gen, items[-1]["id"])
         if anchor is not None:
             self.hc.yview_moveto(anchor[0])
 
@@ -612,6 +632,23 @@ class HistorySidebar:
                 cursor="hand2",
                 command=self._clear_search,
             ).pack(pady=(10, 0))
+
+    # 「加载更多」必须排在整页卡片之后：满页时其余卡片还在分批队列里，
+    # 此时直接 pack 会把按钮插在首批 12 张卡片与后续卡片之间，等队列排空再追加
+    def _queue_more_btn(self, gen: int, after_id: int) -> None:
+        if self._pending.get(gen):
+            self._more_pending = (gen, after_id)
+        else:
+            self._append_more_btn(gen, after_id)
+
+    # 分批队列排空后补排挂起的「加载更多」按钮
+    def _flush_more_btn(self, gen: int) -> None:
+        pending = self._more_pending
+        if not pending or pending[0] != gen:
+            return
+        self._more_pending = None
+        if gen == self._hist_gen:
+            self._append_more_btn(gen, pending[1])
 
     def _append_more_btn(self, gen: int, after_id: int):
         """DATA-003: keyset 分页「加载更多」—— 追加下一页，不全量重载。"""
@@ -663,7 +700,7 @@ class HistorySidebar:
             return
         self._materialize(gen, items, prio_offset=len(self._card_widgets))
         if has_more:
-            self._append_more_btn(gen, items[-1]["id"])
+            self._queue_more_btn(gen, items[-1]["id"])
 
     def _card(self, e: dict, gen: int, prio: int = 0):
         """
@@ -728,20 +765,23 @@ class HistorySidebar:
         hover_targets = [card, inn, right, _thumb_f, thumb_lbl, title_lbl, sub_lbl]
 
         def _hover_on(_ev=None):
-            if self.app.sel_id != e["id"] and not is_fav:
-                for w in hover_targets:
-                    try:
-                        w.config(bg=C["card"])
-                    except tk.TclError:
-                        pass
+            # 收藏态读实时值：建卡后才收藏的卡片不再参与悬停换色
+            if self.app.sel_id == e["id"] or self._card_is_fav(e["id"], is_fav):
+                return
+            for w in hover_targets:
+                try:
+                    w.config(bg=C["card"])
+                except tk.TclError:
+                    pass
 
         def _hover_off(_ev=None):
-            if self.app.sel_id != e["id"] and not is_fav:
-                for w in hover_targets:
-                    try:
-                        w.config(bg=cbg)
-                    except tk.TclError:
-                        pass
+            if self.app.sel_id == e["id"] or self._card_is_fav(e["id"], is_fav):
+                return
+            for w in hover_targets:
+                try:
+                    w.config(bg=cbg)
+                except tk.TclError:
+                    pass
 
         for _hw in hover_targets:
             _hw.bind("<Enter>", _hover_on, add="+")
@@ -963,8 +1003,10 @@ class HistorySidebar:
             star_btn,
             tag_btn,
             cmp_btn,
+            phrase_btn,
             del_btn,
             _thumb_f,
+            thumb_lbl,
         ]
         if tags_list:
             # tf 是 right 的子 Frame，bg 也是 cbg
@@ -976,7 +1018,9 @@ class HistorySidebar:
             new_cbg = C["card_sel"] if is_selected else (C["card_fav"] if _is_fav else C["panel"])
             new_border = C["hl"] if is_selected else (C["star_on"] if _is_fav else C["sep"])
             try:
-                _card.config(highlightbackground=new_border)
+                # card 自身的底色是内层四周 8px 的边圈，必须一起换，
+                # 否则原地选中的卡片外圈仍是旧色
+                _card.config(bg=new_cbg, highlightbackground=new_border)
                 for w in _cbg_w:
                     try:
                         w.config(bg=new_cbg)
@@ -1383,11 +1427,26 @@ class HistorySidebar:
         ent.bind("<Return>", lambda ev: _confirm())
         ent.bind("<Escape>", lambda ev: _cancel())
 
+    # 卡片当前的收藏态：原地切换后以注册表为准，卡片已销毁则退回建卡时的值
+    def _card_is_fav(self, entry_id: int, fallback: bool = False) -> bool:
+        cd = self._card_widgets.get(entry_id)
+        return bool(cd["is_fav"]) if cd else fallback
+
     def _toggle_fav(self, entry):
         # 高频整理动作：即点即切换 + toast 反馈，不再弹两次模态框
-        is_fav = bool(entry.get("favorited", 0))
-        new_fav = not is_fav
-        toggle_favorite(entry["id"], new_fav)
+        # entry 是建卡时捕获的快照：状态以卡片注册表为准并回写，
+        # 否则同一张卡片第二次点击仍读到旧值，星标只加得上去、点不掉
+        cd = self._card_widgets.get(entry["id"])
+        if cd is not None:
+            entry["favorited"] = 1 if cd["is_fav"] else 0
+        new_fav = not bool(entry.get("favorited", 0))
+        try:
+            toggle_favorite(entry["id"], new_fav)
+        except Exception as exc:
+            self.app._log(f"⚠ 切换收藏失败 id={entry['id']}: {exc}")
+            self.app._toast(_("toast_fav_failed"), "error")
+            return
+        entry["favorited"] = 1 if new_fav else 0
         title = self.app._display_title(entry)
         self.app._toast(_("toast_fav_on" if new_fav else "toast_fav_off", name=title), "info")
 

@@ -3918,6 +3918,10 @@ STRINGS = {
         "zh-CN": "已取消收藏：{name}",
         "en": "Removed from favorites: {name}",
     },
+    "toast_fav_failed": {
+        "zh-CN": "收藏状态未能保存，请重试",
+        "en": "Couldn't save the favorite change — please try again",
+    },
     "prompt_placeholder": {
         "zh-CN": "描述你想要的画面，支持中文，自动翻译…\nCtrl + Enter 生成",
         "en": "Describe the image you want — Chinese supported, auto-translated…\nCtrl + Enter to generate",
