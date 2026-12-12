@@ -337,3 +337,33 @@ def test_export_failure_is_reported_from_the_worker(app, monkeypatch, tmp_path):
     finally:
         dash.win.destroy()
         real._stats_win = None
+
+
+def test_heatmap_shrinks_to_stay_inside_a_narrow_window(app, monkeypatch):
+    """固定 850px 宽的热力图在窄窗口里会被两侧裁掉（1 月与 12 月）。"""
+    _fake_data(monkeypatch)
+    real, _saved = app
+    real._show_stats()
+    dash = real._stats_win
+    try:
+        assert _pump(dash.win, lambda: _heatmap_canvas(dash.win) is not None)
+        cv = _heatmap_canvas(dash.win)
+        host = cv.master
+        cells = len(cv.find_withtag("cell"))
+        assert cells >= 365  # 首周里落在上一年末尾的几天也一并画出来补齐整周
+        wide = cv.winfo_width()
+        assert wide > 800
+
+        dash.win.minsize(600, 600)
+        dash.win.geometry("700x600")
+        # 容器的 Configure 事件排在几何更新之后，等画布真正完成重排再断言
+        assert _pump(dash.win, lambda: host.winfo_width() < 700 and cv.winfo_width() <= host.winfo_width()), (
+            "窗口变窄后热力图没有跟着收缩，两端被裁切"
+        )
+        assert cv.winfo_width() < wide, "窗口变窄后格子应当收缩"
+        right_edge = max(cv.bbox(item)[2] for item in cv.find_withtag("cell"))
+        assert 0 <= right_edge <= cv.winfo_width()
+        assert len(cv.find_withtag("cell")) == cells, "缩窄后 12 个月的格子必须一格不少"
+    finally:
+        dash.win.destroy()
+        real._stats_win = None
