@@ -350,7 +350,7 @@ class PromptWizard(tk.Toplevel):
             tab_bar,
             text=_("wizard_param_tab"),
             font=F["btn"],
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             padx=22,
@@ -905,14 +905,14 @@ class PromptWizard(tk.Toplevel):
         self._param_host.pack(fill="both", expand=True)
         self._tmpl_host.pack_forget()
         self._tmpl_action_bar.pack_forget()
-        self._tab_param_btn.config(bg=C["hl"], fg="white")
+        self._tab_param_btn.config(bg=C["hl_deep"], fg="white")
         self._tab_tmpl_btn.config(bg=C["acc"], fg=C["text_inverse"])
 
     def _show_tmpl_tab(self):
         self._param_host.pack_forget()
         self._tmpl_action_bar.pack(side="bottom", fill="x")
         self._tmpl_host.pack(fill="both", expand=True)
-        self._tab_tmpl_btn.config(bg=C["hl"], fg="white")
+        self._tab_tmpl_btn.config(bg=C["hl_deep"], fg="white")
         self._tab_param_btn.config(bg=C["acc"], fg=C["text_inverse"])
         self._left_canvas.yview_moveto(0)
 

@@ -368,7 +368,7 @@ class App:
             bar,
             text=_("btn_free_config"),
             font=F["small_b"],
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             padx=10,

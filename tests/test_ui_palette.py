@@ -59,7 +59,6 @@ ALLOWED = {
     # provider 章节品牌色（wizard_free）；也用作统计看板第 3 名的铜色
     "#ff6a00",
     "#d97706",
-    "#8b5cf6",
     # 提示词模板分类色（prompt_wizard._CATEGORY_COLORS）
     "#be185d",
     "#1e40af",

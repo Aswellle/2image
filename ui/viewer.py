@@ -559,7 +559,7 @@ class ImageViewerWindow(tk.Toplevel):
             return
         self._crop_mode = not self._crop_mode
         if self._crop_mode:
-            self._crop_btn.config(bg=C["hl"], text=_("viewer_cancel_crop"))
+            self._crop_btn.config(bg=C["hl_deep"], text=_("viewer_cancel_crop"))
             self.cv.config(cursor="crosshair")
             self._info_tip.config(text=_("viewer_crop_mode_tip"))
         else:

@@ -129,7 +129,7 @@ class PaidWizard(tk.Toplevel):
             text=_("wizard_paid_header_subtitle"),
             font=F["body_b"],
             bg=C["paid"],
-            fg=C["purple_soft"],
+            fg="white",
             anchor="w",
             justify="left",
         )

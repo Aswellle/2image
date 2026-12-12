@@ -341,7 +341,7 @@ class LLMWizard(tk.Toplevel):
         model_f = tk.Frame(inner, bg=C["card"], highlightbackground=C["purple"], highlightthickness=1)
         model_f.pack(fill="x", padx=PX, pady=(6, 0))
         tk.Label(
-            model_f, text=_("wizard_llm_model_priority_label"), font=F["body_b"], bg=C["card"], fg=C["purple"]
+            model_f, text=_("wizard_llm_model_priority_label"), font=F["body_b"], bg=C["card"], fg=C["purple_soft"]
         ).pack(anchor="w", padx=12, pady=(8, 4))
         for name, desc in _SF_MODELS_INFO:
             row = tk.Frame(model_f, bg=C["card"])
@@ -384,7 +384,7 @@ class LLMWizard(tk.Toplevel):
             text=_("wizard_llm_sf_register_btn"),
             font=F["body"],
             bg=C["ok"],
-            fg="white",
+            fg=C["ok_fg"],
             bd=0,
             padx=12,
             pady=5,
@@ -463,7 +463,7 @@ class LLMWizard(tk.Toplevel):
     def _section(self, parent, num, title, tag, tag_color, px=24):
         f = tk.Frame(parent, bg=C["bg"])
         f.pack(fill="x", padx=px, pady=(16, 4))
-        badge = tk.Label(f, text=f" {num} ", font=F["btn"], bg=C["hl"], fg="white")
+        badge = tk.Label(f, text=f" {num} ", font=F["btn"], bg=C["hl_deep"], fg="white")
         badge.pack(side="left")
         title_lbl = tk.Label(f, text=f"  {title}", font=F["h1"], bg=C["bg"], fg=C["text"])
         title_lbl.pack(side="left")

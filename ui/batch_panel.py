@@ -306,7 +306,7 @@ class BatchPanel(tk.Frame):
             self._ctrl,
             text=_("btn_stop"),
             font=F["small_b"],
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             padx=8,

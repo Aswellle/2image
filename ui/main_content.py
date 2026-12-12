@@ -428,7 +428,7 @@ class MainContent:
             opt,
             text=_("btn_generate"),
             font=F["btn"],
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             padx=16,
@@ -563,7 +563,7 @@ class MainContent:
             _seg,
             text=_("mode_t2i"),
             font=F["small_b"],
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             padx=16,
@@ -662,7 +662,7 @@ class MainContent:
             tb,
             text=_("btn_open_viewer"),
             font=F["small_b"],
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             padx=10,
@@ -837,7 +837,7 @@ class MainContent:
             hdr,
             text="📁 " + _("btn_export").strip(),
             font=F["body"],
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             padx=12,
@@ -1470,7 +1470,7 @@ class MainContent:
             return
 
         if mode == "t2i":
-            self._mode_t2i_btn.config(bg=C["hl"], fg="white")
+            self._mode_t2i_btn.config(bg=C["hl_deep"], fg="white")
             self._mode_i2i_btn.config(bg=C["panel"], fg=C["sub"])
 
             self._provider_cb.config(values=self._t2i_provider_list)

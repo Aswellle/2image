@@ -185,7 +185,7 @@ class HistorySidebar:
         tk.Button(
             lh,
             text=_("btn_export"),
-            bg=C["hl"],
+            bg=C["hl_deep"],
             fg="white",
             bd=0,
             font=F["body"],
@@ -374,7 +374,7 @@ class HistorySidebar:
             self._tag_bar_inner,
             text=_("btn_show_all"),
             font=F["tiny_b"],
-            bg=C["hl"] if all_active else C["acc"],
+            bg=C["hl_deep"] if all_active else C["acc"],
             fg="white",
             bd=0,
             padx=6,

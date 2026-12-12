@@ -295,9 +295,7 @@ class PhrasePanel(tk.Toplevel):
         tk.Label(hdr, text=_("phrase_title"), font=F["h1"], bg=C["purple"], fg="white").pack(
             side="left", padx=14, pady=10
         )
-        tk.Label(hdr, text=_("phrase_hint"), font=F["small"], bg=C["purple"], fg=C["purple_soft"]).pack(
-            side="left", padx=4
-        )
+        tk.Label(hdr, text=_("phrase_hint"), font=F["small"], bg=C["purple"], fg="white").pack(side="left", padx=4)
 
         # ── 搜索栏 ────────────────────────────────────────────
         sf = tk.Frame(self, bg=C["panel"])

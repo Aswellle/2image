@@ -44,7 +44,7 @@ class StatsDashboard:
         TXT = C["text"]
         SUB = C["text_muted"]
         OK = C["ok"]
-        HL = C["hl"]
+        HL = C["hl_deep"]  # 刷新 / 导出按钮的白字底色
         ACC = C["cmp_a"]
 
         # 热力图 5+1 级颜色（深色主题青绿渐变）

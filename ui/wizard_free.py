@@ -522,7 +522,7 @@ class ConfigWizard(tk.Toplevel):
             text=_("wz_sg_register"),
             font=F["body"],
             bg="#d97706",
-            fg="white",
+            fg=C["warn_fg"],
             bd=0,
             padx=12,
             pady=5,
@@ -827,7 +827,7 @@ class ConfigWizard(tk.Toplevel):
             text=_("wz_ds_register"),
             font=F["body"],
             bg="#ff6a00",
-            fg="white",
+            fg=C["warn_fg"],
             bd=0,
             padx=12,
             pady=5,
@@ -863,7 +863,7 @@ class ConfigWizard(tk.Toplevel):
         #   11. Bria AI（v7 新增）
         # ══════════════════════════════════════════════════════
         self._divider(inner)
-        self._section(inner, "11", _("wz_br_title"), _("wz_br_tag"), "#8b5cf6", PX)
+        self._section(inner, "11", _("wz_br_title"), _("wz_br_tag"), C["purple_soft"], PX)
         self._info_card(
             inner,
             [
@@ -975,7 +975,7 @@ class ConfigWizard(tk.Toplevel):
         self._divider(inner)
         qual_hdr = tk.Frame(inner, bg=C["bg"])
         qual_hdr.pack(fill="x", padx=PX, pady=(0, 4))
-        tk.Label(qual_hdr, text=" Q ", font=F["btn"], bg=C["hl"], fg="white").pack(side="left")
+        tk.Label(qual_hdr, text=" Q ", font=F["btn"], bg=C["hl_deep"], fg="white").pack(side="left")
         tk.Label(qual_hdr, text=_("wz_qual_title"), font=F["h1"], bg=C["bg"], fg=C["text"]).pack(side="left")
         tk.Label(qual_hdr, text=_("wz_qual_subtitle"), font=F["body"], bg=C["bg"], fg=C["warn"]).pack(side="left")
 
@@ -1029,7 +1029,7 @@ class ConfigWizard(tk.Toplevel):
     def _section(self, parent, num, title, tag, tag_color, px=24):
         f = tk.Frame(parent, bg=C["bg"])
         f.pack(fill="x", padx=px, pady=(16, 4))
-        badge = tk.Label(f, text=f" {num} ", font=F["btn"], bg=C["hl"], fg="white")
+        badge = tk.Label(f, text=f" {num} ", font=F["btn"], bg=C["hl_deep"], fg="white")
         badge.pack(side="left")
         title_lbl = tk.Label(f, text=f"  {title}", font=F["h1"], bg=C["bg"], fg=C["text"])
         title_lbl.pack(side="left")
