@@ -14,6 +14,7 @@ from tkinter import ttk, messagebox, filedialog, scrolledtext
 from PIL import Image, ImageTk
 
 from config.fonts import F
+from config.settings import SIZE_OPTIONS
 from config.theme import C
 from config.i18n import _
 from ui.button_states import set_enabled
@@ -257,6 +258,7 @@ class MainContent:
         self._pre_i2i_provider: str | None = None
         # 图生图参考图状态
         self._ref_image: bytes | None = None
+        self._ref_path: str | None = None  # 参考图来源路径；与 app.cur_path 同步用
         self._ref_strength = tk.DoubleVar(value=0.6)
         self._ref_thumb_photo = None  # 预览缩略图 PhotoImage（防 GC）
         # 最近一次来自提示词助手模板的模板 ID；提示词被改写后清空
@@ -392,25 +394,13 @@ class MainContent:
         opt = tk.Frame(R, bg=C["bg"])
         opt.pack(fill="x", padx=14, pady=(0, 4))
         tk.Label(opt, text=_("lbl_size"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
-        sz_default = self.app.cfg.get("default_size", "1024x1024").replace("×", "x")
-        self.szv = tk.StringVar(value=sz_default)
-        ttk.Combobox(
-            opt,
-            textvariable=self.szv,
-            width=12,
-            state="readonly",
-            values=[
-                "512x512",
-                "768x768",
-                "1024x1024",
-                "1024x576",
-                "1280x720",
-                "1920x1080",
-                "576x1024",
-                "720x1280",
-                "768x1024",
-            ],
-        ).pack(side="left", padx=(2, 8))
+        # 下拉框只读：配置里的值不在选项内时回落默认，避免显示一个
+        # 列表里没有的尺寸、生成时再按它解析像素出错
+        sz_default = str(self.app.cfg.get("default_size") or "").replace("×", "x")
+        self.szv = tk.StringVar(value=sz_default if sz_default in SIZE_OPTIONS else SIZE_OPTIONS[2])
+        ttk.Combobox(opt, textvariable=self.szv, width=12, state="readonly", values=list(SIZE_OPTIONS)).pack(
+            side="left", padx=(2, 8)
+        )
         tk.Label(opt, text=_("lbl_provider"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self.pv = tk.StringVar(value=_("provider_auto"))
         # 下拉框展示 display name，pv 保存的也是 display name；
@@ -995,7 +985,11 @@ class MainContent:
             # 标题（显示更多字符，换行显示）
             title = self.app._display_title(e)
             ts = e.get("timestamp", "")[:16]
-            prov = (e.get("provider") or "")[-22:]
+            # 从开头截断：接口名靠前半段区分，截尾部会把 Gemini / Nano Banana
+            # 这类名称切得认不出来
+            prov = (e.get("provider") or "")[:22]
+            if len(e.get("provider") or "") > 22:
+                prov += "…"
 
             tk.Label(
                 cell,
@@ -1592,13 +1586,18 @@ class MainContent:
                 return
             with open(path, "rb") as _fh:
                 self._ref_image = _fh.read()
+            self._ref_path = path
             set_enabled(self._ref_clear_btn, True)
             self._ref_pick_btn.config(text=_("btn_change_ref"))
             self._update_ref_thumb()
+            # 预览换成参考图后，「当前图片」状态跟着走：否则另存为 / 复制
+            # 路径 / 查看器仍指向之前选中的那张历史图
+            self.app.cur_path = path
             self.app._cur_bytes = self._ref_image
             self._set_preview(self._ref_image)
         except Exception as e:
             self._ref_image = None
+            self._ref_path = None
             self._ref_pick_btn.config(text=_("ref_read_failed"))
             self.app._st(_("err_ref_read", detail=e), "err")
 
@@ -1606,6 +1605,12 @@ class MainContent:
         """清除参考图，恢复占位符。"""
         self._ref_image = None
         self._ref_thumb_photo = None
+        # 当前图片状态还指着刚撤下的参考图：一并清掉，不让另存为/查看器
+        # 导出一个预览里已经不存在的图
+        if self._ref_path and self.app.cur_path == self._ref_path:
+            self.app.cur_path = None
+            self.app._cur_bytes = None
+        self._ref_path = None
         set_enabled(self._ref_clear_btn, False)
         self._ref_pick_btn.config(text=_("btn_upload_ref"))
         self._draw_ref_placeholder()

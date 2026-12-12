@@ -37,9 +37,6 @@ from services.providers import (
     PROVIDER_KEYS,
 )
 
-MAX_NICK_LEN = 20  # 昵称/提示符显示截断长度
-
-
 from config.i18n import STRINGS, _, get_language, init_language
 from config.theme import DARK_THEME as C
 from config.theme import init_theme, tag_color
@@ -65,6 +62,7 @@ SIDEBAR_MAX = 600
 # 侧栏上限因此必须随窗口收缩，而不是固定 600px。
 CONTENT_MIN = 760
 SASH_W = 6
+MAX_NICK_LEN = 20  # 昵称/提示符显示截断长度
 
 
 # ══════════════════════════════════════════════════════════════
@@ -135,6 +133,10 @@ class App:
         self._stats_win = None
         self._about_win = None
         self._cur_bytes = None
+        # 调试日志面板的行数上限：超过后裁到保留行数（完整日志在 debug.log）
+        self._LOG_MAX_LINES = 2000
+        self._LOG_KEEP_LINES = 1500
+        self._log_lines = 0  # 调试日志 Text 的当前行数
         self.toasts = ToastManager(root)
 
         # Sidebar width（§41：持久化；§42：可折叠）
@@ -477,7 +479,9 @@ class App:
     def _sash_move(self, e):
         if self._sash_drag_x is None:
             return
-        self._sidebar_w = max(SIDEBAR_MIN, min(self._max_sidebar_w(), self._sash_drag_w + e.x_root - self._sash_drag_x))
+        self._sidebar_w = max(
+            self._SIDEBAR_MIN, min(self._max_sidebar_w(), self._sash_drag_w + e.x_root - self._sash_drag_x)
+        )
         # 拖动期间只做轻量布局（跳过卡片 wraplength 遍历），保证丝滑
         bw = self._body.winfo_width()
         bh = self._body.winfo_height()
@@ -500,7 +504,8 @@ class App:
 
     def _sash_reset(self, e):
         """双击分隔条恢复默认宽度（§41）。"""
-        self._sidebar_w = SIDEBAR_DEF
+        # 默认宽随缩放系数实例化：用未缩放的常量在高 DPI 下会窄一截
+        self._sidebar_w = self._SIDEBAR_DEF
         self._sidebar_collapsed = False
         self._place_panels()
         self.sidebar._update_card_wraplength(self._sidebar_w)
@@ -986,6 +991,13 @@ class App:
             safe_msg = msg.replace("\n", "\\n").replace("\r", "\\r")
             self.content.logt.configure(state="normal")
             self.content.logt.insert("end", f"[{datetime.now().strftime('%H:%M:%S')}] {safe_msg}\n")
+            # 长会话/队列跑几百单后日志会无限增长，Text 控件越拖越卡：
+            # 超出上限时丢掉最旧的一段（完整日志始终在 debug.log 里）
+            self._log_lines += 1
+            if self._log_lines > self._LOG_MAX_LINES:
+                drop = self._log_lines - self._LOG_KEEP_LINES
+                self.content.logt.delete("1.0", f"{drop + 1}.0")
+                self._log_lines -= drop
             self.content.logt.see("end")
             self.content.logt.configure(state="disabled")
 
@@ -1000,6 +1012,7 @@ class App:
         self.content.logt.configure(state="normal")
         self.content.logt.delete("1.0", "end")
         self.content.logt.configure(state="disabled")
+        self._log_lines = 0
 
     # ══════════════════════════════════════════════════════════
     #   单张图片生成 (delegated to GenerationController) ─────────

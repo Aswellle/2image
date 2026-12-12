@@ -16,7 +16,7 @@ from config.fonts import F
 from config.theme import DARK_THEME as C
 from config.i18n import _
 from config.ui_geometry import centered_geometry, scaled
-from config.settings import save_config
+from config.settings import SIZE_OPTIONS, save_config
 
 
 class ShortcutsWindow(tk.Toplevel):
@@ -92,6 +92,11 @@ class ShortcutsWindow(tk.Toplevel):
 class AppSettingsWindow(tk.Toplevel):
     """应用偏好设置（语言 / 默认尺寸 / 启动行为）。"""
 
+    # 默认尺寸下拉的初始值；配置里的值不在选项内时回落 1024x1024
+    def _initial_size(self) -> str:
+        value = str(self.app.cfg.get("default_size") or "").replace("×", "x")
+        return value if value in SIZE_OPTIONS else SIZE_OPTIONS[2]
+
     def __init__(self, parent_app):
         super().__init__(parent_app.root)
         self.app = parent_app
@@ -138,24 +143,10 @@ class AppSettingsWindow(tk.Toplevel):
         tk.Label(body, text=_("settings_default_size"), font=F["btn"], bg=C["bg"], fg=C["sub"]).pack(
             anchor="w", pady=(0, 4)
         )
-        sz_var = tk.StringVar(value=self.app.cfg.get("default_size", "1024x1024").replace("×", "x"))
-        ttk.Combobox(
-            body,
-            textvariable=sz_var,
-            state="readonly",
-            width=20,
-            values=[
-                "512x512",
-                "768x768",
-                "1024x1024",
-                "1024x576",
-                "1280x720",
-                "1920x1080",
-                "576x1024",
-                "720x1280",
-                "768x1024",
-            ],
-        ).pack(anchor="w", pady=(0, 14))
+        sz_var = tk.StringVar(value=self._initial_size())
+        ttk.Combobox(body, textvariable=sz_var, state="readonly", width=20, values=list(SIZE_OPTIONS)).pack(
+            anchor="w", pady=(0, 14)
+        )
 
         tk.Label(body, text=_("settings_startup"), font=F["btn"], bg=C["bg"], fg=C["sub"]).pack(anchor="w", pady=(0, 4))
         wiz_var = tk.BooleanVar(value=self.app.cfg.get("show_wizard_on_start", True))
@@ -185,14 +176,19 @@ class AppSettingsWindow(tk.Toplevel):
         st.pack(anchor="w", pady=(12, 0))
 
         def _save() -> None:
-            self.app.cfg["default_size"] = sz_var.get()
-            self.app.cfg["show_wizard_on_start"] = wiz_var.get()
-            self.app.cfg["update_check_on_start"] = upd_var.get()
+            # 先落盘再改内存：写盘失败时内存配置保持原样，不会出现
+            # 「界面显示已保存、重启后却丢失」的不一致
+            updates = {
+                "default_size": sz_var.get(),
+                "show_wizard_on_start": wiz_var.get(),
+                "update_check_on_start": upd_var.get(),
+            }
             try:
-                save_config(self.app.cfg)
+                save_config({**self.app.cfg, **updates})
             except OSError as exc:
                 messagebox.showerror(_("dlg_tip"), _("wizard_save_failed", err=str(exc)), parent=win)
                 return
+            self.app.cfg.update(updates)
             self.app.content.szv.set(sz_var.get())
             if lang_var.get() != self.app.cfg.get("language", "zh-CN"):
                 # set_language 内部会再次 save_config 并提示重启生效
