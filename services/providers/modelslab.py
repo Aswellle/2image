@@ -26,12 +26,14 @@ from typing import Callable, Tuple
 from services.generation.errors import (
     ProviderAuthError,
     ProviderConfigError,
+    ProviderError,
+    ProviderInvalidResponseError,
     ProviderQuotaError,
     ProviderTransientError,
 )
 from services.providers._net import (
     get_session as _get_session,
-    validate_image_url as _validate_image_url,
+    mark_billed,
     safe_get_image as _safe_get_image,
     raise_if_cancelled as _raise_if_cancelled,
 )
@@ -135,6 +137,8 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
             gap = time.time() - _LAST_DONE_TS[0]
             if gap < _MIN_INTERVAL:
                 time.sleep(_MIN_INTERVAL - gap)
+            # 提交即可能消耗额度：提交后的失败不得换模型重提
+            mark_billed()
             try:
                 _resp = _get_session().post(_API_URL, json=payload, timeout=_TIMEOUT)
             except requests.exceptions.ConnectionError as e:
@@ -145,12 +149,11 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
 
         # ── 锁外处理响应 ─────────────────────────────────────────
         if _net_error:
-            kind, exc = _net_error
-            if kind == "conn":
-                log(f"    网络错误: {exc}，换模型…")
-            else:
-                log("    提交超时，换模型…")
-            continue
+            # 提交超时/断连时服务端可能已接收任务：换模型重提会重复计费
+            kind, _exc = _net_error
+            label = "网络错误" if kind == "conn" else "提交超时"
+            log(f"    {label}，不再换模型重提")
+            raise ProviderTransientError("ModelsLab 提交失败，请求可能已被服务端接收")
 
         sc = _resp.status_code
         log(f"    提交状态:{sc}")
@@ -185,13 +188,11 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
                 continue
             try:
                 img_bytes = _download_image(outputs[0], log)
-                log(f"  ✓ ModelsLab/{model_id} 成功，{len(img_bytes) // 1024}KB")
-                # 直接返回 —— result 会在下一轮模型迭代被重置，
-                # continue 会把成功结果丢弃（契约测试发现的 bug）
-                return (img_bytes, f"ModelsLab/{model_id}")
-            except Exception as e:
-                log(f"    下载失败: {e}，换模型…")
-            continue
+            except ProviderError as e:
+                # 图片已生成（可能已计费）：下载失败不得换模型重新提交
+                raise ProviderInvalidResponseError(f"ModelsLab 图片下载失败：{e}") from e
+            log(f"  ✓ ModelsLab/{model_id} 成功，{len(img_bytes) // 1024}KB")
+            return (img_bytes, f"ModelsLab/{model_id}")
 
         # ── 状态：processing → 轮询（锁外）─────────────────────────
         if status in ("processing", "queued"):
@@ -226,10 +227,11 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
                     if fout:
                         try:
                             img_bytes = _download_image(fout[0], log)
-                            log(f"  ✓ ModelsLab/{model_id} 轮询成功，{len(img_bytes) // 1024}KB")
-                            poll_result = (img_bytes, f"ModelsLab/{model_id}")
-                        except Exception as e:
-                            log(f"    轮询下载失败: {e}")
+                        except ProviderError as e:
+                            # 任务已成功（可能已计费）：换模型重提会重复计费
+                            raise ProviderInvalidResponseError(f"ModelsLab 轮询结果下载失败：{e}") from e
+                        log(f"  ✓ ModelsLab/{model_id} 轮询成功，{len(img_bytes) // 1024}KB")
+                        poll_result = (img_bytes, f"ModelsLab/{model_id}")
                     break
                 if fs in ("failed", "error"):
                     log(f"    生成失败: {fj.get('message', fj.get('error', ''))}")

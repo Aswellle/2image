@@ -26,6 +26,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
     safe_get_image as _safe_get_image,
     raise_for_response,
 )
@@ -77,10 +78,11 @@ def try_together_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
             time.sleep(_MIN_INTV - gap)
         _LAST_DONE[0] = time.time()  # 预占时间槽，锁外等待/请求
 
-    last_err = None
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             log(f"[Together AI] 尝试 {attempt}/{_MAX_RETRIES}…")
+            # 请求一旦发出就可能计费：超时/解析失败不得内联重试
+            mark_billed()
             resp = _get_session().post(
                 _ENDPOINT,
                 headers=headers,
@@ -116,18 +118,11 @@ def try_together_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
 
         except ProviderError:
             raise  # 类型化错误直通：重试/回退由 orchestrator 按 code 决策
-        except (ValueError, RuntimeError) as e:
-            last_err = e
-            log(f"[Together AI] 错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
         except requests.RequestException as e:
-            last_err = RuntimeError(str(e))
-            log(f"[Together AI] 网络错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
+            # 请求可能已被服务端接收并计费：不再内联重试
+            raise ProviderTransientError(f"Together AI 网络请求失败：{e}") from e
 
-    raise ProviderTransientError(f"Together AI 全部重试失败：{last_err}")
+    raise ProviderTransientError("Together AI 全部尝试均触发速率限制（429）")
 
 
 def _extract_image(data: dict, log: Callable) -> bytes:

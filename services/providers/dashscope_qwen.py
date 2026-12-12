@@ -28,6 +28,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
     raise_if_cancelled as _raise_if_cancelled,
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
@@ -123,6 +124,8 @@ def try_dashscope_qwen(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
         gap = time.time() - _LAST_DONE[0]
         if gap < _MIN_INTV:
             time.sleep(_MIN_INTV - gap)
+        # 提交即可能消耗额度/计费：提交后的失败不得整笔重试
+        mark_billed()
         try:
             resp = _get_session().post(_SUBMIT_URL, headers=headers, json=payload, timeout=_TIMEOUT)
         except requests.exceptions.ConnectionError as e:
@@ -198,6 +201,7 @@ def _generate_sync(model: str, prompt: str, w: int, h: int, seed: int, key: str,
         gap = time.time() - _LAST_DONE[0]
         if gap < _MIN_INTV:
             time.sleep(_MIN_INTV - gap)
+        mark_billed()
         try:
             resp = _get_session().post(_SYNC_URL, headers=headers, json=payload, timeout=120)
         except requests.exceptions.ConnectionError as e:

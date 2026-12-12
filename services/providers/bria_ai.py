@@ -23,6 +23,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
 )
@@ -79,6 +80,8 @@ def try_bria_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
         gap = time.time() - _LAST_DONE[0]
         if gap < _MIN_INTV:
             time.sleep(_MIN_INTV - gap)
+        # 免费次数用尽后按量计费：提交后的失败不得整笔重试
+        mark_billed()
         try:
             resp = _get_session().post(_ENDPOINT, headers=headers, json=payload, timeout=_TIMEOUT)
         except requests.exceptions.ConnectionError as e:

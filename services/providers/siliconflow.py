@@ -20,8 +20,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
-    validate_image_url as _validate_image_url,
-    safe_error_text as _safe_error_text,
+    mark_billed as _mark_billed,
     safe_get_image as _safe_get_image,
 )
 
@@ -110,6 +109,8 @@ def try_siliconflow(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         if hq_mode and use_guid and "flux" not in model_id.lower():
             payload["negative_prompt"] = _HQ_NEGATIVE
 
+        # 提交即可能消耗额度：此后的瞬态失败由包装层关闭重试，避免重复提交
+        _mark_billed()
         try:
             resp = _get_session().post(
                 "https://api.siliconflow.cn/v1/images/generations", headers=headers, json=payload, timeout=90

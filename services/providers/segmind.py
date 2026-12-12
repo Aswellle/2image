@@ -29,6 +29,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
+    mark_billed,
     safe_error_text as _safe_error_text,
     read_bounded as _read_bounded,
 )
@@ -118,17 +119,15 @@ def try_segmind(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
                 time.sleep(_MIN_INTERVAL - gap)
 
             for attempt in range(1, 4):
+                # 提交即可能消耗预付额度：超时/断连后不得重试同一笔提交
+                mark_billed()
                 try:
                     resp = _get_session().post(url, headers=headers, json=payload, timeout=_TIMEOUT)
                 except requests.exceptions.ConnectionError as e:
-                    log(f"    网络错误: {e}")
-                    break
+                    # 请求可能已送达：换模型重提会重复计费，直接上报
+                    raise ProviderTransientError(f"Segmind 无法连接：{e}") from e
                 except requests.exceptions.Timeout:
-                    log(f"    超时第{attempt}次")
-                    if attempt < 3:
-                        time.sleep(10 * attempt)
-                        continue
-                    break
+                    raise ProviderTransientError("Segmind 提交超时，请求可能已被服务端接收")
 
                 sc = resp.status_code
                 log(f"    [{attempt}] 状态:{sc}")

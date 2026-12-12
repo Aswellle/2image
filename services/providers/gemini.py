@@ -27,7 +27,12 @@ from services.generation.errors import (
     ProviderInvalidResponseError,
     ProviderTransientError,
 )
-from services.providers._net import get_session as _get_session, normalize_reference_image, raise_for_response
+from services.providers._net import (
+    get_session as _get_session,
+    mark_billed,
+    normalize_reference_image,
+    raise_for_response,
+)
 
 
 PROVIDER_INFO = {
@@ -105,10 +110,11 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
             time.sleep(_MIN_INTV - gap)
         _LAST_DONE[0] = time.time()
 
-    last_err = None
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             log(f"[Gemini] 尝试 {attempt}/{_MAX_RETRIES}…")
+            # 请求一旦发出就可能计费：超时/解析失败不得内联重试
+            mark_billed()
             resp = _get_session().post(
                 endpoint,
                 headers=headers,
@@ -122,28 +128,24 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
             if resp.status_code != 200:
                 raise_for_response(resp, "Gemini Nano Banana (免费)")
 
-            data = resp.json()
-            # 解析 base64 图片数据
-            image_bytes = _extract_image(data, log)
+            try:
+                data = resp.json()
+                # 解析 base64 图片数据
+                image_bytes = _extract_image(data, log)
+            except ProviderError:
+                raise
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ProviderInvalidResponseError(f"Gemini 响应解析失败：{exc}") from exc
             log("[Gemini] 生成成功 ✓")
             return (image_bytes, f"Gemini/{model}")
 
         except ProviderError:
             raise  # 类型化错误直通：重试/回退由 orchestrator 按 code 决策
-        except (ValueError, RuntimeError) as e:
-            last_err = e
-            log(f"[Gemini] 错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
         except requests.RequestException as e:
-            last_err = RuntimeError(str(e))
-            log(f"[Gemini] 网络错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
+            # 请求可能已被服务端接收并计费：不再内联重试
+            raise ProviderTransientError(f"Gemini 网络请求失败：{e}") from e
 
-    if last_err is None:  # 全部尝试都被内联 429 消耗时没有任何错误记录
-        last_err = RuntimeError("全部尝试均触发速率限制（429）")
-    raise ProviderTransientError(f"Gemini 全部重试失败：{last_err}")
+    raise ProviderTransientError("Gemini 全部尝试均触发速率限制（429）")
 
 
 def _extract_image(data: dict, log: Callable) -> bytes:

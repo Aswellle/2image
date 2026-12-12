@@ -26,7 +26,7 @@ from services.generation.errors import (
     ProviderQuotaError,
     ProviderTransientError,
 )
-from services.providers._net import get_session as _get_session, raise_for_response
+from services.providers._net import get_session as _get_session, mark_billed, raise_for_response
 
 
 PROVIDER_INFO = {
@@ -85,10 +85,11 @@ def try_openrouter(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Calla
             time.sleep(_MIN_INTV - gap)
         _LAST_DONE[0] = time.time()  # 预占时间槽，锁外等待/请求
 
-    last_err = None
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             log(f"[OpenRouter] 尝试 {attempt}/{_MAX_RETRIES}，模型：{model}…")
+            # 请求一旦发出就可能计费：超时/解析失败不得内联重试
+            mark_billed()
             resp = _get_session().post(
                 _ENDPOINT,
                 headers=headers,
@@ -116,20 +117,11 @@ def try_openrouter(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Calla
 
         except ProviderError:
             raise  # 类型化错误直通：重试/回退由 orchestrator 按 code 决策
-        except (ValueError, RuntimeError) as e:
-            last_err = e
-            log(f"[OpenRouter] 错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(4 * attempt)
         except requests.RequestException as e:
-            last_err = RuntimeError(str(e))
-            log(f"[OpenRouter] 网络错误：{e}")
-            if attempt < _MAX_RETRIES:
-                time.sleep(4 * attempt)
+            # 请求可能已被服务端接收并计费：不再内联重试
+            raise ProviderTransientError(f"OpenRouter 网络请求失败：{e}") from e
 
-    if last_err is None:  # 全部尝试都被内联 429 消耗时没有任何错误记录
-        last_err = RuntimeError("全部尝试均触发速率限制（429）")
-    raise ProviderTransientError(f"OpenRouter 全部重试失败：{last_err}")
+    raise ProviderTransientError("OpenRouter 全部尝试均触发速率限制（429）")
 
 
 def _extract_image(data: dict) -> bytes:
