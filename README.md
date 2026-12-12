@@ -123,16 +123,16 @@ python main.py
 |---|---|---|---|
 | **Pollinations.AI** | FLUX · Turbo · SANA（匿名层实测名单，高质量档含 GPTImage） | 无固定日配额，匿名调用有频率限制 | ❌ 无需注册 |
 | **硅基流动 SiliconFlow** ⭐ | FLUX.1 · SDXL · Kolors · SDXL-Lightning / Turbo | 注册送免费额度 | ✅ 免费注册 |
-| **Google Gemini** | Nano Banana 系列（2.1 默认，2 / 2 Lite / Pro 可切换） | 以 Google AI Studio 当前免费额度为准 | ✅ 免费注册 |
-| **通义万相 Qwen-Image** | wan2.6-t2i（默认，同步协议）· wan2.5-t2i（旧异步协议） | 阿里云新用户免费额度 | ✅ 免费注册 |
-| **Bria AI Fibo** | Fibo | 注册送 1000 次调用 | ✅ 免费注册 |
+| **Google Gemini** | Nano Banana 系列（2.1 默认，2 / 2 Lite / Pro 可切换） | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
+| **通义万相（DashScope）** | wan2.6-t2i（默认，同步协议）· wan2.5-t2i（旧异步协议） | 阿里云新用户免费额度 | ✅ 免费注册 |
+| **Bria AI Fibo** | Fibo | 注册送 100 次调用 | ✅ 免费注册 |
 | **Cloudflare Workers AI** | FLUX.1-schnell · FLUX.2-dev（高质量档）· SDXL | 1 万 Neurons/天（约 10–20 张高分辨率图） | ✅ 免费注册 |
 | **HuggingFace** | Stable Diffusion 3 Medium | 免费推理 API | ✅ 免费注册 |
 | **StableHorde** | DreamShaper XL · Stable Diffusion | 匿名可用 | ❌ 可选注册 |
-| **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | 100 次/天 | ✅ 免费注册 |
-| **Together AI** | FLUX.1-schnell（官方免费端点） | 免费可用性请以 Together 控制台为准 | ✅ 免费注册 |
+| **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | 仅付费订阅，无免费层与试用 | ✅ 免费注册 |
+| **Together AI** | FLUX.1-schnell（按量计费，官方免费端点已下线） | 新户赠送额度以 Together 控制台为准 | ✅ 免费注册 |
 | **OpenRouter** | 统一 Image API（默认 gemini-3.1-flash-image） | 按所选模型计费，免费可用性请以模型页为准 | ✅ 免费注册 |
-| **Segmind** | FLUX Schnell · SDXL · SD3 Medium | 注册送 $5 额度 | ✅ 免费注册 |
+| **Segmind** | FLUX Schnell · SDXL · SD3 Medium | 按量计费，赠送额度以官网为准 | ✅ 免费注册 |
 
 ### 付费接口
 

@@ -5,7 +5,7 @@ services/providers/bria_ai.py — Bria AI Fibo 文生图（商业安全/IP 合�
 请求 sync=true 走同步返回，避免额外实现轮询：
   响应: {"result": {"image_url": ..., "seed": ..., "structured_prompt": ...},
          "request_id": ...}
-新用户注册送 1000 次免费调用。
+新用户注册送 100 次免费调用（官方定价页 100 free generations）。
 """
 
 import threading
@@ -65,7 +65,7 @@ def _best_aspect(w: int, h: int) -> str:
 def try_bria_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
     key = cfg.get("bria_key", "").strip()
     if not key:
-        raise ProviderConfigError("需要 Bria AI API Key，注册送 1000 次免费调用：https://platform.bria.ai/")
+        raise ProviderConfigError("需要 Bria AI API Key，注册送 100 次免费调用：https://platform.bria.ai/")
 
     headers = {"api_token": key, "Content-Type": "application/json"}
     payload = {

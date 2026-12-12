@@ -1,0 +1,74 @@
+"""向导与说明文档里的额度 / 赠送 / 价格承诺——不得再写官方页面已不再支持的数字。
+
+2026-12-12 对照各家官方页面核实：
+  · Gemini API 定价页：各图像模型的 Free Tier 一栏均为 Not available
+  · ModelsLab 定价页 FAQ：「paid-only — there is no free tier, no free credits
+    and no trial plan」
+  · Bria 定价页：100 free generations（不是 1000）
+  · xAI 模型页：只列每张单价；$25 赠送与 $150/月数据共享计划已不在官方文档
+  · Segmind 计费文档：未提注册赠送额度，充值下限 $10
+  · 提示词助手向导早已移除 HuggingFace 通道，改为 DeepSeek 官方 API
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from config.i18n import STRINGS
+
+COPY_PREFIXES = ("wz_", "wizard_", "link_")
+
+# 已失效的承诺片段（两种语言一起盯）
+STALE_CLAIMS = (
+    "500次/天",  # Gemini 免费层
+    "500/day",
+    "全程免费",
+    "entirely free",
+    "免费额度 · 无需绑卡",
+    "Free tier · no credit card",
+    "免费 100次/天",  # ModelsLab 每日免费配额
+    "100 images/day free",
+    "ModelsLab (100/day)",
+    "免费100次/天",
+    "1000 次免费",  # Bria 实为 100 次
+    "1,000 free",
+    "送 1000 次",
+    "注册送 $25",  # xAI 赠送额度与数据共享计划
+    "free $25",
+    "$25 free credit",
+    "$150/月",
+    "$150/month",
+    "注册送 $5",  # Segmind 注册赠送
+    "免费送 $5",
+    "$5 free",
+    "注册即送 $5",
+    "SiliconFlow / HuggingFace",  # 提示词助手的 HF 通道已移除
+)
+
+
+def _offenders(text: str) -> list[str]:
+    return [claim for claim in STALE_CLAIMS if claim in text]
+
+
+def test_wizard_copy_no_longer_promises_retired_quotas():
+    found = []
+    for key, locales in STRINGS.items():
+        if not key.startswith(COPY_PREFIXES):
+            continue
+        for lang, text in locales.items():
+            found += [f"{key}[{lang}]: {claim}" for claim in _offenders(text)]
+    assert found == [], found
+
+
+def test_readme_provider_tables_no_longer_promises_retired_quotas():
+    root = Path(__file__).resolve().parent.parent
+    found = []
+    for name in ("README.md", "README.en.md"):
+        text = (root / name).read_text(encoding="utf-8")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if line.startswith("|"):
+                found += [f"{name}:{lineno}: {claim}" for claim in _offenders(line)]
+        for stale in ("注册送 1000 次", "1000 free calls", "100 次/天", "官方免费端点）", "(official free endpoint)"):
+            if stale in text:
+                found.append(f"{name}: {stale}")
+    assert found == [], found

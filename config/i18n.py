@@ -1156,8 +1156,8 @@ STRINGS = {
         "en": "★ SiliconFlow (recommended, free credits)",
     },
     "link_gemini": {
-        "zh-CN": "Google Gemini（500次/天）",
-        "en": "Google Gemini (500/day)",
+        "zh-CN": "Google Gemini（按张计费）",
+        "en": "Google Gemini (pay per image)",
     },
     "link_cloudflare": {
         "zh-CN": "Cloudflare AI（每日免费额度）",
@@ -1168,20 +1168,20 @@ STRINGS = {
         "en": "OpenRouter (some models free)",
     },
     "link_modelslab": {
-        "zh-CN": "ModelsLab（100次/天）",
-        "en": "ModelsLab (100/day)",
+        "zh-CN": "ModelsLab（付费订阅）",
+        "en": "ModelsLab (paid plans)",
     },
     "link_segmind": {
-        "zh-CN": "Segmind（注册送 $5）",
-        "en": "Segmind (free $5)",
+        "zh-CN": "Segmind（按量计费）",
+        "en": "Segmind (pay-as-you-go)",
     },
     "link_huggingface": {
         "zh-CN": "HuggingFace Token",
         "en": "HuggingFace Token",
     },
     "link_xai": {
-        "zh-CN": "xAI Grok（注册送 $25）",
-        "en": "xAI Grok (free $25)",
+        "zh-CN": "xAI Grok（按张计费）",
+        "en": "xAI Grok (pay per image)",
     },
     # ── 数据菜单 ────────────────────────────────────────────
     "menu_stats": {
@@ -2205,8 +2205,8 @@ STRINGS = {
         "en": "• .gitignore excludes config.json; keys never committed to repo",
     },
     "wizard_llm_privacy_3": {
-        "zh-CN": "• 提示词生成请求直接从你的电脑发往 SiliconFlow / HuggingFace，不经过中间服务器",
-        "en": "• Prompt requests go directly from your PC to SiliconFlow / HuggingFace",
+        "zh-CN": "• 提示词生成请求直接从你的电脑发往 SiliconFlow / DeepSeek，不经过中间服务器",
+        "en": "• Prompt requests go directly from your PC to SiliconFlow / DeepSeek",
     },
     "wizard_llm_status_deepseek_ready": {
         "zh-CN": "✅  检测到 DeepSeek 官方 Key，{label} 预设可立即使用",
@@ -2350,8 +2350,8 @@ STRINGS = {
         "en": "• Officially hosts black-forest-labs models; rich community ecosystem",
     },
     "wizard_paid_replicate_info_3": {
-        "zh-CN": "• 约 $0.03~0.06/张（视模型与分辨率），注册赠送试用 Credits",
-        "en": "• ~$0.03~0.06/img (model & resolution dependent); trial credits on signup",
+        "zh-CN": "• 约 $0.03~0.06/张（视模型与分辨率）；部分模型可先少量免费试用，之后需设置账单",
+        "en": "• ~$0.03–0.06/img (model & resolution dependent); a few models can be tried briefly before billing is required",
     },
     "wizard_paid_replicate_key_label": {
         "zh-CN": "Replicate API Token:",
@@ -2447,8 +2447,8 @@ STRINGS = {
         "en": "xAI Grok Imagine",
     },
     "wizard_paid_xai_section_sub": {
-        "zh-CN": "文生图  |  2 种模型  |  新用户赠送 $25",
-        "en": "Text-to-image  |  2 models  |  $25 free credit for new users",
+        "zh-CN": "文生图  |  2 种模型  |  按张计费",
+        "en": "Text-to-image  |  2 models  |  Pay per image",
     },
     "wizard_paid_xai_info_1": {
         "zh-CN": "• 模型：grok-imagine-image-2.0（默认）/ grok-imagine-image",
@@ -2459,8 +2459,8 @@ STRINGS = {
         "en": "• Aspect-ratio and 1k / 2k resolution control, auto-matched to the selected size",
     },
     "wizard_paid_xai_info_3": {
-        "zh-CN": "• 按张计费（约 $0.02–0.04/张）；消费满 $5 可开通数据共享计划再获 $150/月额度",
-        "en": "• Per-image billing (~$0.02–0.04/image); after $5 spend you can join the data-sharing plan for $150/month credit",
+        "zh-CN": "• 按张计费（约 $0.02–0.04/张）；如有赠送额度，以 xAI 控制台的账单页为准",
+        "en": "• Per-image billing (~$0.02–0.04/image); any promotional credits are shown on the xAI console billing page",
     },
     "wizard_paid_xai_key_label": {
         "zh-CN": "xAI API Key:",
@@ -2656,8 +2656,8 @@ STRINGS = {
         "en": "Free-tier overage budget (USD):",
     },
     "wizard_paid_overage_budget_hint": {
-        "zh-CN": "免费额度用尽后可能计费的接口（SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together）单独计入此桶；0 = 不启用（默认）",
-        "en": "Providers that may bill after their free quota (SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together) are counted in this separate bucket; 0 = disabled (default)",
+        "zh-CN": "可能产生按量费用的接口（SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together）单独计入此桶；0 = 不启用（默认）",
+        "en": "Providers that may bill per use (SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together) are counted in this separate bucket; 0 = disabled (default)",
     },
     "wizard_paid_overage_budget_invalid": {
         "zh-CN": "免费档超额预算必须是 ≥ 0 的数字（0 表示不启用）",
@@ -3486,20 +3486,20 @@ STRINGS = {
         "en": "ModelsLab API",
     },
     "wz_ml_tag": {
-        "zh-CN": "🆓 免费 100次/天 · FLUX/SDXL/10000+模型 · 无需信用卡",
-        "en": "🆓 100 images/day free · FLUX/SDXL/10,000+ models · no credit card",
+        "zh-CN": "💳 仅付费订阅 · FLUX/SDXL/10000+模型 · 无免费层",
+        "en": "💳 Paid plans only · FLUX/SDXL/10,000+ models · no free tier",
     },
     "wz_ml_info1": {
-        "zh-CN": "• 印度 AI 平台，注册免费获得每日 100 次 API 配额，无需信用卡",
-        "en": "• Indian AI platform; free daily quota of 100 API calls, no credit card",
+        "zh-CN": "• 印度 AI 平台，仅提供付费订阅：官方定价页注明没有免费层、赠送额度与试用",
+        "en": "• Indian AI platform with paid plans only; the official pricing page lists no free tier, free credits or trial",
     },
     "wz_ml_info2": {
         "zh-CN": "• 支持 FLUX.1-schnell / SDXL / Stable Diffusion 及 10,000+ 社区模型",
         "en": "• FLUX.1-schnell / SDXL / Stable Diffusion plus 10,000+ community models",
     },
     "wz_ml_info3": {
-        "zh-CN": "• 每日 100 次配额适合个人日常使用，次日自动重置",
-        "en": "• The daily quota of 100 suits personal use and resets every day",
+        "zh-CN": "• 套餐额度每月重置、不结转；价格与额度以官网定价页为准",
+        "en": "• Plan allowance resets monthly and does not roll over; see the pricing page for current plans",
     },
     "wz_ml_info4": {
         "zh-CN": "• API 稳定（2~5秒响应），支持异步处理模式",
@@ -3510,8 +3510,8 @@ STRINGS = {
         "en": "ModelsLab API Key:",
     },
     "wz_ml_register": {
-        "zh-CN": "🌐 注册 ModelsLab（免费）",
-        "en": "🌐 Sign up for ModelsLab (free)",
+        "zh-CN": "🌐 注册 ModelsLab",
+        "en": "🌐 Sign up for ModelsLab",
     },
     "wz_ml_get_key": {
         "zh-CN": "🔑 Dashboard → API Keys",
@@ -3526,16 +3526,16 @@ STRINGS = {
         "en": "Segmind API",
     },
     "wz_sg_tag": {
-        "zh-CN": "注册送 $5 · SDXL/FLUX 高质量 · 印度云平台",
-        "en": "$5 free credits · SDXL/FLUX quality · Indian cloud platform",
+        "zh-CN": "💳 按量计费 · SDXL/FLUX 高质量 · 印度云平台",
+        "en": "💳 Pay-as-you-go · SDXL/FLUX quality · Indian cloud platform",
     },
     "wz_sg_info1": {
-        "zh-CN": "• 印度 AI 云平台，支持 500+ 模型，注册即送 $5 免费额度",
-        "en": "• Indian AI cloud with 500+ models; $5 in free credits on signup",
+        "zh-CN": "• 印度 AI 云平台，支持 500+ 模型，按量计费；如有赠送额度，以官网为准",
+        "en": "• Indian AI cloud with 500+ models, pay-as-you-go; check the site for any signup credits",
     },
     "wz_sg_info2": {
-        "zh-CN": "• $5 额度约可生成 200~500 张图片（视模型而定）",
-        "en": "• $5 covers roughly 200–500 images depending on the model",
+        "zh-CN": "• 按 GPU 秒或按次计费（视模型而定），额度用尽后需充值",
+        "en": "• Billed per GPU-second or per generation depending on the model; top up when credits run out",
     },
     "wz_sg_info3": {
         "zh-CN": "• 模型：SDXL 1.0（steps=30）/ FLUX Schnell / Stable Diffusion 3",
@@ -3546,8 +3546,8 @@ STRINGS = {
         "en": "Segmind API Key:",
     },
     "wz_sg_register": {
-        "zh-CN": "🌐 注册 Segmind（免费送 $5）",
-        "en": "🌐 Sign up for Segmind ($5 free)",
+        "zh-CN": "🌐 注册 Segmind",
+        "en": "🌐 Sign up for Segmind",
     },
     "wz_sg_get_key": {
         "zh-CN": "🔑 Dashboard → API Keys",
@@ -3646,32 +3646,32 @@ STRINGS = {
         "en": "Google Gemini  Nano Banana",
     },
     "wz_gm_tag": {
-        "zh-CN": "🆓 免费额度 · 无需绑卡 · 支持图生图",
-        "en": "🆓 Free tier · no credit card · img2img supported",
+        "zh-CN": "💳 按张计费 · 需开通结算 · 支持图生图",
+        "en": "💳 Pay per image · billing required · img2img supported",
     },
     "wz_gm_info1": {
-        "zh-CN": "• Google Nano Banana 系列图像模型（2.1 / 2 / 2 Lite / Pro / v1 可切换），免费额度",
-        "en": "• Google Nano Banana image models (2.1 / 2 / 2 Lite / Pro / v1 switchable) with a free tier",
+        "zh-CN": "• Google Nano Banana 系列图像模型（2.1 / 2 / 2 Lite / Pro / v1 可切换）；官方 API 的图像模型已无免费层",
+        "en": "• Google Nano Banana image models (2.1 / 2 / 2 Lite / Pro / v1 switchable); image models have no free tier in the official API",
     },
     "wz_gm_info2": {
-        "zh-CN": "• 通过 Google AI Studio 获取 API Key，登录 Google 账号即可，全程免费",
-        "en": "• Get the key from Google AI Studio — sign in with a Google account, entirely free",
+        "zh-CN": "• 通过 Google AI Studio 获取 API Key；生成前需为项目开通结算（绑定付款方式），按张计费",
+        "en": "• Get the key from Google AI Studio; enable billing for the project (payment method required) before generating — billed per image",
     },
     "wz_gm_info3": {
         "zh-CN": "• 支持图生图（切到「图生图」模式后自动传入参考图）",
         "en": "• Img2img supported (the reference image is passed automatically in img2img mode)",
     },
     "wz_gm_info4": {
-        "zh-CN": "• 同一个 Key 也用于「💎 付费接口配置」里更高画质的 Nano Banana Pro",
-        "en": "• The same key also unlocks higher-quality Nano Banana Pro in the paid settings",
+        "zh-CN": "• 同一个 Key 也可调用画质更高的 Nano Banana Pro（在上方「图像模型」下拉中选择）",
+        "en": "• The same key also covers the higher-quality Nano Banana Pro (choose it in the Image model dropdown above)",
     },
     "wz_gm_key_label": {
         "zh-CN": "Gemini API Key:",
         "en": "Gemini API Key:",
     },
     "wz_gm_register": {
-        "zh-CN": "🌐 打开 Google AI Studio（免费）",
-        "en": "🌐 Open Google AI Studio (free)",
+        "zh-CN": "🌐 打开 Google AI Studio",
+        "en": "🌐 Open Google AI Studio",
     },
     "wz_gm_get_key": {
         "zh-CN": "🔑 生成 API Key",
@@ -3726,16 +3726,16 @@ STRINGS = {
         "en": "Bria AI  Fibo",
     },
     "wz_br_tag": {
-        "zh-CN": "🆓 注册送 1000 次免费调用 · 商业合规定位",
-        "en": "🆓 1,000 free calls on signup · commercially licensed",
+        "zh-CN": "🆓 注册送 100 次免费调用 · 商业合规定位",
+        "en": "🆓 100 free calls on signup · commercially licensed",
     },
     "wz_br_info1": {
         "zh-CN": "• Fibo 模型，训练数据经授权，主打商业可用/版权合规场景",
         "en": "• Fibo model trained on licensed data, aimed at commercial/compliance use",
     },
     "wz_br_info2": {
-        "zh-CN": "• 新用户注册即送 1000 次免费 API 调用",
-        "en": "• 1,000 free API calls for new accounts",
+        "zh-CN": "• 新用户注册即送 100 次免费 API 调用（无需绑卡）",
+        "en": "• 100 free API calls for new accounts (no credit card needed)",
     },
     "wz_br_info3": {
         "zh-CN": "• 同步返回（sync=true），无需等待轮询",
@@ -3746,8 +3746,8 @@ STRINGS = {
         "en": "Bria AI API Key:",
     },
     "wz_br_register": {
-        "zh-CN": "🌐 注册 Bria AI（送 1000 次）",
-        "en": "🌐 Sign up for Bria AI (1,000 free calls)",
+        "zh-CN": "🌐 注册 Bria AI（送 100 次）",
+        "en": "🌐 Sign up for Bria AI (100 free calls)",
     },
     "wz_or_title": {
         "zh-CN": "OpenRouter  统一 Image API",
