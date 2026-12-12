@@ -5,11 +5,11 @@ config/fonts.py — 字体管理器
 • 等宽字体：JetBrains Mono（OFL 授权，锁定 v2.304 + SHA256 校验）→ Consolas（系统兜底）
 • 主字体：微软雅黑（系统兜底）
 
-字体文件缓存在 ~/2image/fonts/。
+字体文件随安装包分发（构建期由 tools/fetch_fonts.py 获取并校验），运行时
+优先用打包内的那份；没有打包字体时才缓存到 ~/2image/fonts/ 并后台下载。
 下载源：jsDelivr CDN（锁定具体版本 tag，非浮动分支）。
 安全（SUP-001）：下载后校验 SHA256 + 尺寸上下界，不匹配即丢弃，
 绝不注册来源不可信的字体文件。字体下载失败不影响任何核心功能。
-（未来可将字体文件直接打进安装包，彻底消除运行时下载。）
 """
 
 import hashlib
@@ -19,10 +19,17 @@ import ctypes
 import threading
 import urllib.request
 
-from config.settings import APP_DIR
+from config import settings as _settings
 
-_FONTS_DIR = os.path.join(APP_DIR, "fonts")
-os.makedirs(_FONTS_DIR, exist_ok=True)
+
+def _fonts_dir() -> str:
+    """运行时缓存目录；调用时才解析 APP_DIR（测试会重定向数据根目录）。
+
+    目录本身在真正要写字体时才创建：导入期就 mkdir 会在任何 import 了
+    本模块的场合（包括测试收集）动到用户数据目录。
+    """
+    return os.path.join(_settings.APP_DIR, "fonts")
+
 
 # ── 下载源配置（SUP-001：pinned URL + SHA256 + 尺寸上下界）─────
 # 注意：原 MiSans 源（github.com/xiaomi/MiSans@main）已失效
@@ -106,8 +113,20 @@ def _download(url: str, dest: str, entry: dict) -> bool:
         data = bytes(buf)
         if not _verify(data, entry):
             return False
-        with open(dest, "wb") as _fh:
-            _fh.write(data)
+        # 先写临时文件再原子替换：写到一半中断不会留下一个“存在但打不开”的
+        # 字体文件——那种文件既注册不了，下次启动又因为已存在而不再重下
+        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+        part = dest + ".part"
+        try:
+            with open(part, "wb") as _fh:
+                _fh.write(data)
+            os.replace(part, dest)
+        except OSError:
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            return False
         return True
     except Exception:
         return False
@@ -122,11 +141,23 @@ def _register_win(path: str) -> bool:
         return False
 
 
+def _cached_font_ok(path: str, entry: dict) -> bool:
+    """缓存文件存在且内容仍通过校验。"""
+    try:
+        with open(path, "rb") as fh:
+            return _verify(fh.read(), entry)
+    except OSError:
+        return False
+
+
 def _bg_download():
     """后台静默下载缺失字体文件，下次启动时生效。"""
     for entry in _DL:
-        local = os.path.join(_FONTS_DIR, entry["file"])
-        if os.path.exists(local):
+        local = os.path.join(_fonts_dir(), entry["file"])
+        # 安装包里已经带了这份字体：不再联网下载一份重复的缓存
+        if _bundled_font_path(entry["file"]):
+            continue
+        if _cached_font_ok(local, entry):
             continue
         for url in entry["urls"]:
             if _download(url, local, entry):
@@ -144,9 +175,15 @@ def init_fonts():
     if sys.platform == "win32":
         for entry in _DL:
             # 解析顺序：用户缓存 → 打包内资源（随安装包分发，无网络依赖）
-            local = os.path.join(_FONTS_DIR, entry["file"])
-            path = local if os.path.exists(local) else _bundled_font_path(entry["file"])
-            if path and _register_win(path):
+            local = os.path.join(_fonts_dir(), entry["file"])
+            registered = False
+            if os.path.exists(local):
+                registered = _register_win(local)
+            if not registered:
+                # 缓存损坏时注册会失败：退回打包内的那份，而不是直接掉到系统字体
+                bundled = _bundled_font_path(entry["file"])
+                registered = bool(bundled) and _register_win(bundled)
+            if registered:
                 if entry["role"] == "sans":
                     sans = entry["family"]
                 elif entry["role"] == "mono":
