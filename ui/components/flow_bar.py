@@ -71,7 +71,11 @@ class FlowBar(tk.Frame):
         for row in self._rows:
             row.pack_forget()
         while len(self._rows) <= state[-1]:
-            self._rows.append(tk.Frame(self, bg=str(self.cget("bg"))))
+            row = tk.Frame(self, bg=str(self.cget("bg")))
+            # The controls are siblings of the row frames (their Tk parent is the bar),
+            # and a frame created after them stacks on top and hides them.
+            row.lower()
+            self._rows.append(row)
         for row_index, row in enumerate(self._rows):
             row.pack(side="top", fill="x")
         for (widget, options), row_index in zip(self._items, state):

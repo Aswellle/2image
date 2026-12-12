@@ -43,6 +43,11 @@ def test_buttons_wrap_when_the_bar_is_too_narrow(tk_root):
             assert button.winfo_width() == button.winfo_reqwidth(), "按钮被压窄，文字会被截掉"
         rows = {button.pack_info()["in"] for button in buttons}
         assert len(rows) == bar.row_count
+        # 行容器与按钮是同级控件：容器必须垫在按钮下面，否则按钮被盖住、看得见尺寸看不见按钮
+        stacked = bar.winfo_children()  # 自下而上的层叠顺序
+        last_row = max(index for index, child in enumerate(stacked) if isinstance(child, tk.Frame))
+        first_button = min(index for index, child in enumerate(stacked) if child in buttons)
+        assert last_row < first_button, "行容器叠在按钮之上"
         assert [b.winfo_rooty() for b in buttons] == sorted(b.winfo_rooty() for b in buttons), "换行后顺序应保持"
 
         _narrow(tk_root, host, needed + 20)
