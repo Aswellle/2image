@@ -170,3 +170,51 @@ def test_loader_shutdown_with_pending_jobs_is_crash_free(tk_root, make_loader, p
     loader.shutdown()  # sentinel lands while real jobs are queued
     for t in loader._threads:
         assert not t.is_alive()
+
+
+# ── 解码失败必须有回执 ────────────────────────────────────────
+
+
+def _submit_and_wait(loader, path, results):
+    loader.set_generation(1)
+    loader.submit(path, 90, 0, 1, on_ready=results.append, on_missing=lambda: results.append("missing"))
+    return results
+
+
+def test_loader_reports_undecodable_file_as_missing(tk_root, make_loader, tmp_path):
+    """解不开的图片按“无图”回执：此前异常被吞，卡片永远停在等待状态。"""
+    broken = tmp_path / "broken.png"
+    broken.write_bytes(b"this is not an image at all")
+    loader = make_loader(workers=1)
+    results = []
+    _submit_and_wait(loader, str(broken), results)
+    _pump(tk_root)
+    assert results == ["missing"]
+
+
+def test_loader_reports_truncated_image_as_missing(tk_root, make_loader, tmp_path):
+    """文件头合法、数据被截断：解码到一半才失败。"""
+    src = tmp_path / "full.png"
+    Image.new("RGB", (300, 200), (200, 30, 30)).save(src)
+    cut = tmp_path / "cut.png"
+    cut.write_bytes(src.read_bytes()[:40])
+    loader = make_loader(workers=1)
+    results = []
+    _submit_and_wait(loader, str(cut), results)
+    _pump(tk_root)
+    assert results == ["missing"]
+
+
+def test_loader_reports_file_removed_before_decode_as_missing(tk_root, make_loader, tmp_path, monkeypatch):
+    """文件在提交之后、解码之前被删掉。"""
+    import ui.history.thumbnail as thumb_mod
+
+    def _gone(path, size):
+        raise FileNotFoundError(2, "gone", path)
+
+    monkeypatch.setattr(thumb_mod, "cache_key", _gone)
+    loader = make_loader(workers=1)
+    results = []
+    _submit_and_wait(loader, str(tmp_path / "moved.png"), results)
+    _pump(tk_root)
+    assert results == ["missing"]

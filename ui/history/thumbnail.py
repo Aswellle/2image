@@ -28,6 +28,8 @@ from typing import Callable
 
 from PIL import Image
 
+from services.logger import log_to_file
+
 # 缩略图底色（与既有卡片面板底色一致，保持视觉连续）
 _PAD_RGB = (13, 27, 42, 255)
 
@@ -217,14 +219,17 @@ class ThumbnailLoader:
             try:
                 if job.gen != self._gen:
                     continue  # 过期任务：丢弃，不消耗解码资源
-                if not job.path or not os.path.exists(job.path):
-                    self._outq.put(job.on_missing)
-                    continue
+                # cache_key 会 stat 文件：文件已被删除/无法访问时在这里抛出
                 key = cache_key(job.path, job.thumb_size)
                 img = self._pil.get(key)
                 if img is None:
                     img = render_square(Image.open(job.path), job.thumb_size)
                     self._pil.put(key, img)
                 self._outq.put(lambda fn=job.on_ready, im=img: fn(im))
-            except Exception:
-                continue  # 单张失败不影响其他缩略图
+            except Exception as exc:
+                # 文件不存在，或图片解不开（截断、格式不支持、超出像素上限）：
+                # 按“无图”回执，让卡片落到占位图标。此前异常被直接吞掉，
+                # 这张卡片永远停在等待状态，日志里也没有任何记录
+                if not isinstance(exc, FileNotFoundError):
+                    log_to_file(f"[thumb] 缩略图不可用 {job.path}: {type(exc).__name__}: {str(exc)[:160]}")
+                self._outq.put(job.on_missing)
