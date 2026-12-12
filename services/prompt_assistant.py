@@ -41,6 +41,12 @@ import re
 import requests
 
 from config.settings import APP_DIR
+from config.i18n import _
+
+
+class PromptAssistantKeyError(ValueError):
+    """API key missing or rejected; the UI opens the model key settings on it."""
+
 
 # ══════════════════════════════════════════════════════════════
 #   Token 预算常量
@@ -1096,15 +1102,15 @@ def prompt_budget_info(text: str) -> dict:
 
     if w <= _WORD_TARGET_MAX:  # ≤ 72 词：最优
         status = "optimal"
-        label = f"✅ 最优  {w} 词 / {c} 字符"
+        label = _("pa_budget_optimal", w=w, c=c)
         color = "#4ecca3"
     elif w <= _WORD_HARD_CAP:  # 73-80 词：可接受
         status = "acceptable"
-        label = f"⚠️ 偏长  {w} 词 / {c} 字符"
+        label = _("pa_budget_long", w=w, c=c)
         color = "#f0a500"
     else:  # > 80 词：过长
         status = "too_long"
-        label = f"❌ 过长  {w} 词 / {c} 字符"
+        label = _("pa_budget_too_long", w=w, c=c)
         color = "#e94560"
 
     trimmed = _trim_to_budget(text, _WORD_HARD_CAP) if w > _WORD_HARD_CAP else text
@@ -1172,21 +1178,13 @@ def generate_prompt(
 
     if preset in _DEEPSEEK_PRESET_MODELS:
         if not deepseek_key:
-            raise ValueError(
-                "当前提示词助手预设需要 DeepSeek 官方 API Key。\n\n"
-                "请在「AI 提示词助手 · 模型密钥配置」中填写 DeepSeek API Key，"
-                "或切换回「硅基流动自动」预设。"
-            )
+            raise PromptAssistantKeyError(_("pa_need_deepseek_key"))
         model, label = _DEEPSEEK_PRESET_MODELS[preset]
         positive = _call_deepseek(deepseek_key, model, label, user_msg, log)
     elif sf_key:
         positive = _call_siliconflow(sf_key, user_msg, log)
     else:
-        raise ValueError(
-            "提示词助手需要配置 API Key。\n\n"
-            "推荐：在「🆓 免费配置」中填写「硅基流动」API Key。\n"
-            "注册地址：https://cloud.siliconflow.cn"
-        )
+        raise PromptAssistantKeyError(_("pa_need_key"))
 
     # ── 后处理：超预算时智能截断 ───────────────────────────────
     w_before = _count_words(positive)
@@ -1254,7 +1252,7 @@ def apply_template(
             log_cb(msg)
 
     if template_id not in TEMPLATES:
-        raise ValueError(f"未知模板 ID: {template_id}")
+        raise ValueError(_("pa_unknown_template", tid=template_id))
 
     t = TEMPLATES[template_id]
     pos = t["positive_template"]
@@ -1306,23 +1304,23 @@ def _call_deepseek(api_key: str, model: str, label: str, user_msg: str, log) -> 
             timeout=40,
         )
     except requests.Timeout:
-        raise ValueError(f"{label} 请求超时，请稍后重试")
+        raise ValueError(_("pa_timeout", label=label))
     except requests.RequestException as ex:
-        raise ValueError(f"{label} 网络请求失败：{ex}")
+        raise ValueError(_("pa_network_failed", label=label, err=ex))
 
     if resp.status_code in (401, 403):
-        raise ValueError(f"{label} API Key 无效、无权限或账户未开通该模型")
+        raise PromptAssistantKeyError(_("pa_key_rejected", label=label))
     if resp.status_code == 429:
-        raise ValueError(f"{label} 请求频率超限，请稍后重试")
+        raise ValueError(_("pa_rate_limited", label=label))
     if resp.status_code != 200:
-        raise ValueError(f"{label} 调用失败 (HTTP {resp.status_code}): {resp.text[:200]}")
+        raise ValueError(_("pa_http_failed", label=label, status=resp.status_code, detail=resp.text[:200]))
 
     try:
         text = _clean(resp.json()["choices"][0]["message"]["content"].strip())
     except (KeyError, IndexError, TypeError, ValueError, AttributeError) as ex:
-        raise ValueError(f"{label} 响应格式异常：{ex}")
+        raise ValueError(_("pa_bad_response", label=label, err=ex))
     if len(text) < 20:
-        raise ValueError(f"{label} 返回内容过短，请改用其他预设")
+        raise ValueError(_("pa_too_short", label=label))
     log(f"✅ {label} 成功（{_count_words(text)} 词 / {len(text)} 字符）")
     return text
 
@@ -1385,9 +1383,7 @@ def _call_siliconflow(api_key: str, user_msg: str, log) -> str:
                 log(f"  {label}: 请求频率超限 (429)，跳过")
                 continue
             elif resp.status_code in (401, 403):
-                raise ValueError(
-                    f"API Key 无效或权限不足 (HTTP {resp.status_code})，请在「免费配置」中重新填写硅基流动 Key。"
-                )
+                raise PromptAssistantKeyError(_("pa_sf_key_rejected", status=resp.status_code))
             else:
                 log(f"  {label}: HTTP {resp.status_code}，跳过")
                 continue
@@ -1402,12 +1398,7 @@ def _call_siliconflow(api_key: str, user_msg: str, log) -> str:
             continue
 
     raise ValueError(
-        "提示词助手：硅基流动所有候选模型均不可用。\n\n"
-        "可能原因：\n"
-        "  · 网络问题（请检查代理/防火墙）\n"
-        "  · 账号余额不足（请登录 siliconflow.cn 充值）\n"
-        "  · 当前套餐不包含所选模型\n\n"
-        "候选模型列表：\n" + "\n".join(f"  {i + 1}. {_SF_MODEL_LABELS.get(m, m)}" for i, m in enumerate(_SF_MODELS))
+        _("pa_all_failed") + "\n".join(f"  {i + 1}. {_SF_MODEL_LABELS.get(m, m)}" for i, m in enumerate(_SF_MODELS))
     )
 
 

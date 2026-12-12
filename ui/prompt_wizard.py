@@ -29,6 +29,7 @@ from config.theme import DARK_THEME as C
 from services.prompt_assistant import (
     _trim_to_budget,
     apply_template,
+    PromptAssistantKeyError,
     category_display,
     category_id,
     display_template,
@@ -1118,7 +1119,7 @@ class PromptWizard(tk.Toplevel):
                     pos, _negative = generate_prompt(cfg=self.app.cfg, log_cb=self.app._log, **args)
                     _emit(lambda: self._on_done(pos, label))
                 except Exception as ex:
-                    _emit(lambda e=str(ex): self._on_error(e))
+                    _emit(lambda e=ex: self._on_error(str(e), needs_key=isinstance(e, PromptAssistantKeyError)))
                 return
             # 多候选：串行生成 3 次（独立随机性），单次失败不中断
             total = 3
@@ -1274,7 +1275,7 @@ class PromptWizard(tk.Toplevel):
             self.app._log(f"⚠ 提示词历史保存失败: {exc}")
         self.app._log(f"✨ 提示词助手: {positive[:60]}…")
 
-    def _on_error(self, err: str):
+    def _on_error(self, err: str, needs_key: bool = False):
         self._stop_anim()
         self._generating = False
         try:
@@ -1282,10 +1283,14 @@ class PromptWizard(tk.Toplevel):
         except Exception:
             pass
         self._param_status.config(text=_("wizard_gen_failed"), fg=C["hl"])
-        self._status_lbl.config(text=f"❌ {err[:100]}", fg=C["hl"])
+        # 这条状态标签会按窗口宽度折行：完整的失败原因比截断后的半句话
+        # 更有用（超长时仍设上限，避免占满整个结果区）
+        shown = err if len(err) <= 400 else err[:400] + "…"
+        self._status_lbl.config(text=f"❌ {shown}", fg=C["hl"])
         self.app._log(f"✗ 提示词助手: {err}")
-        # 缺少密钥时自动弹出配置向导
-        if "API Key" in err:
+        # 密钥缺失或被拒绝时自动弹出模型密钥配置向导（按异常类型判断，
+        # 不依赖报错文案）
+        if needs_key:
             self.after(200, self._open_llm_wizard)
 
     def _set_result(self, pos: str):

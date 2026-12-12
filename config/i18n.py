@@ -1196,6 +1196,66 @@ STRINGS = {
         "zh-CN": "📄 打开调试日志",
         "en": "📄 Open Debug Log",
     },
+    "pa_need_deepseek_key": {
+        "zh-CN": "当前提示词助手预设需要 DeepSeek 官方 API Key。\n\n请在「AI 提示词助手 · 模型密钥配置」中填写 DeepSeek API Key，或切换回「硅基流动自动」预设。",
+        "en": 'This prompt assistant preset needs a DeepSeek API key.\n\nEnter your DeepSeek API key in "AI Prompt Assistant · Model key settings", or switch back to the "SiliconFlow auto" preset.',
+    },
+    "pa_need_key": {
+        "zh-CN": "提示词助手需要配置 API Key。\n\n推荐：在「🆓 免费配置」中填写「硅基流动」API Key。\n注册地址：https://cloud.siliconflow.cn",
+        "en": 'The prompt assistant needs an API key.\n\nRecommended: enter your SiliconFlow API key under "🆓 Free setup".\nSign up at https://cloud.siliconflow.cn',
+    },
+    "pa_timeout": {
+        "zh-CN": "{label} 请求超时，请稍后重试",
+        "en": "{label} request timed out, please try again",
+    },
+    "pa_network_failed": {
+        "zh-CN": "{label} 网络请求失败：{err}",
+        "en": "{label} network request failed: {err}",
+    },
+    "pa_key_rejected": {
+        "zh-CN": "{label} API Key 无效、无权限或账户未开通该模型",
+        "en": "{label} API key is invalid, unauthorized, or not enabled for this account",
+    },
+    "pa_rate_limited": {
+        "zh-CN": "{label} 请求频率超限，请稍后重试",
+        "en": "{label} rate limit exceeded, please try again later",
+    },
+    "pa_http_failed": {
+        "zh-CN": "{label} 调用失败 (HTTP {status})：{detail}",
+        "en": "{label} call failed (HTTP {status}): {detail}",
+    },
+    "pa_bad_response": {
+        "zh-CN": "{label} 响应格式异常：{err}",
+        "en": "{label} returned an unexpected response: {err}",
+    },
+    "pa_too_short": {
+        "zh-CN": "{label} 返回内容过短，请改用其他预设",
+        "en": "{label} returned too little text, try another preset",
+    },
+    "pa_sf_key_rejected": {
+        "zh-CN": "API Key 无效或权限不足 (HTTP {status})，请在「免费配置」中重新填写硅基流动 Key。",
+        "en": 'API key is invalid or unauthorized (HTTP {status}). Re-enter your SiliconFlow key under "Free setup".',
+    },
+    "pa_all_failed": {
+        "zh-CN": "提示词助手：硅基流动所有候选模型均不可用。\n\n可能原因：\n  · 网络问题（请检查代理/防火墙）\n  · 账号余额不足（请登录 siliconflow.cn 充值）\n  · 当前套餐不包含所选模型\n\n候选模型列表：\n",
+        "en": "Prompt assistant: none of the SiliconFlow models is available.\n\nPossible causes:\n  · Network problem (check proxy / firewall)\n  · Account balance exhausted (top up at siliconflow.cn)\n  · Your plan does not include the selected model\n\nModels tried:\n",
+    },
+    "pa_unknown_template": {
+        "zh-CN": "未知模板 ID: {tid}",
+        "en": "Unknown template ID: {tid}",
+    },
+    "pa_budget_optimal": {
+        "zh-CN": "✅ 最优  {w} 词 / {c} 字符",
+        "en": "✅ Optimal  {w} words / {c} chars",
+    },
+    "pa_budget_long": {
+        "zh-CN": "⚠️ 偏长  {w} 词 / {c} 字符",
+        "en": "⚠️ A bit long  {w} words / {c} chars",
+    },
+    "pa_budget_too_long": {
+        "zh-CN": "❌ 过长  {w} 词 / {c} 字符",
+        "en": "❌ Too long  {w} words / {c} chars",
+    },
     "menu_open_failed": {
         "zh-CN": "无法打开：{path}\n\n{err}",
         "en": "Couldn't open: {path}\n\n{err}",
