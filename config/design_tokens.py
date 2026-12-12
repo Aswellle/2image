@@ -44,6 +44,12 @@ class DesignTokens:
     danger: str = "#e94560"
     info: str = "#4a90d9"
 
+    # Text placed on the bright semantic backgrounds (white does not reach
+    # a readable contrast on success / warning / danger)
+    success_fg: str = "#0a1a0a"
+    warning_fg: str = "#0a0a14"
+    danger_fg: str = "#0a0a14"
+
     # Borders & dividers
     border_subtle: str = "#2a3a5a"
     border_focus: str = "#4a7adf"
@@ -105,6 +111,9 @@ _THEME_KEY_MAP = {
     "ok": "success",
     "warn": "warning",
     "danger": "danger",
+    "ok_fg": "success_fg",
+    "warn_fg": "warning_fg",
+    "hl_fg": "danger_fg",
     "sep": "border_subtle",
     "sash_hl": "border_focus",
 }

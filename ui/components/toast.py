@@ -45,8 +45,9 @@ class ToastManager:
         self._queue.append((message, level, duration_ms or self._duration))
         try:
             self._root.after(0, self._pump)
-        except tk.TclError:
-            # 窗口已销毁：通知无处显示，丢弃即可
+        except (tk.TclError, RuntimeError):
+            # 窗口已销毁，或解释器已不在事件循环里（退出中的工作线程）：
+            # 通知无处显示，丢弃即可
             pass
 
     # ── 内部：队列泵 ─────────────────────────────────────────
@@ -97,11 +98,13 @@ class ToastManager:
         )
 
     def _colors_for(self, level: str) -> dict:
+        # 成功/警示/错误三种底色都很亮，白字压上去对比度只有 1.8:1 / 2.2:1 /
+        # 3.8:1；改用主题里为这几种底色配的深色墨色（均在 5:1 以上）
         return {
-            "success": {"bg": TOKENS.success, "fg": TOKENS.text_inverse},
+            "success": {"bg": TOKENS.success, "fg": TOKENS.success_fg},
             "info": {"bg": TOKENS.surface_elevated, "fg": TOKENS.text_primary},
-            "warning": {"bg": TOKENS.warning, "fg": TOKENS.text_inverse},
-            "error": {"bg": TOKENS.danger, "fg": TOKENS.text_inverse},
+            "warning": {"bg": TOKENS.warning, "fg": TOKENS.warning_fg},
+            "error": {"bg": TOKENS.danger, "fg": TOKENS.danger_fg},
         }.get(level, {"bg": TOKENS.surface_elevated, "fg": TOKENS.text_primary})
 
     def _position(self):
@@ -111,8 +114,14 @@ class ToastManager:
             self._win.update_idletasks()
             w = self._win.winfo_reqwidth()
             h = self._win.winfo_reqheight()
-            x = self._root.winfo_x() + self._root.winfo_width() - w - 24
-            y = self._root.winfo_y() + self._root.winfo_height() - h - 48
+            if self._root.winfo_viewable():
+                x = self._root.winfo_x() + self._root.winfo_width() - w - 24
+                y = self._root.winfo_y() + self._root.winfo_height() - h - 48
+            else:
+                # 主窗口最小化/隐藏时它的坐标和尺寸都不可用：按原来的算法
+                # 通知会被钳到屏幕左上角，压在别的程序上。改贴主屏右下角
+                x = self._root.winfo_screenwidth() - w - 24
+                y = self._root.winfo_screenheight() - h - 72
             self._win.wm_geometry(f"+{max(0, x)}+{max(0, y)}")
             self._win.deiconify()
         except tk.TclError:
