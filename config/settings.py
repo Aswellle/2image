@@ -101,7 +101,7 @@ DEFAULT_CONFIG: dict = {
     "cf_api_token": "",  # Cloudflare API Token
     "modelslab_key": "",  # ModelsLab API Key（免费 100次/天）
     # ── 免费接口（v5 新增）────────────────────────────────────
-    "together_key": "",  # Together AI（FLUX.1 Free 免费端点）
+    "together_key": "",  # Together AI FLUX.1-schnell（按量计费，新户可能有赠送额度）
     "gemini_key": "",  # Google Gemini API（免费 500次/天）
     "openrouter_key": "",  # OpenRouter（统一 Image API，免费可用性请自行核实）
     "openrouter_model": "google/gemini-3.1-flash-image",  # OpenRouter 实测在册的图像模型（2026-11 模型表）

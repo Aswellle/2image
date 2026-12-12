@@ -56,10 +56,10 @@ FREE_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "cloudflare_ai": ProviderManifest(
         id="cloudflare_ai",
-        name="Cloudflare AI (免费1万次/天)",
+        name="Cloudflare AI (每日免费额度)",
         category="free",
         config_key="cf_account_id",
-        description="Cloudflare AI Worker",
+        description="Cloudflare Workers AI，每日免费 neurons 额度",
     ),
     "modelslab": ProviderManifest(
         id="modelslab",
@@ -98,10 +98,10 @@ FREE_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "together_ai": ProviderManifest(
         id="together_ai",
-        name="Together AI (FLUX Free·免费)",
+        name="Together AI FLUX.1-schnell (按量计费)",
         category="free",
         config_key="together_key",
-        description="Together AI FLUX",
+        description="Together AI FLUX.1-schnell，按量计费",
     ),
     "dashscope_qwen": ProviderManifest(
         id="dashscope_qwen",
@@ -214,7 +214,7 @@ COMMERCIAL_MANIFESTS: dict[str, ProviderManifest] = {
         name="豆包 Seedream (火山引擎)",
         category="commercial",
         config_key="volcengine_key",
-        description="豆包 Seedream 3.0/4.0 文生图，SeedEdit 3.0 图生图",
+        description="豆包 Seedream 5.5 / 5.0 系列，文生图与参考图编辑",
         supports_img2img=True,
         capabilities={"text2image", "img2img"},
     ),
@@ -256,10 +256,17 @@ LEGACY_NAME_TO_ID: dict[str, str] = {
 }
 
 
+# 当前展示名 → stable ID。展示名会随文案调整：曾有几个付费/商业接口的
+# 现名不在别名表里，显式选择它们时解析得到 None，前置检查被整体跳过。
+CURRENT_NAME_TO_ID: dict[str, str] = {manifest.name: pid for pid, manifest in ALL_MANIFESTS.items()}
+
+
 def resolve_provider_id(name_or_id: str) -> str | None:
-    """Convert a legacy display name or ID to a stable ID."""
+    """Convert a display name (current or legacy) or ID to a stable ID."""
     if name_or_id in ALL_MANIFESTS:
         return name_or_id
+    if name_or_id in CURRENT_NAME_TO_ID:
+        return CURRENT_NAME_TO_ID[name_or_id]
     return LEGACY_NAME_TO_ID.get(name_or_id)
 
 

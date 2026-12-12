@@ -1152,8 +1152,8 @@ STRINGS = {
         "en": "Google Gemini (500/day)",
     },
     "link_cloudflare": {
-        "zh-CN": "Cloudflare AI（1万次/天）",
-        "en": "Cloudflare AI (10k/day)",
+        "zh-CN": "Cloudflare AI（每日免费额度）",
+        "en": "Cloudflare AI (daily free tier)",
     },
     "link_openrouter": {
         "zh-CN": "OpenRouter（部分模型免费）",
@@ -3368,8 +3368,10 @@ STRINGS = {
         "en": "• Accelerated by Cloudflare's global network; FLUX.1-schnell + SDXL models",
     },
     "wz_cf_info2": {
-        "zh-CN": "• 每天 10,000 free neurons ≈ 约 10~20 张全分辨率图片，完全免费",
-        "en": "• 10,000 free neurons/day ≈ 10–20 full-resolution images, entirely free",
+        # 额度按 neurons 计量、所有模型共享；每张图扣多少因模型而异，
+        # 写死张数会误导，这里只说明计量方式与重置时间
+        "zh-CN": "• 每天 10,000 neurons 免费额度（所有模型共享，UTC 0 点重置）；不同模型每张图扣减差异很大，FLUX.1-schnell 最省",
+        "en": "• 10,000 free neurons/day shared by all models (resets at 00:00 UTC); the cost per image varies widely by model — FLUX.1-schnell is the most economical",
     },
     "wz_cf_info3": {
         "zh-CN": "• 需要：① Cloudflare Account ID  ② API Token（Workers AI Read 权限）",
@@ -3532,28 +3534,28 @@ STRINGS = {
         "en": "Together AI",
     },
     "wz_ta_tag": {
-        "zh-CN": "🆓 FLUX.1 Free · 免费额度 · 质量高",
-        "en": "🆓 FLUX.1 Free · free credits · high quality",
+        "zh-CN": "💳 FLUX.1-schnell · 按量计费 · 质量高",
+        "en": "💳 FLUX.1-schnell · pay-as-you-go · high quality",
     },
     "wz_ta_info1": {
-        "zh-CN": "• 提供 FLUX.1-schnell 免费图像生成端点，质量媲美付费模型",
-        "en": "• Free FLUX.1-schnell endpoint with quality rivaling paid models",
+        "zh-CN": "• 调用 FLUX.1-schnell，按量计费；官方免费端点（FLUX.1-schnell-Free）已于 2025 年 12 月下线",
+        "en": "• Runs FLUX.1-schnell on a pay-as-you-go basis; the free FLUX.1-schnell-Free endpoint was retired in December 2025",
     },
     "wz_ta_info2": {
-        "zh-CN": "• 注册即可使用，赠送初始 $5 额度，免费端点每月有一定配额",
-        "en": "• Works right after signup with $5 initial credit; the free endpoint has a monthly quota",
+        "zh-CN": "• 新账户可能附带赠送额度，以官网账单页为准；额度用尽后每次生成都会产生费用",
+        "en": "• New accounts may include trial credits — check the billing page; once they run out, every image is billed",
     },
     "wz_ta_info3": {
-        "zh-CN": "• 速度快（通常 3~6 秒），支持最大 1024×1024",
-        "en": "• Fast (typically 3–6 s), up to 1024×1024",
+        "zh-CN": "• 速度快（通常 3~6 秒），最大 1440×1440（自动对齐到 64 的倍数）",
+        "en": "• Fast (typically 3–6 s), up to 1440×1440 (rounded to multiples of 64)",
     },
     "wz_ta_key_label": {
         "zh-CN": "Together AI API Key:",
         "en": "Together AI API Key:",
     },
     "wz_ta_register": {
-        "zh-CN": "🌐 注册 Together AI（免费）",
-        "en": "🌐 Sign up for Together AI (free)",
+        "zh-CN": "🌐 注册 Together AI",
+        "en": "🌐 Sign up for Together AI",
     },
     "wz_ta_get_key": {
         "zh-CN": "🔑 获取 API Key",

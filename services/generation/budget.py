@@ -33,7 +33,8 @@ PRICING_USD_PER_IMAGE: dict[str, float] = {
     "openai_image": 0.05,  # gpt-image-2
     "stability_ai": 0.04,  # core
     "replicate_flux": 0.06,  # flux-2-pro
-    "xai_grok": 0.03,  # grok-imagine-image-2.0
+    # provider 文档口径：基础版 $0.02、2.0 版 $0.04；默认模型是 2.0，按高的取
+    "xai_grok": 0.04,
     "ideogram": 0.08,
     "fal_flux": 0.06,  # fal-ai/flux-2-pro
     "recraft": 0.04,  # recraftv4_1

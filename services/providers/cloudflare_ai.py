@@ -2,7 +2,8 @@
 services/providers/cloudflare_ai.py — Cloudflare Workers AI 接口
 ──────────────────────────────────────────────────────────────────
 Cloudflare Workers AI 是 Cloudflare 提供的免费 AI 推理服务。
-  · 免费额度：每天 10,000 neurons（约 10~20 张全分辨率图片）
+  · 免费额度：每天 10,000 neurons（所有模型共享，UTC 0 点重置；
+    不同模型每张图扣减差异很大，FLUX.1-schnell 最省）
   · 无需信用卡，注册 Cloudflare 账号即可
   · 支持模型：FLUX.1-schnell（12B，最高质量）、SDXL-base、SDXL-Lightning
   · 注册地址：https://dash.cloudflare.com
@@ -36,7 +37,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "cloudflare_ai",
-    "name": "Cloudflare AI (免费1万次/天)",
+    "name": "Cloudflare AI (每日免费额度)",
     "category": "free",
     "config_key": "cf_account_id",
     "extra_config_keys": ("cf_api_token",),  # 双凭证：Account ID + API Token

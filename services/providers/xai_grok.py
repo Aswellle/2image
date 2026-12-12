@@ -105,9 +105,7 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
     key = cfg.get("xai_key", "").strip()
     if not key:
         raise ProviderConfigError(
-            "需要 xAI API Key！\n"
-            "注册地址：https://x.ai/api\n"
-            "新用户赠送 $25 额度（约 350 张图），消费 $5 后可额外获得 $150/月"
+            "需要 xAI API Key！\n注册地址：https://x.ai/api\n新用户赠送 $25 额度，消费 $5 后可额外获得 $150/月"
         )
 
     # 模型选择：本族无向导下拉，cfg["xai_model"] 仅能手改 config.json——

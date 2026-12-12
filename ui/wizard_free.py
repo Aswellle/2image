@@ -2,7 +2,7 @@
 ui/wizard_free.py  v5
 ─────────────────────
 免费接口配置向导  v5 新增：
-  · Together AI  — FLUX.1 Free 免费端点（Section 8）
+  · Together AI  — FLUX.1-schnell 按量计费（Section 8）
   · Gemini API   — Google Nano Banana 系列（2.1 默认），免费额度（Section 9）
 """
 

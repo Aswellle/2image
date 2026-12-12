@@ -3,14 +3,17 @@ services/providers/together_ai.py
 Together AI — FLUX.1-schnell
 端点: POST https://api.together.xyz/v1/images/generations
 认证: Bearer Token
-响应: {data:[{url: "..."}]}
+响应: {data:[{url: "..."} | {b64_json: "..."}]}
 
-FIX 2026-07: 官方模型页明确写着 "FLUX.1 [schnell] Free" 已不再挂在
-Together 的 Serverless API 上（"This model is not available on
-Together's Serverless API"）——旧的 "...-Free" 模型 id 大概率直接
-404。改回不带 -Free 后缀的普通 black-forest-labs/FLUX.1-schnell，
-但该模型当前是否仍对无付费账户免费尚未最终确认；若持续失败，
-调度器会按现有逻辑自动跳到下一个接口，不影响整体生成流程。
+计费口径（2026-12 复核）：
+  · 官方弃用页（docs.together.ai/docs/deprecations）列明
+    black-forest-labs/FLUX.1-schnell-Free 已于 2025-12-23 从 Serverless
+    API 下线——带 "-Free" 后缀的模型 id 会直接失败。
+  · 现调用不带后缀的 black-forest-labs/FLUX.1-schnell，按量计费；
+    新账户可能附带赠送额度，以官网账单页为准。
+  · 因此本接口按「可能超额计费的免费档」处理：请求发出前 mark_billed()，
+    不内联重试；在 budget.OVERAGE_PROVIDERS 中登记，用户开启
+    free_overage_daily_budget_usd 后受独立预算桶约束。
 """
 
 import threading
@@ -35,7 +38,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "together_ai",
-    "name": "Together AI (FLUX Free·免费)",
+    "name": "Together AI FLUX.1-schnell (按量计费)",
     "category": "free",
     "config_key": "together_key",
 }
@@ -103,11 +106,11 @@ def try_together_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
                 # 调用方参数错误；用 fallback=False 的 InvalidRequest 会
                 # 直接终止整条自动路由链，必须改为可回退的错误。
                 raise ProviderInvalidResponseError(
-                    "Together AI 模型不可用（FLUX.1-schnell 可能已从免费 "
-                    "Serverless API 下线），请前往 https://api.together.ai/ 确认当前可用模型。"
+                    "Together AI 模型不可用（FLUX.1-schnell 可能已调整或下线），"
+                    "请前往 https://api.together.ai/ 确认当前可用模型。"
                 )
             if resp.status_code != 200:
-                raise_for_response(resp, "Together AI (FLUX Free·免费)")
+                raise_for_response(resp, "Together AI FLUX.1-schnell (按量计费)")
 
             try:
                 data = resp.json()
