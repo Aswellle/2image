@@ -1,6 +1,6 @@
 """
 data/repository.py — SQLite 历史记录存取层  v4
-─────────────────────────────────────────────
+────────────────────────────────────────────
 v4 新增（Phase 1 安全重构）：
   - delete_entry() 使用 data.file_ownership.safe_delete_file() 防止路径穿越
   - migrate_from_json() 改为事务 + report，失败不丢旧数据
@@ -11,6 +11,7 @@ v3 新增：
   tags     TEXT  — 逗号分隔的标签列表
 """
 
+import logging
 import os
 import sqlite3
 import threading
@@ -18,6 +19,8 @@ from datetime import datetime, timedelta
 
 from config.settings import DB_FILE
 from data.file_ownership import safe_delete_file
+
+logger = logging.getLogger(__name__)
 
 # 每个线程持有独立连接，避免跨线程共享和连接泄漏
 _thread_local = threading.local()
@@ -200,21 +203,30 @@ def _keyword_clause(keyword: str) -> tuple:
 
     拉丁字母关键词 → FTS5 前缀查询（O(log N)，不随历史量退化）；
     CJK 关键词 / FTS 不可用 → LIKE 子串查询（unicode61 不切中文）。
-    Returns (sql_fragment, params)。
+    Returns (sql_fragment, params)。片段中的 ``h`` 是 history 表的别名。
     """
-    from data.search import fts_ids
+    import sqlite3
 
-    if keyword:
-        ids = fts_ids(_conn(), keyword)
-        if ids is not None:
-            nick = f"%{keyword}%"
-            if not ids:
-                # FTS 无匹配 —— 但 nickname 未入索引，仍保留 nickname LIKE
-                return "(nickname LIKE ?)", [nick]
-            placeholders = ",".join("?" * len(ids))
-            return (f"(id IN ({placeholders}) OR nickname LIKE ?)", ids + [nick])
-        return "(prompt LIKE ? OR nickname LIKE ?)", [f"%{keyword}%", f"%{keyword}%"]
-    return "", []
+    from data import search as _search
+
+    if not keyword:
+        return "", []
+    like = _search.like_pattern(keyword)
+    expr = _search.fts_query_expr(keyword)
+    if expr is not None and _search.fts_ready():
+        try:
+            # 先探测一次：FTS 表损坏或查询异常时退回 LIKE，不让搜索整体失败
+            _conn().execute("SELECT rowid FROM history_fts WHERE history_fts MATCH ? LIMIT 1", (expr,)).fetchone()
+        except sqlite3.Error:
+            logger.debug("FTS probe failed for %r — falling back to LIKE", keyword)
+        else:
+            # 用子查询而不是把命中的 id 取回来再拼 IN (…)：后者最多只能带
+            # 回 500 个 id，常见词在大历史库下会静默丢掉更早的记录
+            return (
+                "(h.id IN (SELECT rowid FROM history_fts WHERE history_fts MATCH ?) OR nickname LIKE ? ESCAPE '\\')",
+                [expr, like],
+            )
+    return "(prompt LIKE ? ESCAPE '\\' OR nickname LIKE ? ESCAPE '\\')", [like, like]
 
 
 def get_all_entries(
@@ -386,7 +398,8 @@ def get_stats() -> dict:
         # 与下方「近 7 天」趋势图同口径：今天 + 前 6 天（共 7 个自然日）。
         # 用 days=7 会把第 8 天也算进卡片，与柱状图数字对不上。
         week_ago = (datetime.now() - timedelta(days=6)).strftime("%Y-%m-%d")
-        month_ago = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+        # 「近 30 天」同理：今天 + 前 29 天；用 days=30 会多算第 31 天
+        month_ago = (datetime.now() - timedelta(days=29)).strftime("%Y-%m-%d")
 
         # 拆成可走索引的独立查询：单条大聚合会让 SQLite 全表扫描，
         # 无法同时利用 favorited / timestamp / 日期表达式索引。
@@ -518,6 +531,19 @@ def count_entries(keyword: str = "", only_favorites: bool = False, tag_filter: s
         return c.execute(f"SELECT COUNT(*) FROM history h {where}", params).fetchone()[0]
 
 
+def _legacy_record_exists(c: sqlite3.Connection, record: dict) -> bool:
+    """无 id 的旧 JSON 记录是否已经在库里（按时间戳 + 提示词 + 图片路径判重）。"""
+    row = c.execute(
+        "SELECT 1 FROM history WHERE timestamp=? AND prompt=? AND image_path=? LIMIT 1",
+        (
+            record.get("timestamp", "") or "",
+            record.get("prompt", "") or "",
+            record.get("image_path", "") or "",
+        ),
+    ).fetchone()
+    return row is not None
+
+
 def migrate_from_json(json_path: str) -> dict:
     """
     Migrate records from old JSON format to SQLite.
@@ -572,6 +598,11 @@ def migrate_from_json(json_path: str) -> dict:
                             continue
                         explicit_seen.add(rid)
                     else:
+                        # 无 id 的旧记录没法靠主键判重：迁移完成后若源文件改名
+                        # 失败，下次启动会重跑，这里按内容判重避免重复入库
+                        if _legacy_record_exists(c, r):
+                            result["skipped"] += 1
+                            continue
                         while fallback_id in explicit_ids:
                             fallback_id += 1
                         rid = fallback_id
@@ -610,12 +641,18 @@ def migrate_from_json(json_path: str) -> dict:
         # Only rename the original file if EVERY record is now present
         # (migrated this run or already migrated in a previous attempt).
         if result["failed"] == 0 and result["migrated"] + result["skipped"] == result["total"]:
-            os.rename(json_path, json_path + ".migrated")
-            logger.info(
-                "Migration complete: %d/%d records. Original renamed.",
-                result["migrated"],
-                result["total"],
-            )
+            try:
+                os.rename(json_path, json_path + ".migrated")
+            except OSError as exc:
+                # 改名失败（文件被占用等）不算迁移失败：数据已经在库里，
+                # 下次启动重跑时已迁移的记录会被跳过
+                logger.warning("Migration complete but could not rename %s: %s", json_path, exc)
+            else:
+                logger.info(
+                    "Migration complete: %d/%d records. Original renamed.",
+                    result["migrated"],
+                    result["total"],
+                )
         else:
             logger.warning(
                 "Migration partial: %d/%d records, %d failed. Original NOT renamed to preserve data.",

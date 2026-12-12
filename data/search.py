@@ -22,6 +22,21 @@ _FTS_READY = False
 _LATIN_RE = re.compile(r"^[\x20-\x7e]+$")
 
 
+def like_pattern(text: str) -> str:
+    """把用户输入转成 LIKE 子串模式，并转义 % _ 与转义符本身。
+
+    不转义时搜索「100%」「a_b」会被当成通配符：前者匹配任意以 100 开头
+    的串，后者的 _ 能对上任意一个字符，结果与用户输入的字面意思无关
+    （搜一个下划线等于列出几乎全部记录）。调用方的 SQL 需带 ESCAPE '\\'。
+    """
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def fts_ready() -> bool:
+    """FTS 索引是否已就绪（未就绪时调用方应退回 LIKE）。"""
+    return _FTS_READY
+
+
 def _fts_table_exists(conn) -> bool:
     """Check if FTS5 virtual table exists."""
     try:
@@ -166,9 +181,11 @@ def search_entries(keyword: str, limit: int = 50) -> list[int]:
 
     # LIKE fallback (CJK keywords, FTS unavailable)
     try:
+        pat = like_pattern(keyword)
         rows = conn.execute(
-            "SELECT id FROM history WHERE prompt LIKE ? OR translated LIKE ? OR provider LIKE ? LIMIT ?",
-            (f"%{keyword}%", f"%{keyword}%", f"%{keyword}%", limit),
+            "SELECT id FROM history WHERE prompt LIKE ? ESCAPE '\\' "
+            "OR translated LIKE ? ESCAPE '\\' OR provider LIKE ? ESCAPE '\\' LIMIT ?",
+            (pat, pat, pat, limit),
         ).fetchall()
         return [r[0] for r in rows]
     except Exception:

@@ -107,6 +107,10 @@ def safe_delete_file(image_path: str | None, root_dir: str | None = None) -> boo
     shell operation is unavailable (non-Windows, network drives...).
     """
     path = safe_owned_image_path(image_path, root_dir)
+    if path.is_dir():
+        # 只处理图片文件。受管目录本身也算「在根目录内」，把目录交给
+        # 回收站操作会连带清掉里面的全部图片——调用方从未表达这个意思。
+        raise FileOwnershipError(f"Refusing to delete a directory: {path}")
     if path.exists() and not path.is_symlink():
         if not _send_to_recycle_bin(path):
             path.unlink()
