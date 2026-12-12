@@ -151,6 +151,7 @@ jobs:
           # update.json is the in-app updater's only channel; its SHA256
           # and size are computed from the real built installer.
           python tools/generate_update_manifest.py --version $v --tag "v$v" --installer $installer --out dist/update.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $Output = @()
           Get-ChildItem dist/*.exe, installer/Output/*.exe, dist/update.json -ErrorAction SilentlyContinue | ForEach-Object {
             $hash = Get-FileHash $_.FullName -Algorithm SHA256
@@ -158,7 +159,10 @@ jobs:
           }
           $Output | Out-File -FilePath SHA256SUMS.txt -Encoding utf8
           Get-Content SHA256SUMS.txt
+          # 多命令步骤只看最后一个命令的退出码：每个原生命令都要显式检查，
+          # 否则清单或 SBOM 生成失败会被后面的成功命令盖过去
           python tools/generate_sbom.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify release assets exist
         shell: pwsh
@@ -218,7 +222,9 @@ jobs:
           Write-Host "Using release notes: $notes"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        # 第三方 action 固定到具体提交（v2 标签当前指向的版本），避免标签
+        # 被移动后指向未知代码；升级时把提交与注释里的版本一起更新
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ github.ref_name }}
           name: "v${{ steps.ver.outputs.version }}"
