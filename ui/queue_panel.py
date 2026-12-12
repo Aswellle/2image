@@ -21,6 +21,7 @@ from typing import List, Optional
 
 from PIL import Image, ImageTk
 from config.fonts import F
+from config.ui_geometry import scaled
 from config.theme import DARK_THEME as C
 from ui.icons import glyph, icon_font
 from ui.components import wheel_steps
@@ -232,7 +233,7 @@ class QueuePanel(tk.Frame):
     # ══════════════════════════════════════════════════════════
     def _build_ui(self):
         # ── 顶部标题 + 控制栏 ─────────────────────────────────
-        hdr = tk.Frame(self, bg=C["acc"], height=48)
+        hdr = tk.Frame(self, bg=C["acc"], height=scaled(self, 48))
         hdr.pack(fill="x")
         hdr.pack_propagate(False)
 
@@ -267,7 +268,7 @@ class QueuePanel(tk.Frame):
         _btn(_("queue_btn_clear_done"), self._clear_done, C["dis_bg"])
 
         # ── 状态信息条 ────────────────────────────────────────
-        bar = tk.Frame(self, bg=C["inset"], height=26)
+        bar = tk.Frame(self, bg=C["inset"], height=scaled(self, 26))
         bar.pack(fill="x")
         bar.pack_propagate(False)
 

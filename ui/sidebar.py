@@ -318,6 +318,10 @@ class HistorySidebar:
         self._tag_bar_inner = tk.Frame(self._tag_bar_outer, bg=C["panel"])
         self.app.root.after(150, self._refresh_tag_chips)
 
+        # 底部按钮先于历史列表占位：窗口不够高时被压缩的应是列表，
+        # 而不是「重置 / 清空历史」这两个按钮（它们排在列表之后 pack）
+        bottom = tk.Frame(L, bg=C["panel"])
+        bottom.pack(side="bottom", fill="x")
         hf2 = tk.Frame(L, bg=C["panel"])
         hf2.pack(fill="both", expand=True, padx=2, pady=2)
         self.hc = tk.Canvas(hf2, bg=C["panel"], bd=0, highlightthickness=0)
@@ -334,7 +338,7 @@ class HistorySidebar:
         self._bind_scroll(self.hi)
 
         tk.Button(
-            L,
+            bottom,
             text=_("btn_reset"),
             bg=C["acc"],
             fg=C["text"],
@@ -345,7 +349,7 @@ class HistorySidebar:
             command=self.app._reset_view,
         ).pack(fill="x", padx=6, pady=(0, 3))
         tk.Button(
-            L,
+            bottom,
             text=_("btn_clear_history"),
             bg=C["neg_bg"],
             fg=C["hl"],

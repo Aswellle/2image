@@ -106,7 +106,7 @@ class StatsDashboard:
         win.geometry(f"{sw}x{shh}+{max(0, x)}+{max(0, y)}")
 
         # ── 顶部标题栏 ──────────────────────────────────────────
-        hdr = tk.Frame(win, bg=C["empty"], height=52)
+        hdr = tk.Frame(win, bg=C["empty"], height=scaled(win, 52))
         hdr.pack(fill="x")
         hdr.pack_propagate(False)
         tk.Label(hdr, text=_("stats_title"), font=F["disp"], bg=C["empty"], fg=TXT, padx=20).pack(side="left", pady=12)

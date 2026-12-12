@@ -323,7 +323,7 @@ class App:
     #   主框架
     # ══════════════════════════════════════════════════════════
     def _build(self):
-        bar = tk.Frame(self.root, bg=C["acc"], height=50)
+        bar = tk.Frame(self.root, bg=C["acc"], height=scaled(self.root, 50))
         bar.pack(fill="x")
         bar.pack_propagate(False)
         tk.Label(bar, text=_("app_title"), font=F["title"], bg=C["acc"], fg="white").pack(side="left", padx=16)

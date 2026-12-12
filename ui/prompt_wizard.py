@@ -332,7 +332,7 @@ class PromptWizard(tk.Toplevel):
     # ══════════════════════════════════════════════════════════
     def _build(self):
         # ── 标题栏 ─────────────────────────────────────────────
-        hdr = tk.Frame(self, bg=C["acc"], height=52)
+        hdr = tk.Frame(self, bg=C["acc"], height=scaled(self, 52))
         hdr.pack(fill="x")
         hdr.pack_propagate(False)
         tk.Label(
@@ -343,7 +343,7 @@ class PromptWizard(tk.Toplevel):
         )
 
         # ── Tab 切换栏 ─────────────────────────────────────────
-        tab_bar = tk.Frame(self, bg=C["acc"], height=42)
+        tab_bar = tk.Frame(self, bg=C["acc"], height=scaled(self, 42))
         tab_bar.pack(fill="x")
         tab_bar.pack_propagate(False)
         self._tab_param_btn = tk.Button(
@@ -471,7 +471,7 @@ class PromptWizard(tk.Toplevel):
         status_row = tk.Frame(parent, bg=C["bg"])
         status_row.grid(row=1, column=0, sticky="ew")
 
-        bar = tk.Frame(parent, bg=C["entry"], height=58)
+        bar = tk.Frame(parent, bg=C["entry"], height=scaled(self, 58))
         bar.grid(row=2, column=0, sticky="ew")
         bar.grid_propagate(False)
 
@@ -547,7 +547,7 @@ class PromptWizard(tk.Toplevel):
 
     def _build_template_floating_action(self, parent):
         """左栏底部固定的模板应用条，不随模板列表滚动。"""
-        self._tmpl_action_bar = tk.Frame(parent, bg=C["entry"], height=58)
+        self._tmpl_action_bar = tk.Frame(parent, bg=C["entry"], height=scaled(self, 58))
         self._tmpl_action_bar.pack_propagate(False)
 
         self._tmpl_apply_btn = tk.Button(
@@ -787,7 +787,7 @@ class PromptWizard(tk.Toplevel):
         for cat, items in cats.items():
             cat_color = cat_colors.get(category_id(cat), C["acc"])
             # 分类条
-            ch = tk.Frame(parent, bg=cat_color, height=32)
+            ch = tk.Frame(parent, bg=cat_color, height=scaled(self, 32))
             ch.pack(fill="x", padx=PX, pady=(10, 0))
             ch.pack_propagate(False)
             tk.Label(ch, text=f"  {category_display(cat)}", font=F["btn"], bg=cat_color, fg="white").pack(

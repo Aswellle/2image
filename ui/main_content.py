@@ -654,7 +654,7 @@ class MainContent:
     #   预览 Tab（含对比）— Fix-2: 补充 _cmp_label_b.pack()
     # ══════════════════════════════════════════════════════════
     def _build_preview_tab(self):
-        tb = tk.Frame(self.imf, bg=C["tb"], height=36)
+        tb = tk.Frame(self.imf, bg=C["tb"], height=scaled(self.imf, 36))
         tb.pack(fill="x")
         tb.pack_propagate(False)
 

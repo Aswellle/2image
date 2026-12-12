@@ -18,6 +18,7 @@ import threading
 import tkinter as tk
 from PIL import Image, ImageTk
 from config.fonts import F
+from config.ui_geometry import scaled
 from config.theme import DARK_THEME as C
 from config.i18n import _
 from services.generation.errors import GenerationCancelled
@@ -81,7 +82,7 @@ class _Cell:
         )
 
         # 底部操作栏（固定高度，永远在 row=1）
-        self.bot = tk.Frame(self.frame, bg=C["inset"], height=BOT_H)
+        self.bot = tk.Frame(self.frame, bg=C["inset"], height=scaled(self, BOT_H))
         self.bot.grid(row=1, column=0, sticky="ew")
         self.bot.grid_propagate(False)  # 防止子控件撑开
 
@@ -291,7 +292,7 @@ class BatchPanel(tk.Frame):
     # ── UI 构建 ──────────────────────────────────────────────
     def _build(self):
         # ── 顶部控制栏（存引用 self._ctrl）────────────────────
-        self._ctrl = tk.Frame(self, bg=C["inset"], height=44)
+        self._ctrl = tk.Frame(self, bg=C["inset"], height=scaled(self, 44))
         self._ctrl.pack(fill="x")
         self._ctrl.pack_propagate(False)
 
@@ -379,7 +380,7 @@ class BatchPanel(tk.Frame):
         f = self._cmp_frame
 
         # 标题栏
-        hdr = tk.Frame(f, bg=C["inset"], height=40)
+        hdr = tk.Frame(f, bg=C["inset"], height=scaled(self, 40))
         hdr.pack(fill="x")
         hdr.pack_propagate(False)
         tk.Label(hdr, text=_("batch_cmp_title"), font=F["btn"], bg=C["inset"], fg="white").pack(

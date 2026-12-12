@@ -1,0 +1,131 @@
+"""界面文字不被容器裁切。
+
+Tk 的 pack / grid 在容器比内容小的时候会把后放进去的控件压窄或压矮，文字
+就被截掉一截。这里从两个方向守：
+
+· 高 DPI：标题栏 / 工具栏这类「固定高度、不随内容撑开」的容器，高度必须
+  跟着字体缩放走，否则 150% 缩放时栏里的标题与按钮上下被裁
+· 窗口宽度：按钮行放不下时要换行，说明文字要折行，不能把按钮压窄
+"""
+
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+
+from config.fonts import init_fonts
+from config.i18n import init_language, set_language
+from config.settings import DEFAULT_CONFIG
+from config.ui_geometry import scaled
+
+_TEXT_CONTROLS = (tk.Button, tk.Label, tk.Checkbutton, tk.Radiobutton, ttk.Button, ttk.Checkbutton)
+_TOLERANCE = 4
+
+
+def _descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _descendants(child)
+
+
+def _pump(root, times: int = 10):
+    for _ in range(times):
+        root.after(15, root.quit)
+        root.mainloop()
+
+
+def _shrunk(window, *, width: bool, height: bool):
+    found = []
+    for widget in _descendants(window):
+        if not isinstance(widget, _TEXT_CONTROLS) or not widget.winfo_ismapped():
+            continue
+        text = str(widget.cget("text"))
+        if not text.strip():
+            continue
+        deficit_w = widget.winfo_reqwidth() - widget.winfo_width()
+        deficit_h = widget.winfo_reqheight() - widget.winfo_height()
+        if (width and deficit_w > _TOLERANCE) or (height and deficit_h > _TOLERANCE):
+            found.append(
+                f"{type(widget.winfo_toplevel()).__name__} {type(widget).__name__} "
+                f"-{max(deficit_w, 0)}x{max(deficit_h, 0)} {text[:30]!r}"
+            )
+    return found
+
+
+def _fresh_app(tk_root, monkeypatch):
+    """在当前 Tk 缩放系数下新建一个完整 App（夹具里的 App 是会话初建好的）。"""
+    import data.repository as repo
+    import ui.app as app_mod
+
+    repo._set_test_db(":memory:")
+    repo.init_db()
+    cfg = dict(DEFAULT_CONFIG)
+    cfg["show_wizard_on_start"] = False
+    monkeypatch.setattr(app_mod, "load_config", lambda: dict(cfg))
+    monkeypatch.setattr(app_mod, "save_config", lambda _cfg: None)
+    top = tk.Toplevel(tk_root)
+    top.withdraw()
+    app = app_mod.App(top)
+    # 放不下设计尺寸的屏幕上 App 会直接最大化；高 DPI 模拟需要窗口按缩放后的
+    # 设计尺寸摆开（普通状态的 Toplevel 可以超出屏幕），否则内容被竖向压扁，
+    # 量到的是屏幕太矮而不是控件本身的问题
+    top.state("normal")
+    top.geometry(f"{scaled(top, 1380)}x{scaled(top, 920)}")
+    return app, cfg
+
+
+def _close(widget):
+    for name in ("grab_release", "destroy"):
+        try:
+            getattr(widget, name)()
+        except (tk.TclError, AttributeError):
+            pass
+
+
+def test_fixed_bars_grow_with_the_font_scale(tk_root, monkeypatch):
+    """150% 缩放：各窗口固定高度的栏里，文字控件不得比自身需要的高度矮。"""
+    init_fonts()
+    init_language(DEFAULT_CONFIG)
+    base = float(tk_root.tk.call("tk", "scaling"))
+    tk_root.tk.call("tk", "scaling", base * 1.5)
+    low = []
+    try:
+        real, cfg = _fresh_app(tk_root, monkeypatch)
+        top = real.root
+        from ui import viewer as viewer_mod
+        from ui.wizard_free import ConfigWizard
+        from ui.wizard_llm import LLMWizard
+        from ui.wizard_paid import PaidWizard
+
+        opened = []
+        try:
+            real.content._queue_panel.add_task("job", "1024x1024", [])
+            opened.append(viewer_mod.ImageViewerWindow(real))
+            for cls in (ConfigWizard, PaidWizard, LLMWizard):
+                win = cls(top, dict(cfg), lambda _c: None)
+                try:
+                    win.grab_release()
+                except tk.TclError:
+                    pass
+                opened.append(win)
+            real._open_prompt_wizard()
+            opened.append(real._prompt_wizard)
+            real._show_stats()
+            opened.append(real._stats_win.win)
+            _pump(tk_root)
+            windows = [top, *opened]
+            real._prompt_wizard._show_tmpl_tab()  # 模板页的分类条也是固定高度
+            _pump(tk_root)
+            for window in windows:
+                low += _shrunk(window, width=False, height=True)
+        finally:
+            for widget in reversed(opened):
+                _close(widget)
+            for attr in ("_prompt_wizard", "_stats_win", "_viewer_win"):
+                setattr(real, attr, None)
+            _close(top)
+    finally:
+        tk_root.tk.call("tk", "scaling", base)
+        set_language("zh-CN")
+    assert low == [], low

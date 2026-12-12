@@ -106,7 +106,7 @@ class ImageViewerWindow(tk.Toplevel):
     def _build_ui(self):
 
         # 顶部工具栏
-        tb = tk.Frame(self, bg=C["tb"], height=46)
+        tb = tk.Frame(self, bg=C["tb"], height=scaled(self, 46))
         tb.pack(fill="x")
         tb.pack_propagate(False)
 
@@ -156,7 +156,7 @@ class ImageViewerWindow(tk.Toplevel):
         )
 
         # 底部信息栏
-        info_bar = tk.Frame(self, bg=C["panel"], height=30)
+        info_bar = tk.Frame(self, bg=C["panel"], height=scaled(self, 30))
         info_bar.pack(fill="x", side="bottom")
         info_bar.pack_propagate(False)
 
