@@ -158,6 +158,34 @@ DEFAULT_CONFIG: dict = {
     "variant_quality": "high",
 }
 
+# 界面「尺寸」下拉的全部选项（宽x高），主区与设置窗口共用这一份。
+# default_size 只能取其中之一：下拉框是只读的，值对不上时界面显示一个
+# 不在列表里的尺寸，生成入口再按它解析像素就会直接出错。
+SIZE_OPTIONS: tuple[str, ...] = (
+    "512x512",
+    "768x768",
+    "1024x1024",
+    "1024x576",
+    "1280x720",
+    "1920x1080",
+    "576x1024",
+    "720x1280",
+    "768x1024",
+)
+_MAX_SIDE_PX = 8192
+
+
+def parse_size(value) -> tuple[int, int] | None:
+    """把「宽x高」解析成像素对（x / × 分隔均可）；格式非法或超出范围返回 None。"""
+    try:
+        w_text, h_text = str(value).replace("×", "x").lower().split("x")
+        w, h = int(w_text), int(h_text)
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if w <= 0 or h <= 0 or w > _MAX_SIDE_PX or h > _MAX_SIDE_PX:
+        return None
+    return w, h
+
 
 def load_config() -> dict:
     """从磁盘加载配置，缺失键用默认值补全。"""
@@ -211,6 +239,11 @@ def load_config() -> dict:
         env_val = os.environ.get(_prefix + key.upper(), "")
         if env_val:
             cfg[key] = _coerce_env_value(default, env_val)
+
+    # 枚举型字符串：手改配置或环境变量写入选项之外的值时回落默认，
+    # 保证界面下拉与生成入口拿到的永远是合法尺寸
+    if cfg.get("default_size") not in SIZE_OPTIONS:
+        cfg["default_size"] = DEFAULT_CONFIG["default_size"]
 
     return cfg
 
