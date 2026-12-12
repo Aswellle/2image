@@ -365,8 +365,16 @@ class PhrasePanel(tk.Toplevel):
             anchor="w",
             command=self._new_category,
         ).pack(fill="x", padx=4, pady=(2, 4))
-        self._cat_frame = tk.Frame(left, bg=C["panel"])
-        self._cat_frame.pack(fill="both", expand=True)
+        # 分类列表可滚动：导入的词库动辄十几个分类，固定高度的左栏会把
+        # 下方的分类直接裁掉——既看不到也点不到
+        self._cat_host = tk.Frame(left, bg=C["panel"])
+        self._cat_host.pack(fill="both", expand=True)
+        self._cat_cv = tk.Canvas(self._cat_host, bg=C["panel"], bd=0, highlightthickness=0, width=1)
+        self._cat_cv.pack(side="left", fill="both", expand=True)
+        self._cat_frame = tk.Frame(self._cat_cv, bg=C["panel"])
+        self._cat_cv.create_window((0, 0), window=self._cat_frame, anchor="nw")
+        self._cat_frame.bind("<Configure>", lambda e: self._cat_cv.configure(scrollregion=self._cat_cv.bbox("all")))
+        self._cat_cv.bind("<Configure>", lambda e: self._cat_cv.itemconfigure("all", width=e.width))
 
         # 右：词条区（可滚动）
         right = tk.Frame(body, bg=C["bg"])
@@ -397,12 +405,37 @@ class PhrasePanel(tk.Toplevel):
                     lbl.config(wraplength=wl)
 
         self._chip_cv.bind("<Configure>", _on_chip_resize)
-        # 鼠标滚轮
-        for seq, delta in (("<MouseWheel>", None), ("<Button-4>", -1), ("<Button-5>", 1)):
-            if delta is None:
-                self._chip_cv.bind(seq, lambda e: self._chip_cv.yview_scroll(int(-1 * (e.delta / 120)), "units"))
-            else:
-                self._chip_cv.bind(seq, lambda e, d=delta: self._chip_cv.yview_scroll(d, "units"))
+        # 鼠标滚轮：绑在窗口自身。词条卡片铺满画布后，只绑画布的话滚轮
+        # 几乎只在卡片之间的缝隙里生效——子控件的事件不会走到父画布的
+        # 绑定上。指针在左栏滚分类列表，在右侧滚词条区
+        self._wheel_acc = [0.0]
+
+        def _wheel_steps(delta: float) -> int:
+            # 高分辨率滚轮/触控板单次增量常小于 120：不足一格的累计到下次
+            self._wheel_acc[0] -= delta
+            units = self._wheel_acc[0] / 120.0
+            nearest = round(units)
+            if abs(units - nearest) < 1e-6:
+                units = float(nearest)
+            steps = int(units)
+            self._wheel_acc[0] -= steps * 120.0
+            return steps
+
+        def _scroll_under_pointer(ev, steps: int):
+            try:
+                under = self.winfo_containing(ev.x_root, ev.y_root)
+                if isinstance(under, ttk.Scrollbar):
+                    return  # 滚动条有自己的类绑定，再滚一次会变成双倍速度
+                host = self._cat_host
+                in_left = host.winfo_rootx() <= ev.x_root < host.winfo_rootx() + host.winfo_width()
+                target = self._cat_cv if in_left else self._chip_cv
+                target.yview_scroll(steps, "units")
+            except tk.TclError:
+                pass
+
+        self.bind("<MouseWheel>", lambda e: _scroll_under_pointer(e, _wheel_steps(e.delta)))
+        self.bind("<Button-4>", lambda e: _scroll_under_pointer(e, -1))
+        self.bind("<Button-5>", lambda e: _scroll_under_pointer(e, 1))
 
         # ── 底部：添加自定义词条 ──────────────────────────────
         bot = tk.Frame(self, bg=C["panel"])
