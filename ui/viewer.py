@@ -16,7 +16,7 @@ from collections import OrderedDict
 from threading import Thread, Event
 from queue import Queue, Empty
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageTk, PngImagePlugin
 from config.fonts import F
 from config.ui_geometry import fit_to_workarea, scaled
 from config.theme import DARK_THEME as C
@@ -70,6 +70,8 @@ class ImageViewerWindow(tk.Toplevel):
 
         # 待渲染数据
         self._pending_load = None
+        # 当前显示的那一帧相对原图的实际比例（裁剪时把画布坐标换算回原图）
+        self._shown_scale = None
 
         # ── 性能优化：单图渲染状态 ────────────────────────────────
         self._zoom_cache = OrderedDict()  # {round(zoom,2): PhotoImage}
@@ -309,6 +311,11 @@ class ImageViewerWindow(tk.Toplevel):
             self.cv.itemconfig(self._img_item, image=photo)
             self.cv.coords(self._img_item, self._img_cx, self._img_cy)
             move_outline(self.cv, self._img_outline, self._img_cx, self._img_cy, photo)
+        # 记录这一帧相对原图的实际显示比例：放大倍率被像素预算压缩时它
+        # 小于名义 zoom，裁剪换算必须按实际显示尺寸来
+        if self._img_orig is not None and self._img_orig.size[0] and self._img_orig.size[1]:
+            ow, oh = self._img_orig.size
+            self._shown_scale = (photo.width() / ow, photo.height() / oh)
         z = self._zoom
         self._info_zoom.config(text=f"{_('lbl_zoom')} {z * 100:.0f}%")
         self._zoom_badge.config(text=f"{z * 100:.0f}%")
@@ -349,10 +356,19 @@ class ImageViewerWindow(tk.Toplevel):
 
     # ── 图片加载 ───────────────────────────────────────────────
     def load_bytes(self, data: bytes, path: str = "") -> None:
+        try:
+            img = Image.open(io.BytesIO(data))
+            # 先完整解码：文件截断/格式损坏在这里暴露，而不是留到渲染时
+            img.load()
+            img = img.convert("RGBA")
+        except Exception as exc:
+            messagebox.showerror(_("dlg_tip"), _("viewer_load_failed", err=str(exc)[:200]), parent=self)
+            return
         self._img_bytes = data
         self._cur_path = path
-        self._img_orig = Image.open(io.BytesIO(data)).convert("RGBA")
+        self._img_orig = img
         self._zoom_cache.clear()
+        self._shown_scale = None
         self._pending_job = None
         self._update_info()
         self._show_metadata()
@@ -565,13 +581,20 @@ class ImageViewerWindow(tk.Toplevel):
             return
         cx0, cy0, cx1, cy1 = self._crop_coords
         ow, oh = self._img_orig.size
-        nw, nh = int(ow * self._zoom), int(oh * self._zoom)
-        img_left = self._img_cx - nw // 2
-        img_top = self._img_cy - nh // 2
-        sx = int((cx0 - img_left) / self._zoom)
-        sy = int((cy0 - img_top) / self._zoom)
-        ex = int((cx1 - img_left) / self._zoom)
-        ey = int((cy1 - img_top) / self._zoom)
+        # 以画布上实际显示的那一帧为准：放大倍率被像素预算压缩时，显示
+        # 尺寸小于「原图尺寸 × zoom」，按名义 zoom 换算会裁到别的地方
+        if self._photo is not None and self._shown_scale is not None:
+            scale_x, scale_y = self._shown_scale
+            disp_w, disp_h = self._photo.width(), self._photo.height()
+        else:
+            scale_x = scale_y = self._zoom
+            disp_w, disp_h = int(ow * self._zoom), int(oh * self._zoom)
+        img_left = self._img_cx - disp_w // 2
+        img_top = self._img_cy - disp_h // 2
+        sx = int(round((cx0 - img_left) / scale_x))
+        sy = int(round((cy0 - img_top) / scale_y))
+        ex = int(round((cx1 - img_left) / scale_x))
+        ey = int(round((cy1 - img_top) / scale_y))
         sx, sy = max(0, sx), max(0, sy)
         ex, ey = min(ow, ex), min(oh, ey)
         if ex - sx < 8 or ey - sy < 8:
@@ -741,11 +764,24 @@ class ImageViewerWindow(tk.Toplevel):
             base.paste(img, mask=img.split()[-1])
             img = base
 
+        pnginfo = None
+        if fmt == "PNG":
+            # 保留生成时写进 PNG 的元数据（提示词 / Seed / 接口）：直接 save
+            # 会把这些文本块全部丢掉，覆盖保存后记录就查不回来了
+            texts = {key: value for key, value in img.info.items() if isinstance(value, str)}
+            if texts:
+                pnginfo = PngImagePlugin.PngInfo()
+                for key, value in texts.items():
+                    pnginfo.add_text(key, value)
+
         target_dir = os.path.dirname(os.path.abspath(path)) or "."
         fd, tmp_path = tempfile.mkstemp(dir=target_dir, suffix=".tmp")
         try:
             os.close(fd)
-            img.save(tmp_path, fmt)
+            if fmt == "PNG":
+                img.save(tmp_path, fmt, pnginfo=pnginfo)
+            else:
+                img.save(tmp_path, fmt)
             os.replace(tmp_path, path)
         except Exception:
             try:

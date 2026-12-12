@@ -1273,6 +1273,10 @@ STRINGS = {
         "zh-CN": "滚轮缩放  拖拽平移  +/- 键  Esc 退出裁剪",
         "en": "Wheel: zoom  Drag: pan  +/- keys  Esc: cancel crop",
     },
+    "viewer_load_failed": {
+        "zh-CN": "无法打开这张图片：{err}",
+        "en": "Couldn't open this image: {err}",
+    },
     "viewer_no_metadata": {
         "zh-CN": "无元数据",
         "en": "No metadata",
