@@ -45,6 +45,7 @@ from services.generation.errors import (
 from services.providers._net import (
     get_session as _get_session,
     mark_billed,
+    wait_before_retry as _wait,
 )
 from services.providers._net import (
     raise_for_response,
@@ -162,7 +163,7 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
             )
             if resp.status_code == 429:
                 log("[xAI Grok] 速率限制（5 req/s），等待 30s…")
-                time.sleep(30)
+                _wait(30, cfg)
                 continue
             if resp.status_code == 402:
                 raise ProviderQuotaError(
@@ -194,7 +195,7 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
             last_err = e
             log(f"[xAI Grok] 错误：{e}")
             if attempt < _MAX_RETRIES:
-                time.sleep(4 * attempt)
+                _wait(4 * attempt, cfg)
 
     if last_err is None:  # 全部尝试都被内联 429 消耗时没有任何错误记录
         last_err = RuntimeError("全部尝试均触发速率限制（429）")

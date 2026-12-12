@@ -30,8 +30,10 @@ from services.generation.errors import (
 from services.providers._net import (
     get_session as _get_session,
     mark_billed,
+    retry_after_seconds as _retry_after,
     safe_error_text as _safe_error_text,
     read_bounded as _read_bounded,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -138,9 +140,9 @@ def try_segmind(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
                     raise ProviderQuotaError("Segmind 额度不足！\n请前往 https://www.segmind.com 查看余额。")
                 if sc == 429:
                     ra = resp.headers.get("Retry-After", "")
-                    w2 = int(ra) if ra.isdigit() else 10
+                    w2 = _retry_after(ra, default=10)
                     log(f"    429 限速，等待 {w2}s…")
-                    time.sleep(w2)
+                    _wait(w2, cfg)
                     if attempt < 3:
                         continue
                     break

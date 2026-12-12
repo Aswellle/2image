@@ -33,7 +33,7 @@ from services.providers._net import (
     normalize_reference_image,
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
-    raise_if_cancelled as _raise_if_cancelled,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -67,8 +67,7 @@ def _poll_fal(request_id: str, queue_base: str, headers: dict, cfg: dict, log: C
     status_url = f"{queue_base}/requests/{request_id}"
     result_url = f"{queue_base}/requests/{request_id}/response"
     for i in range(_MAX_POLLS):
-        _raise_if_cancelled(cfg)
-        time.sleep(_POLL_SEC)
+        _wait(_POLL_SEC, cfg)
         try:
             st = _get_session().get(status_url, headers=headers, timeout=15)
         except Exception as e:

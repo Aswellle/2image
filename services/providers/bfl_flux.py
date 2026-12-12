@@ -35,9 +35,7 @@ from services.providers._net import (
     get_session as _get_session,
     mark_billed,
     normalize_reference_image,
-)
-from services.providers._net import (
-    raise_if_cancelled as _raise_if_cancelled,
+    wait_before_retry as _wait,
 )
 from services.providers._net import (
     safe_error_text as _safe_error_text,
@@ -143,8 +141,7 @@ def try_bfl_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
 
     log(f"  任务 ID: {j.get('id', '?')}，开始轮询…")
     for i in range(_MAX_POLL):
-        _raise_if_cancelled(cfg)
-        time.sleep(_POLL_INTERVAL)
+        _wait(_POLL_INTERVAL, cfg)
         # 任务已提交并计费：轮询抖动时继续等待，而不是放弃结果
         try:
             poll_resp = _get_session().get(polling_url, headers={"x-key": key}, timeout=_TIMEOUT)

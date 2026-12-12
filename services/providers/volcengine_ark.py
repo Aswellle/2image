@@ -43,6 +43,7 @@ from services.providers._net import (
     normalize_reference_image,
     safe_get_image as _safe_get_image,
     raise_for_response,
+    wait_before_retry as _wait,
 )
 
 
@@ -154,7 +155,7 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
             )
             if resp.status_code == 429:
                 log("[豆包] 速率限制，等待 15s…")
-                time.sleep(15)
+                _wait(15, cfg)
                 continue
             if resp.status_code == 401:
                 raise ProviderAuthError("火山引擎 API Key 无效或已过期")
@@ -194,7 +195,7 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
             last_err = e
             log(f"[豆包] 错误：{e}")
             if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
+                _wait(3 * attempt, cfg)
 
     if last_err is None:  # 全部尝试都被内联 429 消耗时没有任何错误记录
         last_err = RuntimeError("全部尝试均触发速率限制（429）")

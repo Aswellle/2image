@@ -10,7 +10,6 @@ v3 变体高质量模式（variant_hq）：
 """
 
 import requests
-import time
 from typing import Callable, Tuple
 from services.generation.errors import (
     ProviderAuthError,
@@ -22,6 +21,7 @@ from services.providers._net import (
     get_session as _get_session,
     mark_billed as _mark_billed,
     safe_get_image as _safe_get_image,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -127,7 +127,7 @@ def try_siliconflow(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         if resp.status_code == 429:
             wait = 3 if hq_mode else 2
             log(f"    速率限制，等待 {wait}s…")
-            time.sleep(wait)
+            _wait(wait, cfg)
             continue
         if resp.status_code in (400, 422):
             log("    参数错误，换模型…")

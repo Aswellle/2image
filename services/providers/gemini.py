@@ -32,6 +32,7 @@ from services.providers._net import (
     mark_billed,
     normalize_reference_image,
     raise_for_response,
+    wait_before_retry as _wait,
 )
 
 
@@ -123,7 +124,7 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
             )
             if resp.status_code == 429:
                 log("[Gemini] 触发速率限制，等待 30s…")
-                time.sleep(30)
+                _wait(30, cfg)
                 continue
             if resp.status_code != 200:
                 raise_for_response(resp, "Gemini Nano Banana (免费)")

@@ -29,9 +29,9 @@ from services.generation.errors import (
 from services.providers._net import (
     get_session as _get_session,
     mark_billed,
-    raise_if_cancelled as _raise_if_cancelled,
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -145,8 +145,7 @@ def try_dashscope_qwen(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
 
     log(f"  任务 ID: {task_id}，开始轮询…")
     for i in range(_MAX_POLL):
-        _raise_if_cancelled(cfg)
-        time.sleep(_POLL_INTERVAL)
+        _wait(_POLL_INTERVAL, cfg)
         # 任务已在服务端运行：单次轮询的网络抖动不能让整笔任务作废
         try:
             poll_resp = _get_session().get(

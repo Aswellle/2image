@@ -34,8 +34,9 @@ from services.generation.errors import (
 from services.providers._net import (
     get_session as _get_session,
     mark_billed,
+    retry_after_seconds as _retry_after,
     safe_get_image as _safe_get_image,
-    raise_if_cancelled as _raise_if_cancelled,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -164,9 +165,9 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
             raise ProviderQuotaError("ModelsLab 免费额度已用尽，请等明天重置")
         if sc == 429:
             ra = _resp.headers.get("Retry-After", "")
-            w2 = int(ra) if ra.isdigit() else 10
+            w2 = _retry_after(ra, default=10)
             log(f"    429 限速，等待 {w2}s…")
-            time.sleep(w2)  # 锁外等待，不阻塞其他线程
+            _wait(w2, cfg)  # 锁外等待，不阻塞其他线程
             continue
         if sc not in (200, 201):
             log(f"    {sc}，换模型…")
@@ -210,8 +211,7 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
         if status in ("processing", "queued") and fetch_id:
             poll_result = None
             for i in range(_MAX_POLL):
-                _raise_if_cancelled(cfg)
-                time.sleep(_POLL_INTERVAL)
+                _wait(_POLL_INTERVAL, cfg)
                 try:
                     fr = _get_session().post(_FETCH_URL, json={"key": key, "request_id": str(fetch_id)}, timeout=30)
                     fj = fr.json()

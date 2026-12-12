@@ -18,7 +18,6 @@ API 响应：直接返回 base64 编码的图片数据（无需二次下载）
 """
 
 import base64
-import time
 import requests
 from typing import Callable, Tuple
 from services.generation.errors import ProviderAuthError, ProviderConfigError, ProviderTransientError
@@ -26,6 +25,7 @@ from services.providers._net import (
     get_session as _get_session,
     safe_error_text as _safe_error_text,
     read_bounded as _read_bounded,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -124,7 +124,7 @@ def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
             )
         if resp.status_code == 429:
             log("    速率限制，等待 5s…")
-            time.sleep(5)
+            _wait(5, cfg)
             continue
         if resp.status_code in (400, 422):
             try:

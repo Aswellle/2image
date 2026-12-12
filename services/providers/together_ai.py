@@ -29,6 +29,7 @@ from services.providers._net import (
     mark_billed,
     safe_get_image as _safe_get_image,
     raise_for_response,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -91,7 +92,7 @@ def try_together_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
             )
             if resp.status_code == 429:
                 log("[Together AI] 触发速率限制，等待 30s…")
-                time.sleep(30)
+                _wait(30, cfg)
                 continue
             if resp.status_code == 402:
                 raise ProviderQuotaError("Together AI 余额不足，请前往 https://api.together.ai/ 充值。")

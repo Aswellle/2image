@@ -37,7 +37,9 @@ from services.providers._net import (
     UnsafeURLError as _UnsafeURLError,
     get_session as _get_session,
     secure_get as _secure_get,
+    retry_after_seconds as _retry_after,
     validate_image_url as _validate_image_url,
+    wait_before_retry as _wait,
     read_bounded as _read_bounded,
 )
 
@@ -136,7 +138,7 @@ def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
             if gap < _MIN_INTERVAL:
                 wait = _MIN_INTERVAL - gap
                 log(f"  [Pollinations] 限速等待 {wait:.1f}s…")
-                time.sleep(wait)
+                _wait(wait, cfg)
             # 预占时间槽后立即释放锁，让其他线程进入等待队列
             _LAST_DONE_TS[0] = time.time()
 
@@ -150,7 +152,7 @@ def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
             except requests.exceptions.Timeout:
                 log(f"    超时（{_TIMEOUT}s）第{attempt}次")
                 if attempt < _MAX_RETRY:
-                    time.sleep(10 * attempt)
+                    _wait(10 * attempt, cfg)
                     continue
                 break
 
@@ -167,9 +169,9 @@ def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
 
             if sc in (429, 503):
                 ra = resp.headers.get("Retry-After", "")
-                w2 = int(ra) if ra.isdigit() else max(_MIN_INTERVAL, 20)
+                w2 = _retry_after(ra, default=max(_MIN_INTERVAL, 20))
                 log(f"    限速/不可用，等待 {w2:.0f}s…")
-                time.sleep(w2)
+                _wait(w2, cfg)
                 if attempt < _MAX_RETRY:
                     continue
                 break
@@ -177,7 +179,7 @@ def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
             if sc == 500:
                 w2 = 15 * attempt
                 log(f"    服务器 500，等待 {w2}s…")
-                time.sleep(w2)
+                _wait(w2, cfg)
                 if attempt < _MAX_RETRY:
                     continue
                 break

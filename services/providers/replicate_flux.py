@@ -29,9 +29,7 @@ from services.generation.errors import (
 from services.providers._net import (
     get_session as _get_session,
     mark_billed,
-)
-from services.providers._net import (
-    raise_if_cancelled as _raise_if_cancelled,
+    wait_before_retry as _wait,
 )
 from services.providers._net import (
     safe_error_text as _safe_error_text,
@@ -154,8 +152,7 @@ def try_replicate(prompt, w, h, seed, cfg, log):
     if status != "succeeded" and pred_id:
         log(f"  轮询中（id={pred_id[:8]}）…")
         for i in range(40):
-            _raise_if_cancelled(cfg)
-            time.sleep(3)
+            _wait(3, cfg)
             # prediction 已创建并计费：轮询抖动时继续等待，而不是放弃结果
             try:
                 pr = _get_session().get(

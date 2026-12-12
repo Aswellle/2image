@@ -27,10 +27,10 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     get_session as _get_session,
-    validate_image_url as _validate_image_url,
+    retry_after_seconds as _retry_after,
     safe_get_image as _safe_get_image,
-    raise_if_cancelled as _raise_if_cancelled,
     safe_error_text as _safe_error_text,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -97,13 +97,13 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
             except requests.exceptions.ConnectionError as e:
                 log(f"    提交网络错误({attempt}): {e}")
                 if attempt < 3:
-                    time.sleep(5)
+                    _wait(5, cfg)
                     continue
                 break
             except requests.exceptions.Timeout:
                 log(f"    提交超时({attempt})")
                 if attempt < 3:
-                    time.sleep(5)
+                    _wait(5, cfg)
                     continue
                 break
 
@@ -116,9 +116,9 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
                 raise ProviderAuthError("StableHorde API Key 无效")
             if sc in (429, 503):
                 ra = resp.headers.get("Retry-After", "")
-                w2 = int(ra) if ra.isdigit() else (10 * attempt)
+                w2 = _retry_after(ra, default=10 * attempt)
                 log(f"    限速/服务繁忙，等待 {w2}s…")
-                time.sleep(w2)
+                _wait(w2, cfg)
                 if attempt < 3:
                     continue
                 break
@@ -126,7 +126,7 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
                 err = _safe_error_text(resp)
                 log(f"    {sc}: {err}，重试{attempt}…")
                 if attempt < 3:
-                    time.sleep(5)
+                    _wait(5, cfg)
                     continue
                 break
 
@@ -135,7 +135,7 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
                 break
             log("    响应无 id，重试…")
             if attempt < 3:
-                time.sleep(3)
+                _wait(3, cfg)
 
         _LAST_DONE_TS[0] = time.time()
 
@@ -152,10 +152,9 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
     slow_count = 0
 
     for i in range(max_poll):
-        _raise_if_cancelled(cfg)
-        # 动态间隔：前 20 次 3s，之后 5s
+        # 动态间隔：前 20 次 3s，之后 5s；等待期间可被取消立即中断
         poll_interval = 3 if i < 20 else 5
-        time.sleep(poll_interval)
+        _wait(poll_interval, cfg)
 
         try:
             chk = _get_session().get(f"{_BASE}/generate/check/{job_id}", headers=chk_headers, timeout=15)
@@ -217,6 +216,6 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         except Exception as e:
             log(f"    下载失败({attempt}): {e}")
             if attempt < 3:
-                time.sleep(5)
+                _wait(5, cfg)
 
     raise ProviderTransientError(f"StableHorde 图片下载失败（3次重试）: {img_url[:60]}")

@@ -168,11 +168,14 @@ def generate_image(
 
     # 取消下发：轮询型供应商在轮询循环里检查 cfg["_cancel_check"]，
     # 提交-轮询任务（最长 6 分钟）在用户取消后立即中断而非空转到超时。
+    # 限速退避与轮询间隔走 cfg["_cancel_wait"]：等待期间取消立即生效，
+    # 而不是等 30s 退避结束后把请求再发出去。
     # 注入前确保是副本，绝不污染调用方共享的 cfg。
     if token is not None:
         if eff_cfg is cfg:
             eff_cfg = dict(cfg)
         eff_cfg["_cancel_check"] = token.throw_if_cancelled
+        eff_cfg["_cancel_wait"] = token.wait
 
     order = list(DEFAULT_ORDER if provider_order is None else provider_order)
 

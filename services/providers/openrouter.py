@@ -27,6 +27,7 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import get_session as _get_session, mark_billed, raise_for_response
+from services.providers._net import wait_before_retry as _wait
 
 
 PROVIDER_INFO = {
@@ -98,7 +99,7 @@ def try_openrouter(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Calla
             )
             if resp.status_code == 429:
                 log("[OpenRouter] 速率限制，等待 30s…")
-                time.sleep(30)
+                _wait(30, cfg)
                 continue
             if resp.status_code == 402:
                 raise ProviderQuotaError("OpenRouter 余额不足，请充值或更换其他模型。")

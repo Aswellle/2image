@@ -13,8 +13,11 @@ services/providers/_net.py — 共享 HTTP 工具
 """
 
 import ipaddress
+import math
+import re
 import socket
 import threading
+import time
 from urllib.parse import urlparse
 
 import requests
@@ -377,6 +380,91 @@ def raise_if_cancelled(cfg) -> None:
     check = cfg.get("_cancel_check") if isinstance(cfg, dict) else None
     if check:
         check()
+
+
+# 退避/限速等待的本地硬上限（秒）。Retry-After 来自服务端，未设上限时
+# 一个异常值（如 3600）会把后台线程挂住数小时，取消按钮也打断不了。
+MAX_RETRY_WAIT = 60.0
+
+
+def retry_after_seconds(value, default: float = 10.0, cap: float = MAX_RETRY_WAIT) -> float:
+    """把 ``Retry-After`` 解析成有上限的等待秒数。
+
+    只接受纯数字秒数；缺失、非法、负数或非有限值一律回落到 ``default``，
+    最终夹在 ``[0, cap]`` 内。
+    """
+    fallback = min(max(float(default), 0.0), cap)
+    try:
+        seconds = float(str(value).strip())
+    except (TypeError, ValueError):
+        return fallback
+    if not math.isfinite(seconds) or seconds < 0:
+        return fallback
+    return min(seconds, cap)
+
+
+def wait_before_retry(seconds: float, cfg=None) -> None:
+    """退避/轮询等待：用户取消时立即中断（抛 ``GenerationCancelled``）。
+
+    调度器把取消令牌的 ``wait`` 注入 ``cfg["_cancel_wait"]``；等待期间
+    取消会立刻返回 True，而不是让 30s 的限速退避把取消请求拖到结束。
+    """
+    from services.generation.errors import GenerationCancelled
+
+    raise_if_cancelled(cfg)
+    seconds = max(0.0, float(seconds))
+    waiter = cfg.get("_cancel_wait") if isinstance(cfg, dict) else None
+    if callable(waiter):
+        if waiter(seconds):
+            raise GenerationCancelled("Job cancelled by user")
+    else:
+        time.sleep(seconds)
+
+
+# URL 查询串里可能携带凭证的参数名（大小写不敏感）
+_SECRET_QUERY_RE = re.compile(r"(?i)([?&](?:key|api[_-]?key|apikey|token|access[_-]?token|sig|signature)=)[^&\s'\"<]+")
+
+
+def redact_url_secrets(text: str) -> str:
+    """把 URL 查询串里的凭证参数值替换为掩码。
+
+    requests 的连接类异常文本会带上完整请求路径与查询串；以 ``?key=``
+    传 Key 的接口（如 Pollinations）如果不脱敏，Key 会随异常文本进入
+    调试日志与错误弹窗。
+    """
+    if not text:
+        return text
+    return _SECRET_QUERY_RE.sub(r"\1***", text)
+
+
+def fit_size(w: int, h: int, max_side: int, step: int, min_side: int) -> tuple[int, int]:
+    """把请求尺寸等比缩放到接口可接受的范围，并尽量保持宽高比。
+
+    长边超过 ``max_side`` 时按同一比例缩放两边，再各自对齐到 ``step``
+    的倍数（四舍五入）。分别钳制每一边会把 1920×1080 压成 1024×1024，
+    用户选定的宽高比被静默丢弃。
+    """
+    w = max(1, int(w))
+    h = max(1, int(h))
+    step = max(1, int(step))
+    scale = min(1.0, max_side / max(w, h))
+
+    def snap(value: float) -> int:
+        aligned = int(value * scale / step + 0.5) * step
+        return int(max(min_side, min(max_side, aligned)))
+
+    return snap(w), snap(h)
+
+
+def nearest_aspect_ratio(w: int, h: int, allowed: tuple[str, ...]) -> str:
+    """从 ``"16:9"`` 这类 ``宽:高`` 枚举里取与请求比例最接近的一项。"""
+    target = max(1, int(w)) / max(1, int(h))
+
+    def distance(ratio: str) -> float:
+        rw, rh = (float(part) for part in ratio.split(":", 1))
+        return abs(rw / rh - target)
+
+    return min(allowed, key=distance)
 
 
 def read_bounded(resp, max_bytes: int = 25 * 1024 * 1024) -> bytes:

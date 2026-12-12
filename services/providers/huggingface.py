@@ -43,6 +43,8 @@ from services.providers._net import (
     safe_error_text as _safe_error_text,
     safe_get_image as _safe_get_image,
     read_bounded as _read_bounded,
+    retry_after_seconds as _retry_after,
+    wait_before_retry as _wait,
 )
 
 PROVIDER_INFO = {
@@ -122,7 +124,7 @@ def try_hf_inference(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
         # ── 每次尝试仅持锁做限速检查+发包，重试等待移至锁外 ─────
         for attempt in range(1, 4):  # 最多 3 次重试
             if _retry_sleep > 0:
-                time.sleep(_retry_sleep)
+                _wait(_retry_sleep, cfg)
                 _retry_sleep = 0
 
             _resp = None
@@ -167,7 +169,7 @@ def try_hf_inference(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Cal
             if sc == 429:
                 # 精确读取 Retry-After（等待在锁外进行）
                 ra = resp.headers.get("Retry-After", "")
-                w2 = int(ra) if ra.isdigit() else 30
+                w2 = _retry_after(ra, default=30)
                 log(f"    429 限速，等待 {w2}s…")
                 _retry_sleep = w2
                 if attempt < 3:

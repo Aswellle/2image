@@ -29,6 +29,7 @@ from services.providers._net import get_session as _get_session
 from services.providers._net import mark_billed
 from services.providers._net import normalize_reference_image
 from services.providers._net import raise_for_response
+from services.providers._net import wait_before_retry as _wait
 
 PROVIDER_INFO = {
     "id": "gemini_nano_banana_pro",
@@ -105,7 +106,7 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
             )
             if resp.status_code == 429:
                 log("[Nano Banana Pro] 触发速率限制，等待 30s…")
-                time.sleep(30)
+                _wait(30, cfg)
                 continue
             if resp.status_code != 200:
                 raise_for_response(resp, "💎 Nano Banana Pro")
@@ -129,7 +130,7 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
             last_err = e
             log(f"[Nano Banana Pro] 错误：{e}")
             if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
+                _wait(3 * attempt, cfg)
 
     raise ProviderTransientError(f"Nano Banana Pro 全部重试失败：{last_err}")
 

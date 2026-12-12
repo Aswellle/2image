@@ -43,6 +43,7 @@ from services.providers._net import (
     normalize_reference_image,
     raise_for_response,
     safe_get_image as _safe_get_image,
+    wait_before_retry as _wait,
 )
 
 
@@ -157,7 +158,7 @@ def try_minimax_image(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
             )
             if resp.status_code == 429:
                 log("[MiniMax] 速率限制，等待 20s…")
-                time.sleep(20)
+                _wait(20, cfg)
                 continue
             if resp.status_code != 200:
                 raise_for_response(resp, "MiniMax Image")
@@ -181,7 +182,7 @@ def try_minimax_image(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
             last_err = e
             log(f"[MiniMax] 错误：{e}")
             if attempt < _MAX_RETRIES:
-                time.sleep(3 * attempt)
+                _wait(3 * attempt, cfg)
 
     raise ProviderTransientError(f"MiniMax 全部重试失败：{last_err}")
 
