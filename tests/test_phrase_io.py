@@ -256,3 +256,24 @@ def test_get_phrase_desc_strips_key():
 
     pl.set_custom_desc("my phrase", "自定义说明")
     assert pl.get_phrase_desc("  my phrase  ") == "自定义说明"
+
+
+def test_import_accepts_files_saved_with_a_bom(tmp_path):
+    """记事本等编辑器保存的 JSON 带 BOM：不能被报成“文件格式无效”。"""
+    from services import phrase_library as pl
+
+    p = tmp_path / "bom.json"
+    p.write_bytes(b"\xef\xbb\xbf" + json.dumps({"🧪 带BOM": ["bom phrase"]}, ensure_ascii=False).encode("utf-8"))
+
+    added, skipped = pl.import_custom(str(p))
+
+    assert (added, skipped) == (1, 0)
+    assert "bom phrase" in pl.get_all_phrases()["🧪 带BOM"]
+
+
+def test_add_phrase_rejects_a_blank_category():
+    """空分类名会造出一个没有名字的分类，拒绝写入。"""
+    from services import phrase_library as pl
+
+    assert pl.add_custom_phrase("   ", "orphan phrase") is False
+    assert "orphan phrase" not in [p for ps in pl.get_all_phrases().values() for p in ps]

@@ -718,7 +718,8 @@ def add_custom_phrase(category: str, phrase: str) -> bool:
     让调用方能够区分「已添加」与「重复」并给出相应反馈。
     """
     phrase = phrase.strip()
-    if not phrase:
+    category = category.strip()
+    if not phrase or not category:
         return False
     data = _load_custom()
     if category not in data:
@@ -796,7 +797,9 @@ def import_custom(path: str) -> tuple[int, int]:
     内置词条不写库（避免把内置层固化进自定义文件）。说明只并入自定义
     层的词条，不覆盖内置词条的官方说明。结构非法的文件抛 ValueError。
     """
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8-sig") as f:
+        # 记事本等编辑器保存的 JSON 常带 BOM；按 utf-8 读会在第一步就报
+        # “格式无效”，用户看到的是文件损坏而不是编码问题
         incoming = json.load(f)
 
     desc_map: dict = {}
