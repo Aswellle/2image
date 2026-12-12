@@ -39,7 +39,7 @@ from services.generation.errors import (
 from services.generation.orchestrator import GenerationOrchestrator
 from services.logger import log_to_file
 from services.providers import ALL_PROVIDERS, DEFAULT_ORDER
-from services.providers._net import reset_billed, safe_error_text, was_billed
+from services.providers._net import redact_secrets, reset_billed, safe_error_text, was_billed
 
 
 def _wrap_provider_fn(fn: Callable) -> Callable:
@@ -70,26 +70,59 @@ def _wrap_provider_fn(fn: Callable) -> Callable:
 
     def wrapped(prompt, width, height, seed, cfg, log_cb):
         reset_billed()
+        # 供应商的日志行与异常文本都可能带上请求 URL 或被服务端回显的
+        # Key：在包装层统一脱敏，比要求每个 provider 各自记得做可靠得多
+        secrets = _known_secrets(cfg)
+
+        def _safe_log(msg, _cb=log_cb):
+            if _cb is not None:
+                _cb(redact_secrets(msg, secrets))
+
         try:
-            return fn(prompt, width, height, seed, cfg, log_cb)
+            return fn(prompt, width, height, seed, cfg, _safe_log)
         except (ProviderError, GenerationCancelled) as exc:
             # Already domain errors, don't re-wrap. 但仍需按计费状态
             # 关闭重试（provider 内联重试/超时标记后抛出的瞬态错误）。
             if isinstance(exc, ProviderError):
+                _scrub_message(exc, secrets)
                 _downgrade_if_billed(exc)
             raise
         except requests.HTTPError as exc:
             status = getattr(exc.response, "status_code", None) or 0
-            raise _downgrade_if_billed(
-                classify_http_error(status, safe_error_text(exc.response) if exc.response is not None else "")
-            ) from exc
+            detail = safe_error_text(exc.response) if exc.response is not None else ""
+            raise _downgrade_if_billed(classify_http_error(status, redact_secrets(detail, secrets))) from exc
         except (requests.Timeout, requests.ConnectionError) as exc:
-            raise _downgrade_if_billed(ProviderTransientError(f"{type(exc).__name__}: {exc}")) from exc
+            detail = redact_secrets(f"{type(exc).__name__}: {exc}", secrets)
+            raise _downgrade_if_billed(ProviderTransientError(detail)) from exc
         except Exception as exc:
-            raise _downgrade_if_billed(_classify_by_message(str(exc))) from exc
+            raise _downgrade_if_billed(_classify_by_message(redact_secrets(str(exc), secrets))) from exc
 
     wrapped.__name__ = getattr(fn, "__name__", "wrapped_provider")
     return wrapped
+
+
+# 配置里名称以这些后缀结尾的字符串项是凭证；值太短时不参与按值替换，
+# 避免把恰好等于某个短值的普通文字也替换掉
+_SECRET_SUFFIXES = ("_key", "_token", "_secret")
+
+
+def _known_secrets(cfg: dict) -> tuple[str, ...]:
+    """取出本次配置里的凭证值，供错误文本按值脱敏。"""
+    if not isinstance(cfg, dict):
+        return ()
+    return tuple(
+        value
+        for name, value in cfg.items()
+        if isinstance(value, str) and len(value) >= 8 and str(name).lower().endswith(_SECRET_SUFFIXES)
+    )
+
+
+def _scrub_message(exc: ProviderError, secrets: tuple[str, ...]) -> None:
+    """把已经类型化的错误消息里出现的凭证替换为掩码（就地修改）。"""
+    text = str(exc)
+    safe = redact_secrets(text, secrets)
+    if safe != text:
+        exc.args = (safe,)
 
 
 # 拉丁关键词用词边界正则匹配，避免子串误命中（如 "rate" 命中 "generate"）；

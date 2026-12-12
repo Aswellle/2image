@@ -13,6 +13,7 @@ AsyncLogger 是 stdlib logging 通道的 QueueHandler 实现（结构化 JSON）
 import logging
 import os
 import queue
+import re
 import threading
 from datetime import datetime
 from typing import Callable, Optional
@@ -74,9 +75,13 @@ def _ensure_writer() -> None:
 
 
 def log_to_file(msg: str) -> None:
-    """异步文件日志：调用线程不入磁盘，绝不阻塞生成/UI 线程。"""
+    """异步文件日志：调用线程不入磁盘，绝不阻塞生成/UI 线程。
+
+    入口处统一脱敏：requests 的连接类异常文本会带上完整请求 URL，以
+    ``?key=`` 传 Key 的接口如果不处理，Key 会原样落进 debug.log。
+    """
     try:
-        safe = msg.replace("\n", "\\n").replace("\r", "\\r")
+        safe = redact_url_secrets(msg).replace("\n", "\\n").replace("\r", "\\r")
         _ensure_writer()
         try:
             _QUEUE.put_nowait(safe)
@@ -112,6 +117,23 @@ def make_log_callback(ui_cb: Optional[Callable[[str], None]] = None) -> Callable
             ui_cb(msg)
 
     return _cb
+
+
+# ── 日志脱敏 ──────────────────────────────────────────────────
+# URL 查询串里可能携带凭证的参数名（大小写不敏感）
+_SECRET_QUERY_RE = re.compile(r"(?i)([?&](?:key|api[_-]?key|apikey|token|access[_-]?token|sig|signature)=)[^&\s'\"<]+")
+
+
+def redact_url_secrets(text: str) -> str:
+    """把 URL 查询串里的凭证参数值替换为掩码。
+
+    requests 的连接类异常文本会带上完整请求路径与查询串；以 ``?key=``
+    传 Key 的接口（如 Pollinations）如果不脱敏，Key 会随异常文本进入
+    调试日志、界面日志与错误提示。
+    """
+    if not text:
+        return text
+    return _SECRET_QUERY_RE.sub(r"\1***", text)
 
 
 # ── stdlib logging → 调试日志 ──────────────────────────────────
@@ -152,6 +174,7 @@ __all__ = [
     "flush_logs",
     "make_log_callback",
     "install_stdlib_bridge",
+    "redact_url_secrets",
     "AsyncLogger",
     "get_logger",
 ]

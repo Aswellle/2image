@@ -14,7 +14,6 @@ services/providers/_net.py — 共享 HTTP 工具
 
 import ipaddress
 import math
-import re
 import socket
 import threading
 import time
@@ -304,20 +303,27 @@ def normalize_reference_image(data: bytes) -> tuple[bytes, str]:
 
 
 def safe_error_text(resp) -> str:
-    """从 API 响应中提取安全错误文本，避免泄露原始响应体。"""
+    """从 API 响应中提取安全错误文本，避免泄露原始响应体。
+
+    截取 150 字符并脱敏：响应体可能回显带 ``?key=`` 的请求地址。
+    """
     try:
         body = resp.json()
         err = body.get("error", {})
         if isinstance(err, dict):
-            return err.get("message", "") or str(err)[:150]
-        if isinstance(err, str):
-            return err[:150]
-        return body.get("message", "") or str(body)[:150]
+            text = err.get("message", "") or str(err)[:150]
+        elif isinstance(err, str):
+            text = err[:150]
+        else:
+            text = body.get("message", "") or str(body)[:150]
     except Exception:
         # 非 JSON 响应（text/plain 等）也保留供应商给出的具体原因，
         # 否则结构化日志里只剩 "HTTP 429" 这类空壳
-        text = (getattr(resp, "text", "") or "").strip()
-        return text[:150] if text else f"HTTP {getattr(resp, 'status_code', '?')}"
+        raw = getattr(resp, "text", "") or ""
+        text = raw[:150] if isinstance(raw, str) and raw.strip() else f"HTTP {getattr(resp, 'status_code', '?')}"
+    if not isinstance(text, str):  # 响应字段不是字符串时统一转成文本再脱敏
+        text = str(text)[:150]
+    return redact_url_secrets(text)
 
 
 def raise_provider_error(
@@ -421,20 +427,24 @@ def wait_before_retry(seconds: float, cfg=None) -> None:
         time.sleep(seconds)
 
 
-# URL 查询串里可能携带凭证的参数名（大小写不敏感）
-_SECRET_QUERY_RE = re.compile(r"(?i)([?&](?:key|api[_-]?key|apikey|token|access[_-]?token|sig|signature)=)[^&\s'\"<]+")
+# URL 查询串脱敏的实现放在 services.logger（日志通道的最后一道防线，
+# 且不能反向依赖 providers 包）；这里保留同名导出供 provider 与测试使用
+from services.logger import redact_url_secrets
 
 
-def redact_url_secrets(text: str) -> str:
-    """把 URL 查询串里的凭证参数值替换为掩码。
+def redact_secrets(text: str, secrets=()) -> str:
+    """日志/错误文本脱敏：URL 查询串里的凭证参数 + 调用方已知的具体密钥值。
 
-    requests 的连接类异常文本会带上完整请求路径与查询串；以 ``?key=``
-    传 Key 的接口（如 Pollinations）如果不脱敏，Key 会随异常文本进入
-    调试日志与错误弹窗。
+    供应商的错误信息偶尔会回显请求里带的 Key（如「Invalid API key: sk-…」），
+    这种形式没有固定格式，只能按值匹配：调用方把本次配置里的密钥值传进来，
+    命中即替换为掩码。
     """
     if not text:
         return text
-    return _SECRET_QUERY_RE.sub(r"\1***", text)
+    for secret in secrets:
+        if secret and len(secret) >= 8 and secret in text:
+            text = text.replace(secret, "***")
+    return redact_url_secrets(text)
 
 
 def fit_size(w: int, h: int, max_side: int, step: int, min_side: int) -> tuple[int, int]:

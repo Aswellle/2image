@@ -27,7 +27,7 @@ from data.repository import (
 )
 from services.application import GenerationController, MenuController, SettingsController
 from services.generation.errors import ProviderError
-from services.logger import log_to_file
+from services.logger import log_to_file, redact_url_secrets
 from services.providers import (
     COMMERCIAL_PROVIDERS,
     FREE_PROVIDERS,
@@ -972,6 +972,9 @@ class App:
     #   日志
     # ══════════════════════════════════════════════════════════
     def _log(self, msg: str):
+        # 界面日志与文件日志用同一份脱敏后的文本：请求 URL 里的凭证参数
+        # 不能原样显示在窗口里
+        msg = redact_url_secrets(msg)
         log_to_file(msg)
 
         def _a():
