@@ -214,15 +214,26 @@ class LLMWizard(tk.Toplevel):
 
         preset_header = tk.Frame(preset_card, bg=C["panel"])
         preset_header.pack(fill="x", padx=14, pady=(10, 5))
-        tk.Label(
-            preset_header, text=_("wizard_llm_preset_header"), font=F["body_b"], bg=C["panel"], fg=C["purple_soft"]
-        ).pack(side="left")
-        tk.Label(
-            preset_header, text=_("wizard_llm_preset_hint"), font=F["small"], bg=C["panel"], fg=C["text_muted"]
-        ).pack(side="left", padx=(10, 0))
-        tk.Label(
+        # 徽标是固定宽度，先 pack 占位；提示文字在行内折行——窄窗口下排在最后的
+        # 徽标会被压窄
+        badge_lbl = tk.Label(
             preset_header, text=_("wizard_llm_current_badge"), font=F["small_b"], bg=C["panel"], fg=C["purple_soft"]
-        ).pack(side="right")
+        )
+        badge_lbl.pack(side="right")
+        header_title = tk.Label(
+            preset_header, text=_("wizard_llm_preset_header"), font=F["body_b"], bg=C["panel"], fg=C["purple_soft"]
+        )
+        header_title.pack(side="left")
+        header_hint = tk.Label(
+            preset_header,
+            text=_("wizard_llm_preset_hint"),
+            font=F["small"],
+            bg=C["panel"],
+            fg=C["text_muted"],
+            justify="left",
+        )
+        header_hint.pack(side="left", padx=(10, 0))
+        bind_follower_wrap(preset_header, header_hint, [header_title, badge_lbl], extra=24)
 
         presets = [
             ("siliconflow_auto", _("wizard_llm_preset_auto_title"), _("wizard_llm_preset_auto_desc"), C["ok"]),
@@ -346,12 +357,14 @@ class LLMWizard(tk.Toplevel):
         for name, desc in _SF_MODELS_INFO:
             row = tk.Frame(model_f, bg=C["card"])
             row.pack(fill="x", padx=12, pady=1)
-            tk.Label(row, text=name, font=F["mono_sm_b"], bg=C["card"], fg=C["text"], width=26, anchor="w").pack(
-                side="left"
+            # 说明在行内折行：与定宽的模型名同行，窄窗口下后半截会被卡片右缘裁掉
+            model_lbl = tk.Label(row, text=name, font=F["mono_sm_b"], bg=C["card"], fg=C["text"], width=26, anchor="w")
+            model_lbl.pack(side="left")
+            desc_lbl = tk.Label(
+                row, text=_(desc), font=F["small"], bg=C["card"], fg=C["sub"], anchor="w", justify="left"
             )
-            tk.Label(row, text=_(desc), font=F["small"], bg=C["card"], fg=C["sub"], anchor="w").pack(
-                side="left", padx=(4, 0)
-            )
+            desc_lbl.pack(side="left", padx=(4, 0))
+            bind_follower_wrap(row, desc_lbl, [model_lbl], extra=8)
         # 底部留白占位：背景与卡片同色，避免默认色渲染成白色竖条
         tk.Label(model_f, text="", bg=model_f.cget("bg")).pack(pady=2)
 
@@ -502,9 +515,13 @@ class LLMWizard(tk.Toplevel):
         tk.Label(card, text="", bg=card.cget("bg")).pack(pady=2)
 
     def _hint(self, parent, text, px=24):
-        tk.Label(
-            parent, text=text, font=F["body_i"], bg=C["bg"], fg=C["warn"], wraplength=700, justify="left", anchor="w"
-        ).pack(fill="x", padx=px, pady=(6, 0))
+        # 换行宽度跟随内容区宽度（写死的 700 在窄窗口下行尾被裁）；各提示各用
+        # 自己的容器做绑定，避免与内容区的 <Configure> 绑定互相覆盖
+        box = tk.Frame(parent, bg=C["bg"])
+        box.pack(fill="x", padx=px, pady=(6, 0))
+        lbl = tk.Label(box, text=text, font=F["body_i"], bg=C["bg"], fg=C["warn"], justify="left", anchor="w")
+        lbl.pack(fill="x")
+        bind_wraplength(box, [lbl], padx_total=0)
 
     def _divider(self, parent):
         tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)

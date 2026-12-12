@@ -708,8 +708,10 @@ class PaidWizard(tk.Toplevel):
             bd=0,
             relief="flat",
         ).pack(side="left", padx=(6, 12), ipady=3)
+        # 说明另起一行：与输入框同行时分不到足够宽度，长文案（英文尤甚）的后半截
+        # 会被右侧裁掉
         budget_hint = tk.Label(
-            budget_row,
+            route_inner,
             text=_("wizard_paid_budget_hint"),
             font=F["small"],
             bg=C["panel"],
@@ -717,7 +719,7 @@ class PaidWizard(tk.Toplevel):
             anchor="w",
             justify="left",
         )
-        budget_hint.pack(side="left", fill="x", expand=True, anchor="w")
+        budget_hint.pack(fill="x", anchor="w", pady=(2, 0))
 
         overage_row = tk.Frame(route_inner, bg=C["panel"])
         overage_row.pack(fill="x", pady=(8, 0))
@@ -742,7 +744,7 @@ class PaidWizard(tk.Toplevel):
             relief="flat",
         ).pack(side="left", padx=(6, 12), ipady=3)
         overage_hint = tk.Label(
-            overage_row,
+            route_inner,
             text=_("wizard_paid_overage_budget_hint"),
             font=F["small"],
             bg=C["panel"],
@@ -750,7 +752,7 @@ class PaidWizard(tk.Toplevel):
             anchor="w",
             justify="left",
         )
-        overage_hint.pack(side="left", fill="x", expand=True, anchor="w")
+        overage_hint.pack(fill="x", anchor="w", pady=(2, 0))
         bind_wraplength(route_card, [opt_hint, budget_hint, overage_hint], padx_total=32, floor=200)
 
     def _key_field(self, parent, label, initial, px=24):

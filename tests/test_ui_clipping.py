@@ -13,6 +13,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
+import pytest
 
 from config.fonts import init_fonts
 from config.i18n import init_language, set_language
@@ -129,3 +130,46 @@ def test_fixed_bars_grow_with_the_font_scale(tk_root, monkeypatch):
         tk_root.tk.call("tk", "scaling", base)
         set_language("zh-CN")
     assert low == [], low
+
+
+@pytest.mark.parametrize("lang", ["zh-CN", "en"])
+def test_no_text_is_cut_off_when_the_window_is_narrow(app, lang):
+    """按钮行放不下时换行、说明文字折行：带文字的控件不得比自身需要的宽度窄。"""
+    set_language(lang)
+    real, _cfg_backup = app
+    root = real.root
+    from ui.wizard_free import ConfigWizard
+    from ui.wizard_llm import LLMWizard
+    from ui.wizard_paid import PaidWizard
+
+    narrow = []
+    try:
+        for cls in (ConfigWizard, PaidWizard, LLMWizard):
+            win = cls(root, dict(real.cfg), lambda _cfg: None)
+            try:
+                win.grab_release()
+            except tk.TclError:
+                pass
+            _pump(root)
+            narrow += _shrunk(win, width=True, height=False)
+            min_w, min_h = win.minsize()
+            win.geometry(f"{min_w}x{min_h}")
+            _pump(root)
+            narrow += _shrunk(win, width=True, height=False)
+            _close(win)
+        real._open_prompt_wizard()
+        wizard = real._prompt_wizard
+        for show_tab in (wizard._show_param_tab, wizard._show_tmpl_tab):
+            show_tab()
+            _pump(root)
+            narrow += _shrunk(wizard, width=True, height=False)
+            min_w, min_h = wizard.minsize()
+            wizard.geometry(f"{min_w}x{min_h}")
+            _pump(root)
+            narrow += _shrunk(wizard, width=True, height=False)
+    finally:
+        if getattr(real, "_prompt_wizard", None) is not None:
+            _close(real._prompt_wizard)
+            real._prompt_wizard = None
+        set_language("zh-CN")
+    assert narrow == [], narrow

@@ -308,7 +308,7 @@ def bind_wraplength(card: "tk.Frame", labels: list, padx_total: int = 32, floor:
         for lbl in labels:
             lbl.config(wraplength=wrap)
 
-    card.bind("<Configure>", _apply)
+    card.bind("<Configure>", _apply, add="+")
 
 
 def mapped_children_width(row: "tk.Widget", exclude: "tk.Widget | None" = None) -> int:
@@ -343,7 +343,8 @@ def bind_follower_wrap(parent: "tk.Widget", follower: "tk.Label", leaders: list,
     """
 
     def _apply(_event=None):
-        avail = parent.winfo_width()
+        # <Configure> 回调里 winfo_width() 可能还是旧值，优先取事件携带的新宽度
+        avail = _event.width if getattr(_event, "width", 0) else parent.winfo_width()
         for leader in leaders:
             try:
                 avail -= leader.winfo_reqwidth()
@@ -351,7 +352,7 @@ def bind_follower_wrap(parent: "tk.Widget", follower: "tk.Label", leaders: list,
                 pass
         follower.config(wraplength=max(floor, avail - extra))
 
-    parent.bind("<Configure>", _apply)
+    parent.bind("<Configure>", _apply, add="+")
     _apply()
 
 

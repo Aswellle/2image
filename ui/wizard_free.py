@@ -1003,8 +1003,12 @@ class ConfigWizard(tk.Toplevel):
                 activebackground=C["card"],
                 activeforeground=C["text"],
                 selectcolor=C["entry"],
-            ).pack(side="left")
-            tk.Label(row, text=f"  {desc}", font=F["small_i"], bg=C["card"], fg=C["sub"]).pack(side="left")
+            ).pack(anchor="w")
+            # 说明另起一行并随卡片宽度折行：与单选按钮同行时分不到足够宽度，
+            # 英文说明的后半截会被右侧裁掉
+            note = tk.Label(row, text=desc, font=F["small_i"], bg=C["card"], fg=C["sub"], justify="left", anchor="w")
+            note.pack(fill="x", padx=(28, 0))
+            bind_wraplength(row, [note], padx_total=36)
 
         # ── 启动选项 ────────────────────────────────────────────
         self._divider(inner)
@@ -1051,10 +1055,14 @@ class ConfigWizard(tk.Toplevel):
         tk.Label(card, text="", bg=card.cget("bg")).pack(pady=2)
 
     def _hint(self, parent, text, px=24):
-
-        tk.Label(
-            parent, text=text, font=F["body_i"], bg=C["bg"], fg=C["warn"], wraplength=740, justify="left", anchor="w"
-        ).pack(fill="x", padx=px, pady=(6, 0))
+        # 换行宽度跟随内容区宽度：写死的 740 在窄窗口下比内容区还宽，行尾被裁。
+        # 每条提示各用自己的容器做绑定——同一路径上挂多个 <Configure> 会互相覆盖
+        # （内容区自身的绑定负责滚动区域）
+        box = tk.Frame(parent, bg=C["bg"])
+        box.pack(fill="x", padx=px, pady=(6, 0))
+        lbl = tk.Label(box, text=text, font=F["body_i"], bg=C["bg"], fg=C["warn"], justify="left", anchor="w")
+        lbl.pack(fill="x")
+        bind_wraplength(box, [lbl], padx_total=0)
 
     def _divider(self, parent):
         tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)

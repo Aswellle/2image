@@ -41,7 +41,8 @@ from services.prompt_assistant import (
 )
 from config.ui_geometry import fit_to_workarea, scaled
 from ui.button_states import set_enabled
-from ui.components import bind_wraplength, wheel_steps
+from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.components.flow_bar import FlowBar
 from ui.wizard_llm import LLMWizard
 
 # ══════════════════════════════════════════════════════════════
@@ -471,76 +472,93 @@ class PromptWizard(tk.Toplevel):
         status_row = tk.Frame(parent, bg=C["bg"])
         status_row.grid(row=1, column=0, sticky="ew")
 
-        bar = tk.Frame(parent, bg=C["entry"], height=scaled(self, 58))
+        # 操作行放不下时自动换行：单行 pack 在宽度不足时会压窄后排的按钮，
+        # 「随机全部维度 / 重置」（英文更早）的标签被截掉
+        bar = FlowBar(parent, bg=C["entry"])
         bar.grid(row=2, column=0, sticky="ew")
-        bar.grid_propagate(False)
+        self._action_bar = bar
 
-        self._gen_btn = tk.Button(
-            bar,
-            text=_("wizard_generate_btn"),
-            font=F["h2"],
-            bg=C["purple"],
-            fg="white",
-            bd=0,
-            padx=22,
-            pady=9,
-            cursor="hand2",
-            activebackground=C["dpurp"],
-            command=self._generate_param,
+        self._gen_btn = bar.add(
+            tk.Button(
+                bar,
+                text=_("wizard_generate_btn"),
+                font=F["h2"],
+                bg=C["purple"],
+                fg="white",
+                bd=0,
+                padx=22,
+                pady=9,
+                cursor="hand2",
+                activebackground=C["dpurp"],
+                command=self._generate_param,
+            ),
+            padx=(18, 10),
+            pady=10,
         )
-        self._gen_btn.pack(side="left", padx=(18, 10), pady=10)
 
-        self._retry_btn = tk.Button(
-            bar,
-            text=_("wizard_retry_btn"),
-            font=F["body"],
-            bg=C["panel"],
-            fg=C["text_muted"],
-            bd=0,
-            padx=14,
-            pady=8,
-            cursor="hand2",
-            command=self._retry_generate,
+        self._retry_btn = bar.add(
+            tk.Button(
+                bar,
+                text=_("wizard_retry_btn"),
+                font=F["body"],
+                bg=C["panel"],
+                fg=C["text_muted"],
+                bd=0,
+                padx=14,
+                pady=8,
+                cursor="hand2",
+                command=self._retry_generate,
+            ),
+            pady=10,
         )
-        self._retry_btn.pack(side="left", pady=10)
         self._variants_var = tk.BooleanVar(value=bool(self.app.cfg.get("prompt_llm_variants", False)))
-        tk.Checkbutton(
-            bar,
-            text=_("wizard_variants_toggle"),
-            variable=self._variants_var,
-            font=F["body"],
-            bg=C["entry"],
-            fg=C["sub"],
-            activebackground=C["entry"],
-            selectcolor=C["empty"],
-            command=self._persist_variants_pref,
-        ).pack(side="left", padx=(12, 0))
+        bar.add(
+            tk.Checkbutton(
+                bar,
+                text=_("wizard_variants_toggle"),
+                variable=self._variants_var,
+                font=F["body"],
+                bg=C["entry"],
+                fg=C["sub"],
+                activebackground=C["entry"],
+                selectcolor=C["empty"],
+                command=self._persist_variants_pref,
+            ),
+            padx=(12, 0),
+        )
         set_enabled(self._retry_btn, False, bg=C["panel"], fg=C["text_muted"])
 
-        tk.Button(
-            bar,
-            text=_("wizard_random_all"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=9,
-            cursor="hand2",
-            command=self._random_all,
-        ).pack(side="left", pady=10)
-        tk.Button(
-            bar,
-            text=_("btn_reset"),
-            font=F["body"],
-            bg=C["panel"],
-            fg=C["sub"],
-            bd=0,
-            padx=10,
-            pady=9,
-            cursor="hand2",
-            command=self._reset_params,
-        ).pack(side="left", padx=(8, 0), pady=10)
+        bar.add(
+            tk.Button(
+                bar,
+                text=_("wizard_random_all"),
+                font=F["body"],
+                bg=C["acc"],
+                fg="white",
+                bd=0,
+                padx=12,
+                pady=9,
+                cursor="hand2",
+                command=self._random_all,
+            ),
+            pady=10,
+        )
+        bar.add(
+            tk.Button(
+                bar,
+                text=_("btn_reset"),
+                font=F["body"],
+                bg=C["panel"],
+                fg=C["sub"],
+                bd=0,
+                padx=10,
+                pady=9,
+                cursor="hand2",
+                command=self._reset_params,
+            ),
+            padx=(8, 0),
+            pady=10,
+        )
 
         self._param_status = tk.Label(status_row, text="", font=F["body"], bg=C["bg"], fg=C["warn"], anchor="w")
         self._param_status.pack(fill="x", padx=18, pady=(4, 2))
@@ -676,9 +694,11 @@ class PromptWizard(tk.Toplevel):
         # ── 空态引导：左栏表单结束后的大片空白里给出模板直达入口 ──
         guide = tk.Frame(parent, bg=C["bg"])
         guide.pack(fill="x", padx=PX, pady=(22, 0))
-        tk.Label(guide, text=_("wizard_empty_hint"), font=F["body_i"], bg=C["bg"], fg=C["sub"], justify="left").pack(
-            anchor="w"
+        hint_lbl = tk.Label(
+            guide, text=_("wizard_empty_hint"), font=F["body_i"], bg=C["bg"], fg=C["sub"], justify="left", anchor="w"
         )
+        hint_lbl.pack(fill="x", anchor="w")
+        bind_wraplength(guide, [hint_lbl], padx_total=4)
         tk.Button(
             guide,
             text=_("wizard_browse_templates_btn"),
@@ -762,9 +782,21 @@ class PromptWizard(tk.Toplevel):
             bd=0,
             relief="flat",
         ).pack(fill="x", padx=12, ipady=10)
-        tk.Label(
-            parent, text=_("wizard_example_template_keywords"), font=F["body_i"], bg=C["bg"], fg=C["guide"], anchor="w"
-        ).pack(fill="x", padx=PX, pady=(5, 8))
+        # 示例提示随宽度折行（放进自己的容器做绑定：内容区自身的 <Configure>
+        # 绑定负责滚动区域）
+        tmpl_hint_box = tk.Frame(parent, bg=C["bg"])
+        tmpl_hint_box.pack(fill="x", padx=PX, pady=(5, 8))
+        tmpl_hint = tk.Label(
+            tmpl_hint_box,
+            text=_("wizard_example_template_keywords"),
+            font=F["body_i"],
+            bg=C["bg"],
+            fg=C["guide"],
+            justify="left",
+            anchor="w",
+        )
+        tmpl_hint.pack(fill="x")
+        bind_wraplength(tmpl_hint_box, [tmpl_hint], padx_total=0)
 
         self._hdivider(parent, PX)
 
@@ -810,14 +842,30 @@ class PromptWizard(tk.Toplevel):
 
                 top = tk.Frame(card, bg=C["card"])
                 top.pack(fill="x", padx=10, pady=(8, 2))
-                tk.Label(top, text=t["name"], font=F["btn"], bg=C["card"], fg=C["text"]).pack(side="left")
-                tk.Label(top, text=t["size_hint"], font=F["small_b"], bg=C["card"], fg=C["gold"]).pack(side="right")
-                tk.Label(card, text=t["desc"], font=F["body"], bg=C["card"], fg=C["sub"], anchor="w").pack(
-                    anchor="w", padx=10, pady=(0, 3)
+                # 英文文案更长：尺寸提示在行内折行，描述与建议随卡片宽度折行，
+                # 否则后半截被卡片右缘裁掉
+                name_lbl = tk.Label(top, text=t["name"], font=F["btn"], bg=C["card"], fg=C["text"])
+                name_lbl.pack(side="left")
+                size_lbl = tk.Label(
+                    top, text=t["size_hint"], font=F["small_b"], bg=C["card"], fg=C["gold"], justify="right"
                 )
-                tk.Label(
-                    card, text=f"💡  {t['tips']}", font=F["small_i"], bg=C["card"], fg=C["guide"], anchor="w"
-                ).pack(anchor="w", padx=10, pady=(0, 7))
+                size_lbl.pack(side="right")
+                bind_follower_wrap(top, size_lbl, [name_lbl], extra=8)
+                desc_lbl = tk.Label(
+                    card, text=t["desc"], font=F["body"], bg=C["card"], fg=C["sub"], anchor="w", justify="left"
+                )
+                desc_lbl.pack(fill="x", padx=10, pady=(0, 3))
+                tips_lbl = tk.Label(
+                    card,
+                    text=f"💡  {t['tips']}",
+                    font=F["small_i"],
+                    bg=C["card"],
+                    fg=C["guide"],
+                    anchor="w",
+                    justify="left",
+                )
+                tips_lbl.pack(fill="x", padx=10, pady=(0, 7))
+                bind_wraplength(card, [desc_lbl, tips_lbl], padx_total=20)
 
                 # Tk 事件不会从 Label 自动冒泡到父 Frame，需把标题行及其
                 # 子标签一并绑定，确保卡片任何可见位置点击都可以选中。
@@ -1015,49 +1063,58 @@ class PromptWizard(tk.Toplevel):
         # ── 行 4：操作按钮行 ───────────────────────────────────
         act = tk.Frame(parent, bg=C["panel"])
         act.grid(row=4, column=0, sticky="ew", padx=14)
-        self._use_btn = tk.Button(
-            act,
-            text=_("wizard_use_btn"),
-            font=F["body_b"],
-            bg=C["surface_disabled"],
-            fg=C["text_disabled"],
-            bd=0,
-            padx=12,
-            pady=6,
-            cursor="hand2",
-            state="disabled",
-            activebackground=C["accent_hover"],
-            command=self._use_prompt,
-        )
-        self._use_btn.pack(side="left")
+        # 状态徽标是固定宽度，先 pack 占位；三个按钮放进可换行的操作行
         self._template_badge = tk.Label(act, text="", font=F["small_b"], bg=C["panel"], fg=C["text_disabled"], padx=8)
         self._template_badge.pack(side="right", padx=8)
-        tk.Button(
-            act,
-            text=_("wizard_copy_positive"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=8,
-            pady=8,
-            cursor="hand2",
-            command=lambda: self._copy_box(self._pos_box),
-        ).pack(side="left", padx=(8, 0))
-        self._clear_btn = tk.Button(
-            act,
-            text=_("wizard_clear_content"),
-            font=F["body"],
-            bg=C["panel"],
-            fg=C["sub"],
-            bd=0,
-            padx=10,
-            pady=6,
-            cursor="hand2",
-            state="disabled",
-            command=self._clear_template_content,
+        actions = FlowBar(act, bg=C["panel"])
+        actions.pack(side="left", fill="x", expand=True)
+        self._use_btn = actions.add(
+            tk.Button(
+                actions,
+                text=_("wizard_use_btn"),
+                font=F["body_b"],
+                bg=C["surface_disabled"],
+                fg=C["text_disabled"],
+                bd=0,
+                padx=12,
+                pady=6,
+                cursor="hand2",
+                state="disabled",
+                activebackground=C["accent_hover"],
+                command=self._use_prompt,
+            )
         )
-        self._clear_btn.pack(side="left", padx=(8, 0))
+        actions.add(
+            tk.Button(
+                actions,
+                text=_("wizard_copy_positive"),
+                font=F["body"],
+                bg=C["acc"],
+                fg="white",
+                bd=0,
+                padx=8,
+                pady=8,
+                cursor="hand2",
+                command=lambda: self._copy_box(self._pos_box),
+            ),
+            padx=(8, 0),
+        )
+        self._clear_btn = actions.add(
+            tk.Button(
+                actions,
+                text=_("wizard_clear_content"),
+                font=F["body"],
+                bg=C["panel"],
+                fg=C["sub"],
+                bd=0,
+                padx=10,
+                pady=6,
+                cursor="hand2",
+                state="disabled",
+                command=self._clear_template_content,
+            ),
+            padx=(8, 0),
+        )
 
         # ── 行 5：状态详情（换行宽度绑定容器）──────────────────
         self._status_lbl = tk.Label(parent, text="", font=F["body"], bg=C["panel"], fg=C["warn"], justify="left")
