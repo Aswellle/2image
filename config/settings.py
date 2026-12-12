@@ -12,6 +12,8 @@ v5 新增字段：
 
 import json
 import os
+import shutil
+import time
 
 from config.model_catalog import (
     ARK_IMAGE_DEFAULT,
@@ -47,8 +49,6 @@ def migrate_legacy_data() -> bool:
     Returns:
         True if migration was performed, False otherwise.
     """
-    import shutil
-
     # 新目录已有配置 → 非首次启动，不迁移
     if os.path.exists(CONFIG_FILE):
         return False
@@ -63,9 +63,12 @@ def migrate_legacy_data() -> bool:
         dst = os.path.join(APP_DIR, item)
         try:
             if os.path.isdir(src):
-                shutil.copytree(src, dst, dirs_exist_ok=True)
+                # dirs_exist_ok 只为合并目录；copy_function 保证不覆盖：
+                # 新目录里已有的文件（迁移后新生成的历史库、图片）可能比
+                # 旧目录里的更新，覆盖等于用旧数据换掉新数据
+                shutil.copytree(src, dst, dirs_exist_ok=True, copy_function=_copy_if_absent)
             else:
-                shutil.copy2(src, dst)
+                _copy_if_absent(src, dst)
             migrated.append(item)
         except Exception as e:
             import sys
@@ -187,6 +190,16 @@ def parse_size(value) -> tuple[int, int] | None:
     return w, h
 
 
+def _copy_if_absent(src: str, dst: str) -> str:
+    """只在目标不存在时复制；目标已存在则保留目标（可能是更新的数据）。
+
+    兼容 shutil.copytree 的 copy_function 约定：(src, dst) -> dst。
+    """
+    if not os.path.exists(dst):
+        shutil.copy2(src, dst)
+    return dst
+
+
 def load_config() -> dict:
     """从磁盘加载配置，缺失键用默认值补全。"""
     cfg = DEFAULT_CONFIG.copy()
@@ -271,11 +284,42 @@ def _migrate_config_v1_to_v2(cfg: dict) -> dict:
     return cfg
 
 
+# os.replace 的重试参数：Windows 上目标文件被杀毒软件/索引器短暂占用时
+# 会报「拒绝访问」，通常几十毫秒内自行释放
+_REPLACE_ATTEMPTS = 6
+_REPLACE_DELAY = 0.02
+
+
+def _replace_with_retry(src: str, dst: str) -> None:
+    for attempt in range(1, _REPLACE_ATTEMPTS + 1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_ATTEMPTS:
+                raise
+            time.sleep(_REPLACE_DELAY * attempt)
+
+
 def save_config(cfg: dict) -> None:
     """将配置持久化到磁盘（原子写入，防止断电损坏）。"""
+    import tempfile
+
     os.makedirs(APP_DIR, mode=0o700, exist_ok=True)
-    tmp = CONFIG_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, CONFIG_FILE)  # atomic on POSIX; near-atomic on Windows
+    # 每次写入用独立的临时文件：固定文件名在两次保存交叠时会互相写进
+    # 同一个半截文件，再把损坏的内容改名成正式配置
+    fd, tmp = tempfile.mkstemp(dir=APP_DIR, prefix="config.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+            f.flush()
+            # 数据先落盘再改名：断电后不会留下空文件或半截内容
+            os.fsync(f.fileno())
+        _replace_with_retry(tmp, CONFIG_FILE)  # 同卷改名，读者只会看到完整的旧文件或新文件
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     os.chmod(CONFIG_FILE, 0o600)

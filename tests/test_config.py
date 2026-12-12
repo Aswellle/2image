@@ -181,3 +181,123 @@ def test_env_default_size_accepts_listed_option(tmp_path, monkeypatch):
     monkeypatch.setenv("TEXTIMG_DEFAULT_SIZE", "1280x720")
 
     assert settings.load_config()["default_size"] == "1280x720"
+
+
+# ── 配置落盘 ──────────────────────────────────────────────────
+
+
+def _isolated_settings(tmp_path, monkeypatch):
+    import config.settings as settings
+
+    monkeypatch.setattr(settings, "APP_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "CONFIG_FILE", str(tmp_path / "config.json"))
+    return settings
+
+
+def test_save_config_leaves_no_temp_file_behind(tmp_path, monkeypatch):
+    settings = _isolated_settings(tmp_path, monkeypatch)
+
+    settings.save_config({"sf_key": "k1"})
+
+    assert [p.name for p in tmp_path.iterdir()] == ["config.json"]
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"sf_key": "k1"}
+
+
+def test_save_config_failure_keeps_previous_file_and_cleans_up(tmp_path, monkeypatch):
+    settings = _isolated_settings(tmp_path, monkeypatch)
+    settings.save_config({"sf_key": "good"})
+
+    with pytest.raises(TypeError):
+        settings.save_config({"sf_key": object()})  # 无法序列化：写入中途失败
+
+    assert [p.name for p in tmp_path.iterdir()] == ["config.json"]  # 临时文件已清理
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"sf_key": "good"}
+
+
+def test_save_retries_when_replace_is_transiently_denied(tmp_path, monkeypatch):
+    """Windows 上目标文件被杀毒/索引器短暂占用时 os.replace 会报拒绝访问。"""
+    import os as _os
+
+    import config.settings as settings
+
+    monkeypatch.setattr(settings, "APP_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "CONFIG_FILE", str(tmp_path / "config.json"))
+    real_replace = _os.replace
+    attempts: list = []
+
+    def _flaky_replace(src, dst):
+        attempts.append(1)
+        if len(attempts) <= 2:
+            raise PermissionError(13, "Access is denied")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(settings.os, "replace", _flaky_replace)
+    monkeypatch.setattr(settings.time, "sleep", lambda seconds: None)
+
+    settings.save_config({"sf_key": "k"})
+
+    assert len(attempts) == 3
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"sf_key": "k"}
+    assert [p.name for p in tmp_path.iterdir()] == ["config.json"]
+
+
+def test_save_gives_up_after_bounded_retries_and_cleans_up(tmp_path, monkeypatch):
+    import config.settings as settings
+
+    monkeypatch.setattr(settings, "APP_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "CONFIG_FILE", str(tmp_path / "config.json"))
+    attempts: list = []
+
+    def _always_denied(src, dst):
+        attempts.append(1)
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(settings.os, "replace", _always_denied)
+    monkeypatch.setattr(settings.time, "sleep", lambda seconds: None)
+
+    with pytest.raises(PermissionError):
+        settings.save_config({"sf_key": "k"})
+
+    assert len(attempts) == settings._REPLACE_ATTEMPTS
+    assert [p.name for p in tmp_path.iterdir()] == []
+
+
+# ── 旧版数据目录迁移 ──────────────────────────────────────────
+
+
+def test_legacy_migration_never_overwrites_newer_files(tmp_path, monkeypatch):
+    """迁移只补缺失文件：新目录里已有的历史库/图片可能比旧目录的新。"""
+    settings = _isolated_settings(tmp_path, monkeypatch)
+    (tmp_path / "config.json").unlink(missing_ok=True)  # 触发条件：新目录无 config.json
+    legacy = tmp_path / "legacy"
+    (legacy / "images").mkdir(parents=True)
+    (legacy / "history.db").write_bytes(b"OLD-DB")
+    (legacy / "images" / "a.png").write_bytes(b"OLD-IMG")
+    (legacy / "config.json").write_text("{}", encoding="utf-8")
+    (legacy / "debug.log").write_text("old log", encoding="utf-8")
+    monkeypatch.setattr(settings, "LEGACY_APP_DIR", str(legacy))
+    # 新目录：迁移后生成的数据
+    new_images = tmp_path / "images"
+    new_images.mkdir()
+    (tmp_path / "history.db").write_bytes(b"NEW-DB")
+    (new_images / "a.png").write_bytes(b"NEW-IMG")
+
+    assert settings.migrate_legacy_data() is True
+
+    assert (tmp_path / "history.db").read_bytes() == b"NEW-DB"
+    assert (new_images / "a.png").read_bytes() == b"NEW-IMG"
+    assert (tmp_path / "config.json").exists()  # 缺失的被补上
+    assert (tmp_path / "debug.log").read_text(encoding="utf-8") == "old log"
+    assert (legacy / "history.db").read_bytes() == b"OLD-DB"  # 旧目录原样保留作备份
+
+
+def test_legacy_migration_skipped_when_config_already_exists(tmp_path, monkeypatch):
+    settings = _isolated_settings(tmp_path, monkeypatch)
+    settings.save_config({"sf_key": "k"})
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / "config.json").write_text('{"sf_key": "stale"}', encoding="utf-8")
+    monkeypatch.setattr(settings, "LEGACY_APP_DIR", str(legacy))
+
+    assert settings.migrate_legacy_data() is False
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"sf_key": "k"}
