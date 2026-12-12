@@ -136,6 +136,15 @@ def log_path() -> Path:
     return update_root() / "update.log"
 
 
+def installer_log_path() -> Path:
+    """安装器（Inno Setup）自己的日志文件。
+
+    Inno 的 ``/LOG=`` 会覆盖同名文件，不能把审计日志 update.log 交给它：
+    否则更新器在安装前写下的等待退出、复核哈希、备份等记录会被整份冲掉。
+    """
+    return update_root() / "update-install.log"
+
+
 # ── Audit log (§26) ──────────────────────────────────────────
 
 
@@ -193,6 +202,8 @@ def write_pending(from_version: str, to_version: str, nonce: str | None = None) 
         "startedAt": _now_iso(),
         "nonce": nonce or uuid.uuid4().hex,
     }
+    # 上一轮更新遗留的完成标记不属于这一次更新：新版本启动前先清掉
+    _discard_success_marker()
     _write_json_atomic(pending_path(), payload)
     append_update_log(f"pending update marker written: {from_version} -> {to_version} (nonce={payload['nonce'][:8]}…)")
     return payload
@@ -207,12 +218,40 @@ def read_pending() -> dict | None:
         return None
 
 
+def _discard_success_marker() -> None:
+    try:
+        success_path().unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def clear_pending() -> None:
-    for path in (pending_path(), success_path()):
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
+    try:
+        pending_path().unlink(missing_ok=True)
+    except OSError:
+        pass
+    _discard_success_marker()
+
+
+def read_success() -> dict | None:
+    try:
+        with open(success_path(), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def is_confirmed(nonce: str) -> bool:
+    """True once the new build has confirmed *this* update.
+
+    The success marker only counts when it carries the same nonce as the
+    pending marker written for the update in progress.  A marker left behind
+    by an earlier update must never confirm a new one: the updater would skip
+    the post-install verification and delete the rollback backup.
+    """
+    marker = read_success()
+    return marker is not None and bool(nonce) and str(marker.get("nonce", "")) == str(nonce)
 
 
 def confirm_pending_update(current_version: str) -> bool:

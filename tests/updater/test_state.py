@@ -2,7 +2,6 @@
 throttle, dismiss, backup/rollback helpers (§13/§14/§15/§19)."""
 
 import datetime as dt
-import time
 
 import pytest
 
@@ -80,6 +79,39 @@ def test_clear_pending_removes_both_markers():
     st.clear_pending()
     assert st.read_pending() is None
     assert not st.success_path().exists()
+
+
+def test_confirmation_belongs_to_the_update_that_wrote_the_pending_marker():
+    st.write_pending("2.6.0", "2.7.0", nonce="run-a")
+    assert st.is_confirmed("run-a") is False  # 新版本还没确认
+    assert st.confirm_pending_update("2.7.0") is True
+    assert st.is_confirmed("run-a") is True
+    assert st.is_confirmed("run-b") is False  # 另一次更新不能借用这个标记
+    assert st.is_confirmed("") is False
+
+
+def test_unreadable_success_marker_is_not_a_confirmation():
+    st.success_path().parent.mkdir(parents=True, exist_ok=True)
+    st.success_path().write_text("not json", encoding="utf-8")
+    assert st.is_confirmed("run-a") is False
+    st.success_path().write_text("[1, 2]", encoding="utf-8")
+    assert st.is_confirmed("run-a") is False
+
+
+def test_new_pending_marker_drops_a_stale_success_marker():
+    st.write_pending("2.6.0", "2.6.5", nonce="old")
+    assert st.confirm_pending_update("2.6.5") is True
+    assert st.success_path().is_file()
+
+    st.write_pending("2.6.5", "2.7.0", nonce="new")
+
+    assert not st.success_path().exists()
+    assert st.is_confirmed("new") is False
+
+
+def test_installer_log_is_kept_separate_from_the_audit_log():
+    assert st.installer_log_path() != st.log_path()
+    assert st.installer_log_path().parent == st.log_path().parent
 
 
 # ── auto-check cache ─────────────────────────────────────────
