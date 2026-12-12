@@ -13,6 +13,7 @@ from config.fonts import F
 from config.ui_geometry import fit_to_workarea, scaled
 from config.theme import C, tag_color
 from ui.icons import glyph, icon_font
+from ui.components import wheel_steps
 from config.i18n import _, get_language
 from data.repository import (
     get_generation_streak,
@@ -192,18 +193,7 @@ class StatsDashboard:
         # 滚轮绑在窗口自身。bind_all 是进程级的唯一槽位：配置向导、对比窗
         # 一开一关就会把它冲掉或解绑，看板的滚动随之失效；Toplevel 级绑定
         # 经 bindtags 对窗口内所有控件生效，随窗口销毁自动消失。
-        _wheel_acc = [0.0]
-
-        def _wheel_steps(delta: float) -> int:
-            # 高分辨率滚轮/触控板单次增量常小于 120：不足一格的累计到下次
-            _wheel_acc[0] -= delta
-            units = _wheel_acc[0] / 120.0
-            nearest = round(units)
-            if abs(units - nearest) < 1e-6:
-                units = float(nearest)
-            steps = int(units)
-            _wheel_acc[0] -= steps * 120.0
-            return steps
+        _wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
 
         def _scroll(ev):
             try:
@@ -212,7 +202,7 @@ class StatsDashboard:
                     return  # 滚动条有自己的类绑定，再滚一次会变成双倍速度
                 if not path.startswith(str(win)):
                     return  # 仅响应本窗口内的滚轮，不劫持其他窗口
-                steps = _wheel_steps(ev.delta)
+                steps = wheel_steps(_wheel_acc, ev.delta)
                 if steps:
                     main_cv.yview_scroll(steps, "units")
             except tk.TclError:

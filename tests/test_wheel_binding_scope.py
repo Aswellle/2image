@@ -49,3 +49,81 @@ def test_wizard_wheel_is_bound_to_its_own_window(app, opener, attr):
         if wiz is not None and wiz.winfo_exists():
             wiz.destroy()
         setattr(real, attr, None)
+
+
+# ══════════ 滚轮增量换算 ══════════
+
+
+def test_wheel_steps_carry_small_deltas():
+    """高分辨率滚轮/触控板单次增量常小于 120：不足一格的累计到下次。"""
+    from ui.components import wheel_steps
+
+    acc = [0.0]
+    # delta 为负 = 向下滚 → 视图向下移动一格
+    assert wheel_steps(acc, -120) == 1 and acc == [0.0]
+    assert wheel_steps(acc, 120) == -1 and acc == [0.0]
+    assert wheel_steps(acc, 240) == -2 and acc == [0.0]
+    assert [wheel_steps(acc, -40) for _ in range(3)] == [0, 0, 1]
+    assert acc == [0.0]
+    assert wheel_steps(acc, 30) == 0 and wheel_steps(acc, 30) == 0
+    assert acc == [-60.0]  # 余量保留
+    assert wheel_steps(acc, -240) == 1 and acc == [60.0]
+    assert wheel_steps(acc, 60) == 0 and acc == [0.0]
+
+
+def test_ui_code_no_longer_truncates_wheel_deltas():
+    """按 120 取整的写法在增量小于 120 时恒为 0，页面完全滚不动。"""
+    import re
+
+    pattern = re.compile(r"int\(\s*-?\s*\d*\s*\*?\s*\(?\s*[\w.]+\.delta\s*/\s*120")
+    offenders = [
+        f"{path.name}:{lineno}"
+        for path in sorted(_UI_DIR.rglob("*.py"))
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if pattern.search(line)
+    ]
+    assert offenders == [], offenders
+
+
+def _first_label(widget):
+    import tkinter as tk
+
+    for child in widget.winfo_children():
+        if isinstance(child, tk.Label):
+            return child
+        hit = _first_label(child)
+        if hit is not None:
+            return hit
+    return None
+
+
+def test_queue_wheel_scrolls_when_pointer_is_over_a_job_card(app):
+    """队列卡片铺满画布后，滚轮落在卡片上也要能滚（此前只绑了画布）。"""
+    import time
+    import tkinter as tk
+
+    from ui.queue_panel import QueuePanel
+
+    real, _saved = app
+    host = tk.Toplevel(real.root)
+    host.geometry("640x260")
+    qp = QueuePanel(host, real)
+    qp.pack(fill="both", expand=True)
+    try:
+        for i in range(12):
+            qp.add_task(f"job {i}", "1024x1024", [])
+        time.sleep(0.1)  # 让 add_task 排队的“滚动到底部”定时器先触发
+        host.update()
+        qp._cv.yview_moveto(0.0)
+        host.update()
+        assert qp._cv.yview()[1] < 1.0, "队列应比可视区域高，否则无法验证滚动"
+        assert qp._cv.yview()[0] == 0.0
+
+        target = _first_label(qp._widgets[0])
+        assert target is not None
+        target.event_generate("<MouseWheel>", delta=-120, x=3, y=3)
+        host.update()
+
+        assert qp._cv.yview()[0] > 0.0, "滚轮落在队列卡片上时没有滚动"
+    finally:
+        host.destroy()

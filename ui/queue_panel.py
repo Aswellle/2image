@@ -23,6 +23,7 @@ from PIL import Image, ImageTk
 from config.fonts import F
 from config.theme import DARK_THEME as C
 from ui.icons import glyph, icon_font
+from ui.components import wheel_steps
 from config.i18n import _
 from config.settings import parse_size
 from ui.tooltip import attach_tooltip
@@ -291,12 +292,17 @@ class QueuePanel(tk.Frame):
         self._inner.bind("<Configure>", lambda e: self._cv.configure(scrollregion=self._cv.bbox("all")))
         self._cv.bind("<Configure>", lambda e: self._cv.itemconfig(_win, width=e.width))
 
+        self._wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
+
         def _wheel(ev):
-            self._cv.yview_scroll(int(-1 * (ev.delta / 120)), "units")
+            steps = wheel_steps(self._wheel_acc, ev.delta)
+            if steps:
+                self._cv.yview_scroll(steps, "units")
 
         self._cv.bind("<MouseWheel>", _wheel)
         self._cv.bind("<Button-4>", lambda e: self._cv.yview_scroll(-1, "units"))
         self._cv.bind("<Button-5>", lambda e: self._cv.yview_scroll(1, "units"))
+        self._on_wheel = _wheel
 
         # 空状态提示
         self._empty_lbl = tk.Label(
@@ -312,6 +318,7 @@ class QueuePanel(tk.Frame):
         widget = _ItemWidget(self._inner, item, on_remove=self._remove, on_view=self._view)
         widget.pack(fill="x", padx=8, pady=3)
         self._widgets.append(widget)
+        self._bind_wheel_tree(widget)
 
         if self._empty_lbl.winfo_ismapped():
             self._empty_lbl.pack_forget()
@@ -320,6 +327,17 @@ class QueuePanel(tk.Frame):
         self._set_prog(_("queue_added", prompt=prompt[:40]))
         # 滚动到底部
         self.after(50, lambda: self._cv.yview_moveto(1.0))
+
+    def _bind_wheel_tree(self, widget) -> None:
+        """Forward wheel events from a card and all of its children to the queue canvas.
+
+        Once cards cover the canvas, a wheel event over a card never reaches
+        the canvas binding (children are not on their parent canvas's bindtag
+        chain), so the wheel would do nothing.
+        """
+        widget.bind("<MouseWheel>", self._on_wheel, add="+")
+        for child in widget.winfo_children():
+            self._bind_wheel_tree(child)
 
     # ══════════════════════════════════════════════════════════
     #   控制按钮回调

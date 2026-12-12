@@ -30,7 +30,7 @@ from services.providers import (
     display_name_for,
 )
 from config.ui_geometry import fit_to_workarea, scaled
-from ui.components import mapped_children_width
+from ui.components import mapped_children_width, wheel_steps
 from ui.components.dropdown import install_dropdown_style
 from ui.batch_panel import BatchPanel
 from ui.queue_panel import QueuePanel
@@ -865,9 +865,13 @@ class MainContent:
         # 滚轮：绑在窗口自身，在窗口内任意位置均可滚动。bind_all 是进程级的
         # 唯一槽位，会冲掉/被冲掉其他窗口（统计看板、配置向导）的滚轮绑定；
         # 窗口销毁时绑定随之消失
+        _wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
+
         def _wheel(ev):
             try:
-                cv.yview_scroll(int(-1 * (ev.delta / 120)), "units")
+                steps = wheel_steps(_wheel_acc, ev.delta)
+                if steps:
+                    cv.yview_scroll(steps, "units")
             except tk.TclError:
                 pass
 

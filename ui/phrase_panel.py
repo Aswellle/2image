@@ -35,6 +35,7 @@ from data.repository import get_phrase_stats
 from config.fonts import F
 from config.theme import DARK_THEME as C
 from ui.icons import glyph, icon_font
+from ui.components import wheel_steps
 from config.i18n import _
 from ui.tooltip import DELAY_MS as TIP_DELAY_MS
 from ui.tooltip import attach_tooltip
@@ -408,18 +409,7 @@ class PhrasePanel(tk.Toplevel):
         # 鼠标滚轮：绑在窗口自身。词条卡片铺满画布后，只绑画布的话滚轮
         # 几乎只在卡片之间的缝隙里生效——子控件的事件不会走到父画布的
         # 绑定上。指针在左栏滚分类列表，在右侧滚词条区
-        self._wheel_acc = [0.0]
-
-        def _wheel_steps(delta: float) -> int:
-            # 高分辨率滚轮/触控板单次增量常小于 120：不足一格的累计到下次
-            self._wheel_acc[0] -= delta
-            units = self._wheel_acc[0] / 120.0
-            nearest = round(units)
-            if abs(units - nearest) < 1e-6:
-                units = float(nearest)
-            steps = int(units)
-            self._wheel_acc[0] -= steps * 120.0
-            return steps
+        self._wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
 
         def _scroll_under_pointer(ev, steps: int):
             try:
@@ -433,7 +423,7 @@ class PhrasePanel(tk.Toplevel):
             except tk.TclError:
                 pass
 
-        self.bind("<MouseWheel>", lambda e: _scroll_under_pointer(e, _wheel_steps(e.delta)))
+        self.bind("<MouseWheel>", lambda e: _scroll_under_pointer(e, wheel_steps(self._wheel_acc, e.delta)))
         self.bind("<Button-4>", lambda e: _scroll_under_pointer(e, -1))
         self.bind("<Button-5>", lambda e: _scroll_under_pointer(e, 1))
 

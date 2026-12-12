@@ -355,10 +355,28 @@ def bind_follower_wrap(parent: "tk.Widget", follower: "tk.Label", leaders: list,
     _apply()
 
 
+def wheel_steps(acc: list[float], delta: float) -> int:
+    """Convert one wheel event into whole scroll steps, carrying the remainder.
+
+    High-resolution wheels and touchpads often report less than 120 per
+    event; truncating each event to 120 would never move at all. ``acc`` is
+    the per-scroll-area accumulator (a one-element list starting at [0.0]).
+    """
+    acc[0] -= delta
+    units = acc[0] / 120.0
+    nearest = round(units)
+    if abs(units - nearest) < 1e-6:
+        units = float(nearest)
+    steps = int(units)
+    acc[0] -= steps * 120.0
+    return steps
+
+
 __all__ = [
     "bind_wraplength",
     "mapped_children_width",
     "bind_follower_wrap",
+    "wheel_steps",
     "PrimaryButton",
     "SecondaryButton",
     "DangerButton",

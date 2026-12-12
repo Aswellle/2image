@@ -17,7 +17,7 @@ from config.model_catalog import GEMINI_IMAGE_DEFAULT, GEMINI_IMAGE_NAMES
 from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
-from ui.components import bind_follower_wrap, bind_wraplength
+from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
 from ui.tooltip import attach_tooltip
 from ui.icons import glyph, icon_font
 
@@ -153,11 +153,15 @@ class ConfigWizard(tk.Toplevel):
         inner.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
         cv.bind("<Configure>", lambda e: cv.itemconfig(cwin, width=e.width))
 
+        _wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
+
         def _scroll_win(e):
             if self._closing:
                 return
             try:
-                cv.yview_scroll(int(-1 * (e.delta / 120)), "units")
+                steps = wheel_steps(_wheel_acc, e.delta)
+                if steps:
+                    cv.yview_scroll(steps, "units")
             except tk.TclError:
                 pass
 

@@ -40,7 +40,7 @@ from services.prompt_assistant import (
 )
 from config.ui_geometry import fit_to_workarea, scaled
 from ui.button_states import set_enabled
-from ui.components import bind_wraplength
+from ui.components import bind_wraplength, wheel_steps
 from ui.wizard_llm import LLMWizard
 
 # ══════════════════════════════════════════════════════════════
@@ -428,9 +428,13 @@ class PromptWizard(tk.Toplevel):
         )
         self._left_canvas.bind("<Configure>", lambda event: self._left_canvas.itemconfig(window_id, width=event.width))
 
+        self._wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
+
         def _scroll(event):
             if event.delta:
-                self._left_canvas.yview_scroll(int(-event.delta / 120), "units")
+                steps = wheel_steps(self._wheel_acc, event.delta)
+                if steps:
+                    self._left_canvas.yview_scroll(steps, "units")
             elif event.num == 4:
                 self._left_canvas.yview_scroll(-1, "units")
             elif event.num == 5:
