@@ -20,9 +20,8 @@ v3 修复（2026-07）：
   · 图片返回 url（临时托管）或 b64_json
 
 额度说明（以官方页面为准）：
-  · 新用户注册赠送 $25 免费额度（无需消费即可使用）
-  · 消费满 $5 后可激活数据共享计划，额外获得 $150/月额度
   · 按量计费：imagine-image $0.02/张、imagine-image-2.0 $0.04/张
+  · 早期的注册赠送与数据共享计划未见于现行官方文档，界面与报错不再提及
   · 充值/管理：https://console.x.ai
 """
 
@@ -106,9 +105,7 @@ def _aspect_ratio(w: int, h: int) -> str:
 def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
     key = cfg.get("xai_key", "").strip()
     if not key:
-        raise ProviderConfigError(
-            "需要 xAI API Key！\n注册地址：https://x.ai/api\n新用户赠送 $25 额度，消费 $5 后可额外获得 $150/月"
-        )
+        raise ProviderConfigError("需要 xAI API Key！\n注册地址：https://console.x.ai")
 
     # 模型选择：本族无向导下拉，cfg["xai_model"] 仅能手改 config.json——
     # 目录外值按配置原样请求（自救助手：官方上新快照 ID 可先行接入），
@@ -167,11 +164,7 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
                 _wait(30, cfg)
                 continue
             if resp.status_code == 402:
-                raise ProviderQuotaError(
-                    "xAI 账户余额不足。\n"
-                    "充值地址：https://console.x.ai\n"
-                    "提示：消费满 $5 后可开启数据共享计划获得 $150/月免费额度"
-                )
+                raise ProviderQuotaError("xAI 账户余额不足。\n充值地址：https://console.x.ai")
             if resp.status_code == 401:
                 raise ProviderAuthError("xAI API Key 无效或已过期，请前往 https://console.x.ai 重新生成。")
             if resp.status_code != 200:

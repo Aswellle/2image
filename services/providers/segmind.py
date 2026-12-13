@@ -2,7 +2,7 @@
 services/providers/segmind.py — Segmind API 接口  v2
 ──────────────────────────────────────────────────────
 批量变体失败根因：
-  · Segmind 对同一 API Key 的并发请求严格限制（免费额度 $5）
+  · Segmind 对同一 API Key 的并发请求严格限制（并发上限以账户套餐为准）
   · 多线程并发 → 429 Rate Limited → 仅 sleep(3) → 再次并发 → 全部失败
   · SDXL 端点 enhance_style="None"（字符串）应该省略该参数
   · flux-schnell 端点不支持 samples 参数（400 错误）
@@ -66,7 +66,7 @@ _NEG_PROMPT = "blurry, low quality, distorted, ugly, deformed, watermark, text, 
 def try_segmind(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
     key = cfg.get("segmind_key", "").strip()
     if not key:
-        raise ProviderConfigError("需要 Segmind API Key！\n注册免费获赠 $5 额度：https://www.segmind.com")
+        raise ProviderConfigError("需要 Segmind API Key！\n注册地址：https://www.segmind.com")
 
     hq_mode = bool(cfg.get("variant_hq", False))
     mode_tag = "HQ变体" if hq_mode else "标准"
@@ -136,7 +136,9 @@ def try_segmind(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
                 if sc == 401:
                     raise ProviderAuthError("Segmind API Key 无效，请检查设置")
                 if sc == 402:
-                    raise ProviderQuotaError("Segmind 额度不足！\n请前往 https://www.segmind.com 查看余额。")
+                    raise ProviderQuotaError(
+                        "Segmind 账户额度不足。\n请前往 https://platform.segmind.com 查看余额与用量。"
+                    )
                 if sc == 429:
                     ra = resp.headers.get("Retry-After", "")
                     w2 = _retry_after(ra, default=10)

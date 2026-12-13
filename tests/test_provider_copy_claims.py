@@ -72,3 +72,24 @@ def test_readme_provider_tables_no_longer_promises_retired_quotas():
             if stale in text:
                 found.append(f"{name}: {stale}")
     assert found == [], found
+
+
+# 提供商的报错文案不经过 i18n，会原样出现在失败弹窗里：同样不得再写官方已
+# 不支持的额度与赠送
+PROVIDER_STALE_CLAIMS = (
+    "每天 100 次",  # ModelsLab 早已没有免费层
+    "免费额度已用尽，请等明天重置",
+    "新用户赠送 $25",  # xAI 赠送额度与数据共享计划
+    "$150/月",
+    "注册免费获赠 $5",  # Segmind 注册赠送
+)
+
+
+def test_provider_error_copy_no_longer_promises_retired_quotas():
+    providers = Path(__file__).resolve().parents[1] / "services" / "providers"
+    found = []
+    for path in sorted(providers.glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for line_no, line in enumerate(text.splitlines(), 1):
+            found += [f"{path.name}:{line_no}: {claim}" for claim in PROVIDER_STALE_CLAIMS if claim in line]
+    assert found == [], found
