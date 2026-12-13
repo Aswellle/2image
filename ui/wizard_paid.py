@@ -10,7 +10,6 @@ the wizard is saved.
 """
 
 import tkinter as tk
-import webbrowser
 from tkinter import messagebox, ttk
 from typing import Callable
 
@@ -42,6 +41,7 @@ from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORD
 from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
 from config.ui_geometry import scaled
 from ui.components import bind_wraplength, wheel_steps
+from ui.external_link import open_url
 from ui.model_choice import model_choices, model_id_from_display
 from ui.tooltip import attach_tooltip
 from ui.icons import glyph, icon_font
@@ -812,7 +812,7 @@ class PaidWizard(tk.Toplevel):
             padx=12,
             pady=6,
             cursor="hand2",
-            command=lambda: webbrowser.open(url),
+            command=lambda: open_url(url, self),
         ).pack(side="left", padx=(0, 8), pady=4)
 
     @staticmethod

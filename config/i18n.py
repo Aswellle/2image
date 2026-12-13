@@ -131,6 +131,10 @@ STRINGS = {
         "zh-CN": "确认",
         "en": "Confirm",
     },
+    "link_open_failed": {
+        "zh-CN": "无法用浏览器打开这个页面。\n\n请把下面的地址复制到浏览器里打开：\n{url}",
+        "en": "This page could not be opened in a browser.\n\nCopy this address into your browser:\n{url}",
+    },
     "btn_skip": {
         "zh-CN": "跳过（稍后在「🆓 免费配置 / 💎 付费配置」中配置）",
         "en": "Skip (configure later in Free / Paid API Keys)",

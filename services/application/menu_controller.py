@@ -8,7 +8,6 @@ the main window class.
 from __future__ import annotations
 
 import os
-import webbrowser
 from tkinter import Menu, messagebox
 
 
@@ -65,7 +64,9 @@ class MenuController:
         )
 
     def _open_url(self, url: str):
-        return lambda: webbrowser.open(url)
+        from ui.external_link import open_url  # 打不开浏览器时由界面层弹窗说明
+
+        return lambda: open_url(url, self.root)
 
     def _build_file_menu(self, menubar: Menu) -> None:
         m_file = self._menu(menubar)

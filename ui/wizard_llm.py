@@ -15,7 +15,6 @@ api-inference 端点，已随本向导移除。）
 """
 
 import tkinter as tk
-import webbrowser
 from tkinter import messagebox, ttk
 from typing import Callable
 
@@ -26,6 +25,7 @@ from config.theme import DARK_THEME as C
 from config.ui_geometry import fit_to_workarea, scaled
 from services.prompt_assistant import normalize_preset
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.external_link import open_url
 from ui.tooltip import attach_tooltip
 from ui.icons import glyph, icon_font
 
@@ -330,7 +330,7 @@ class LLMWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://platform.deepseek.com"),
+            command=lambda: open_url("https://platform.deepseek.com", self),
         ).pack(side="left")
         self._hint(inner, _("wizard_llm_deepseek_hint"), PX)
 
@@ -403,7 +403,7 @@ class LLMWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://cloud.siliconflow.cn/i/free"),
+            command=lambda: open_url("https://cloud.siliconflow.cn/i/free", self),
         ).pack(side="left")
         tk.Button(
             sf_btns,
@@ -415,7 +415,7 @@ class LLMWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://cloud.siliconflow.cn/account/ak"),
+            command=lambda: open_url("https://cloud.siliconflow.cn/account/ak", self),
         ).pack(side="left", padx=(8, 0))
 
         self._hint(inner, _("wizard_llm_sf_steps"), PX)

@@ -24,7 +24,6 @@ import os
 import subprocess
 import sys
 import threading
-import webbrowser
 from pathlib import Path
 
 import tkinter as tk
@@ -36,6 +35,7 @@ from config.i18n import _
 from ui.button_states import set_enabled
 from config.ui_geometry import fit_to_workarea, scaled
 from ui.components import bind_wraplength
+from ui.external_link import open_url
 
 from services.updater import (
     RELEASES_PAGE,
@@ -163,7 +163,7 @@ class AboutDialog(tk.Toplevel):
             padx=16,
             pady=8,
             cursor="hand2",
-            command=lambda: webbrowser.open(REPO_URL),
+            command=lambda: open_url(REPO_URL, self),
         )
         self._github_btn.pack(side="left", padx=(10, 0))
 
@@ -177,7 +177,7 @@ class AboutDialog(tk.Toplevel):
             padx=16,
             pady=8,
             cursor="hand2",
-            command=lambda: webbrowser.open(RELEASES_PAGE),
+            command=lambda: open_url(RELEASES_PAGE, self),
         )
         self._open_btn.pack(side="left", padx=(10, 0))
 
@@ -350,7 +350,7 @@ class AboutDialog(tk.Toplevel):
 
     def _open_notes(self):
         if self._manifest is not None:
-            webbrowser.open(self._manifest.release_url)
+            open_url(self._manifest.release_url, self)
 
     # ── download ─────────────────────────────────────────────
     def _begin_download(self):
@@ -466,7 +466,7 @@ class AboutDialog(tk.Toplevel):
         if not getattr(sys, "frozen", False):
             # dev environment: no in-app install
             messagebox.showinfo(_("about_title"), _("about_dev_hint"), parent=self)
-            webbrowser.open(RELEASES_PAGE)
+            open_url(RELEASES_PAGE, self)
             return
         if _installer.detect_install_mode():
             self._installer_install()
@@ -554,7 +554,7 @@ class AboutDialog(tk.Toplevel):
                 return
             self._set_status(_("about_portable_launched"), C["ok"])
         else:
-            webbrowser.open(self._manifest.release_url)
+            open_url(self._manifest.release_url, self)
 
     def _fail_install(self, detail: str):
         # reachable from READY / WAITING_APP_EXIT / INSTALLING; land on

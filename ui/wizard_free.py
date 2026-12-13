@@ -7,7 +7,6 @@ ui/wizard_free.py  v5
 """
 
 import tkinter as tk
-import webbrowser
 from tkinter import messagebox, ttk
 from typing import Callable
 
@@ -25,6 +24,7 @@ from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.external_link import open_url
 from ui.tooltip import attach_tooltip
 from ui.icons import glyph, icon_font
 from ui.model_choice import model_choices, model_id_from_display
@@ -241,7 +241,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://cloud.siliconflow.cn/account/ak"),
+            command=lambda: open_url("https://cloud.siliconflow.cn/account/ak", self),
         ).pack(side="left")
         tk.Button(
             sf_btns,
@@ -253,7 +253,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://cloud.siliconflow.cn/account/ak"),
+            command=lambda: open_url("https://cloud.siliconflow.cn/account/ak", self),
         ).pack(side="left", padx=(8, 0))
         self._hint(inner, _("wz_sf_hint"), PX)
 
@@ -302,7 +302,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://pollinations.ai"),
+            command=lambda: open_url("https://pollinations.ai", self),
         ).pack(side="left")
 
         # v7：Pollinations 新平台可能已要求鉴权，留一个可选 Key 输入框
@@ -393,7 +393,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://dash.cloudflare.com"),
+            command=lambda: open_url("https://dash.cloudflare.com", self),
         ).pack(side="left")
         tk.Button(
             cf_btns,
@@ -405,7 +405,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://dash.cloudflare.com/profile/api-tokens"),
+            command=lambda: open_url("https://dash.cloudflare.com/profile/api-tokens", self),
         ).pack(side="left", padx=(8, 0))
         tk.Button(
             cf_btns,
@@ -417,7 +417,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://developers.cloudflare.com/workers-ai/models/"),
+            command=lambda: open_url("https://developers.cloudflare.com/workers-ai/models/", self),
         ).pack(side="left", padx=(8, 0))
         self._hint(inner, _("wz_cf_hint"), PX)
 
@@ -467,7 +467,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://modelslab.com"),
+            command=lambda: open_url("https://modelslab.com", self),
         ).pack(side="left")
         tk.Button(
             ml_btns,
@@ -479,7 +479,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://modelslab.com/dashboard/api-keys"),
+            command=lambda: open_url("https://modelslab.com/dashboard/api-keys", self),
         ).pack(side="left", padx=(8, 0))
         self._hint(inner, _("wz_ml_hint"), PX)
 
@@ -528,7 +528,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://www.segmind.com"),
+            command=lambda: open_url("https://www.segmind.com", self),
         ).pack(side="left")
         tk.Button(
             sg_btns,
@@ -540,7 +540,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://www.segmind.com/dashboard"),
+            command=lambda: open_url("https://www.segmind.com/dashboard", self),
         ).pack(side="left", padx=(8, 0))
 
         # ══════════════════════════════════════════════════════
@@ -587,7 +587,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://huggingface.co/join"),
+            command=lambda: open_url("https://huggingface.co/join", self),
         ).pack(side="left")
         tk.Button(
             hf_btns,
@@ -599,7 +599,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://huggingface.co/settings/tokens/new?tokenType=read"),
+            command=lambda: open_url("https://huggingface.co/settings/tokens/new?tokenType=read", self),
         ).pack(side="left", padx=(8, 0))
 
         # ══════════════════════════════════════════════════════
@@ -646,7 +646,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://stablehorde.net/register"),
+            command=lambda: open_url("https://stablehorde.net/register", self),
         ).pack(side="left")
 
         # ══════════════════════════════════════════════════════
@@ -694,7 +694,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://api.together.ai/"),
+            command=lambda: open_url("https://api.together.ai/", self),
         ).pack(side="left")
         tk.Button(
             ta_btns,
@@ -706,7 +706,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://api.together.ai/settings/api-keys"),
+            command=lambda: open_url("https://api.together.ai/settings/api-keys", self),
         ).pack(side="left", padx=(8, 0))
         self._hint(inner, _("wz_ta_hint"), PX)
 
@@ -756,7 +756,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://aistudio.google.com/apikey"),
+            command=lambda: open_url("https://aistudio.google.com/apikey", self),
         ).pack(side="left")
         tk.Button(
             gm_btns,
@@ -768,7 +768,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://aistudio.google.com/apikey"),
+            command=lambda: open_url("https://aistudio.google.com/apikey", self),
         ).pack(side="left", padx=(8, 0))
         self._hint(inner, _("wz_gm_hint"), PX)
         gm_mrow = tk.Frame(inner, bg=C["bg"])
@@ -833,7 +833,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://dashscope.console.aliyun.com/"),
+            command=lambda: open_url("https://dashscope.console.aliyun.com/", self),
         ).pack(side="left")
         tk.Button(
             ds_btns,
@@ -845,7 +845,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://dashscope.console.aliyun.com/apiKey"),
+            command=lambda: open_url("https://dashscope.console.aliyun.com/apiKey", self),
         ).pack(side="left", padx=(8, 0))
         # 模型下拉：此前本族只能手改 config.json 才能换模型
         ds_model_row = tk.Frame(inner, bg=C["bg"])
@@ -905,7 +905,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://platform.bria.ai/"),
+            command=lambda: open_url("https://platform.bria.ai/", self),
         ).pack(side="left")
 
         # ══════════════════════════════════════════════════════
@@ -967,7 +967,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: webbrowser.open("https://openrouter.ai/keys"),
+            command=lambda: open_url("https://openrouter.ai/keys", self),
         ).pack(side="left")
 
         # ══════════════════════════════════════════════════════
