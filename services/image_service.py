@@ -23,6 +23,7 @@ from PIL import Image, PngImagePlugin
 from config.settings import IMAGES_DIR
 
 from config.i18n import _
+from services.generation import budget as _budget
 from services.generation.cancellation import CancellationToken
 from services.generation.errors import (
     DeadlineExceeded,
@@ -30,6 +31,8 @@ from services.generation.errors import (
     ProviderAuthError,
     ProviderConfigError,
     ProviderError,
+    ProviderInvalidRequestError,
+    ProviderPayloadTooLargeError,
     ProviderPolicyError,
     ProviderQuotaError,
     ProviderRateLimitError,
@@ -39,10 +42,27 @@ from services.generation.errors import (
 from services.generation.orchestrator import GenerationOrchestrator
 from services.logger import log_to_file
 from services.providers import ALL_PROVIDERS, DEFAULT_ORDER
-from services.providers._net import redact_secrets, reset_billed, safe_error_text, was_billed
+from services.providers._net import redact_secrets, reset_billed, safe_error_text, set_billing_hook, was_billed
+
+# 服务端明确拒收的请求没有被受理，也就没有计费：为它预占的预算要还回去。
+# 瞬态错误、响应无效、取消都属于「说不清」——请求可能已被受理，预占保留
+# 为已花费。按报错文字猜出来的类别不在此列（猜错会把已花的钱抹掉）。
+_REJECTED_BY_SERVER = (
+    ProviderAuthError,
+    ProviderQuotaError,
+    ProviderInvalidRequestError,
+    ProviderPayloadTooLargeError,
+    ProviderPolicyError,
+    ProviderRateLimitError,
+)
 
 
-def _wrap_provider_fn(fn: Callable) -> Callable:
+def _provider_id_of(fn: Callable) -> str | None:
+    """注册表里这个接口函数对应的 stable id（直接包装原始函数时用来反查）。"""
+    return next((pid for pid, registered in ALL_PROVIDERS.items() if registered is fn), None)
+
+
+def _wrap_provider_fn(fn: Callable, provider_id: str | None = None) -> Callable:
     """Map provider exceptions to ProviderError taxonomy.
 
     Existing providers raise ValueError/RuntimeError with human-readable
@@ -55,49 +75,79 @@ def _wrap_provider_fn(fn: Callable) -> Callable:
       3. requests.Timeout / ConnectionError → transient
       4. Message keyword match  → auth / quota / rate-limit / policy
       5. Anything else          → transient (retry, then fallback)
+
+    预算在这里预占：接口每发出一笔可能计费的请求（``mark_billed()``），
+    之前先在台账上记一格；预算不够就在请求发出之前拦下。请求被明确拒收
+    时归还；成功或「说不清」的失败保持已记账。
     """
-
-    def _downgrade_if_billed(err: ProviderError) -> ProviderError:
-        """计费请求已发出 → 禁止 orchestrator 重试，避免重复扣费。
-
-        付费接口的 POST 一旦发送，客户端超时/5xx/图片下载失败都
-        无法确认服务端是否已经生成并计费；此时重试整笔请求会造成
-        重复扣费。provider 通过 ``_net.mark_billed()`` 声明这一状态。
-        """
-        # 限速（429）表示服务端拒收了请求：没有受理、没有计费，
-        # 不在「可能已扣费」之列，保持可重试
-        if was_billed() and err.retryable and not isinstance(err, ProviderRateLimitError):
-            err.retryable = False
-        return err
+    pid = provider_id or _provider_id_of(fn)
 
     def wrapped(prompt, width, height, seed, cfg, log_cb):
         reset_billed()
         # 供应商的日志行与异常文本都可能带上请求 URL 或被服务端回显的
         # Key：在包装层统一脱敏，比要求每个 provider 各自记得做可靠得多
         secrets = _known_secrets(cfg)
+        held = [0]  # 本次尝试里尚未结算的预占数
 
         def _safe_log(msg, _cb=log_cb):
             if _cb is not None:
                 _cb(redact_secrets(msg, secrets))
 
+        def _billing(event: str) -> None:
+            if event == "send":
+                if not _budget.reserve(pid, cfg):
+                    refused = ProviderQuotaError(
+                        _("err_overage_budget_exhausted_runtime")
+                        if pid in _budget.OVERAGE_PROVIDERS and not _budget.is_paid(pid)
+                        else _("err_budget_exhausted_runtime")
+                    )
+                    refused.budget_refused = True  # 这一笔没有发出去；之前几笔照旧记账
+                    raise refused
+                held[0] += 1
+            elif held[0] > 0:
+                held[0] -= 1
+                _budget.release(pid, cfg)
+
+        def _settle(err: ProviderError, typed: bool = True) -> ProviderError:
+            """一笔请求失败之后的结算。
+
+            ``typed``：类别来自接口抛出的类型化错误或 HTTP 状态码（可信），
+            而不是按报错文字猜的。预算拦下的是本来就没发出去的那一笔，
+            不影响同一次尝试里之前已经发出的请求。
+            """
+            if typed and isinstance(err, _REJECTED_BY_SERVER) and not getattr(err, "budget_refused", False):
+                for _index in range(held[0]):
+                    _budget.release(pid, cfg)
+                held[0] = 0
+            # 计费请求已发出 → 禁止 orchestrator 重试，避免重复扣费：付费接口
+            # 的 POST 一旦发送，客户端超时/5xx/图片下载失败都无法确认服务端
+            # 是否已经生成并计费。限速（429）表示请求被拒收，保持可重试
+            if was_billed() and err.retryable and not isinstance(err, ProviderRateLimitError):
+                err.retryable = False
+            return err
+
+        set_billing_hook(_billing)
         try:
-            return fn(prompt, width, height, seed, cfg, _safe_log)
-        except (ProviderError, GenerationCancelled) as exc:
-            # Already domain errors, don't re-wrap. 但仍需按计费状态
-            # 关闭重试（provider 内联重试/超时标记后抛出的瞬态错误）。
-            if isinstance(exc, ProviderError):
-                _scrub_message(exc, secrets)
-                _downgrade_if_billed(exc)
-            raise
-        except requests.HTTPError as exc:
-            status = getattr(exc.response, "status_code", None) or 0
-            detail = safe_error_text(exc.response) if exc.response is not None else ""
-            raise _downgrade_if_billed(classify_http_error(status, redact_secrets(detail, secrets))) from exc
-        except (requests.Timeout, requests.ConnectionError) as exc:
-            detail = redact_secrets(f"{type(exc).__name__}: {exc}", secrets)
-            raise _downgrade_if_billed(ProviderTransientError(detail)) from exc
-        except Exception as exc:
-            raise _downgrade_if_billed(_classify_by_message(redact_secrets(str(exc), secrets))) from exc
+            try:
+                return fn(prompt, width, height, seed, cfg, _safe_log)
+            except (ProviderError, GenerationCancelled) as exc:
+                # Already domain errors, don't re-wrap. 但仍需按计费状态
+                # 关闭重试（provider 内联重试/超时标记后抛出的瞬态错误）。
+                if isinstance(exc, ProviderError):
+                    _scrub_message(exc, secrets)
+                    _settle(exc)
+                raise
+            except requests.HTTPError as exc:
+                status = getattr(exc.response, "status_code", None) or 0
+                detail = safe_error_text(exc.response) if exc.response is not None else ""
+                raise _settle(classify_http_error(status, redact_secrets(detail, secrets))) from exc
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                detail = redact_secrets(f"{type(exc).__name__}: {exc}", secrets)
+                raise _settle(ProviderTransientError(detail)) from exc
+            except Exception as exc:
+                raise _settle(_classify_by_message(redact_secrets(str(exc), secrets)), typed=False) from exc
+        finally:
+            set_billing_hook(None)
 
     wrapped.__name__ = getattr(fn, "__name__", "wrapped_provider")
     return wrapped
@@ -221,7 +271,6 @@ def generate_image(
         OPTIONAL_KEY_PROVIDERS,
         PROVIDER_KEYS,
     )
-    from services.generation import budget as _budget
 
     # 图生图能力护栏：即使调用方传入了纯文生图接口，也绝不把参考图
     # 静默丢掉后退化成文生图。显式选择且全部不支持时直接给出可操作错误；
@@ -317,23 +366,21 @@ def generate_image(
         # 展示串（含模型名）仅用于界面与历史记录展示
         used = result.provider_id or ""
         shown = result.provider_display or used
-        # PAY-001: 记录估算消耗（付费桶 / 免费档超额桶），单图、队列、
-        # 批量统一入口；未启用的桶与真正免费的接口为 no-op
+        # PAY-001: 这一笔的估算消耗在请求发出之前已经预占（见 _wrap_provider_fn），
+        # 这里只取今日累计写日志，不再记第二次
         try:
-            from services.generation import budget
-
-            total = budget.record_spend(used, cfg)
-            if budget.is_paid(used):
-                limit = budget.daily_budget(cfg)
+            total = _budget.bucket_total(used, cfg)
+            if _budget.is_paid(used):
+                limit = _budget.daily_budget(cfg)
                 if total and limit > 0:
                     log_to_file(
-                        f"💰 付费消耗估算 +${budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
+                        f"💰 付费消耗估算 +${_budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
                     )
-            elif used in budget.OVERAGE_PROVIDERS:
-                limit = budget.overage_daily_budget(cfg)
+            elif used in _budget.OVERAGE_PROVIDERS:
+                limit = _budget.overage_daily_budget(cfg)
                 if total and limit > 0:
                     log_to_file(
-                        f"🆓 免费档超额估算 +${budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
+                        f"🆓 免费档超额估算 +${_budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
                     )
         except Exception:
             pass  # 预算记录失败绝不影响生成结果

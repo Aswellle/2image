@@ -61,6 +61,8 @@ OVERAGE_PROVIDERS: frozenset[str] = frozenset(
         "segmind",
         "modelslab",
         "together_ai",
+        "bria_ai",  # 100 次免费调用用完后按量计费
+        "dashscope_qwen",  # 新用户免费额度用完后按量计费
     }
 )
 
@@ -251,31 +253,98 @@ def spent_today_overage(cfg: dict | None = None) -> float:
     return _bucket_total(lambda pid: pid in OVERAGE_PROVIDERS)
 
 
+def _bucket(provider_id: str, cfg: dict) -> str | None:
+    """这个接口的消耗记入哪个预算桶；None = 不记账。
+
+    真正免费的接口不记账；免费档超额桶没启用（预算为默认的 0）时，
+    超额接口也保持「不写台账」的历史行为。
+    """
+    if is_paid(provider_id):
+        return "paid"
+    if provider_id in OVERAGE_PROVIDERS and overage_daily_budget(cfg) > 0:
+        return "overage"
+    return None
+
+
+def _total_in(day: dict, bucket: str) -> float:
+    members = is_paid if bucket == "paid" else (lambda pid: pid in OVERAGE_PROVIDERS)
+    return float(sum(value for pid, value in day.items() if members(pid)))
+
+
 def record_spend(provider_id: str, cfg: dict | None = None) -> float:
-    """成功生成后记录一次估算消耗，返回该桶今日累计（USD）。
+    """把一次估算消耗记入台账，返回该桶今日累计（USD）。
 
     付费/商业接口计入 paid 桶；免费档超额接口仅在
-    ``free_overage_daily_budget_usd > 0``（启用）时计入 overage 桶，
-    默认 0 时保持“免费接口不写台账”的历史行为。
+    ``free_overage_daily_budget_usd > 0``（启用）时计入 overage 桶。
+    发请求之前的记账走 ``reserve()``（带预算检查）；这里只负责累加。
     """
     cfg = cfg or {}
-    if is_paid(provider_id):
-        bucket = "paid"
-    elif provider_id in OVERAGE_PROVIDERS and overage_daily_budget(cfg) > 0:
-        bucket = "overage"
-    else:
+    bucket = _bucket(provider_id, cfg)
+    if bucket is None:
         return spent_today(cfg)
-
-    cost = estimate_cost(provider_id)
-    predicate = is_paid if bucket == "paid" else (lambda pid: pid in OVERAGE_PROVIDERS)
     with _LOCK:
         data = _prune(load_spend())
         day = data.setdefault(_today(), {})
+        day[provider_id] = round(day.get(provider_id, 0.0) + estimate_cost(provider_id), 4)
+        _save_spend(data)
+        total = _total_in(day, bucket)
+    log.debug("Budget[%s]: %s +$%.2f → today $%.2f", bucket, provider_id, estimate_cost(provider_id), total)
+    return total
+
+
+def reserve(provider_id: str, cfg: dict | None = None) -> bool:
+    """发请求之前预占一次估算消耗；预占后会超出预算时返回 False，且不记账。
+
+    检查与记账在同一把锁内完成：并发的多个任务不能都赶在第一笔记账
+    之前通过检查。预算比一张图的估算还小时，当天第一张照常放行
+    （与此前「达到上限才拦」的口径一致）；预算为 0 表示不限。
+    """
+    cfg = cfg or {}
+    bucket = _bucket(provider_id, cfg)
+    if bucket is None:
+        return True
+    cost = estimate_cost(provider_id)
+    with _LOCK:
+        data = _prune(load_spend())
+        day = data.setdefault(_today(), {})
+        total = _total_in(day, bucket)
+        limit = daily_budget(cfg) if bucket == "paid" else overage_daily_budget(cfg)
+        if limit > 0 and total > 0 and total + cost > limit + 1e-9:
+            log.info(
+                "Budget[%s]: %s refused, $%.2f spent + $%.2f would exceed $%.2f",
+                bucket,
+                provider_id,
+                total,
+                cost,
+                limit,
+            )
+            return False
         day[provider_id] = round(day.get(provider_id, 0.0) + cost, 4)
         _save_spend(data)
-        total = float(sum(value for pid, value in day.items() if predicate(pid)))
-    log.debug("Budget[%s]: %s +$%.2f → today $%.2f", bucket, provider_id, cost, total)
-    return total
+        return True
+
+
+def release(provider_id: str, cfg: dict | None = None) -> None:
+    """归还 ``reserve()`` 的预占：请求被服务端明确拒收，或者根本没有发出去。"""
+    cfg = cfg or {}
+    if _bucket(provider_id, cfg) is None:
+        return
+    with _LOCK:
+        data = _prune(load_spend())
+        day = data.setdefault(_today(), {})
+        if provider_id not in day:  # 预占发生在昨天：那一页已经翻过去了
+            return
+        day[provider_id] = round(max(0.0, day.get(provider_id, 0.0) - estimate_cost(provider_id)), 4)
+        _save_spend(data)
+
+
+def bucket_total(provider_id: str, cfg: dict | None = None) -> float:
+    """该接口所在预算桶的今日累计（USD）；不记账的接口返回 0。"""
+    cfg = cfg or {}
+    bucket = _bucket(provider_id, cfg)
+    if bucket is None:
+        return 0.0
+    return spent_today(cfg) if bucket == "paid" else spent_today_overage(cfg)
 
 
 def daily_budget(cfg: dict) -> float:

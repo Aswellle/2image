@@ -36,8 +36,23 @@ _thread_local = threading.local()
 _billing_state = threading.local()
 
 
+def set_billing_hook(hook) -> None:
+    """包装层在每次尝试前挂上、结束后摘掉的事件钩子（thread-local）。
+
+    钩子收到 ``"send"``：一笔可能计费的请求即将发出（预算在这里预占），
+    拒绝时抛出，请求不会发出；收到 ``"reject"``：这笔请求被服务端拒收。
+    """
+    _billing_state.hook = hook
+
+
 def mark_billed() -> None:
-    """标记当前线程的 provider 尝试已发出可能计费的请求。"""
+    """标记当前线程的 provider 尝试已发出可能计费的请求。
+
+    先经过事件钩子：预算不够时钩子抛出，这一笔请求就不会发出。
+    """
+    hook = getattr(_billing_state, "hook", None)
+    if hook is not None:
+        hook("send")
     _billing_state.sent = True
 
 
@@ -48,6 +63,9 @@ def reset_billed() -> None:
     尝试都被限速」当成已计费的失败，编排层直接放弃重试。
     """
     _billing_state.sent = False
+    hook = getattr(_billing_state, "hook", None)
+    if hook is not None:
+        hook("reject")
 
 
 def was_billed() -> bool:
