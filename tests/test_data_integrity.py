@@ -6,11 +6,13 @@
   · 「近 30 天」统计窗口确实是 30 个自然日
   · 旧 JSON 迁移在源文件改名失败后重跑不会重复入库
   · 受管目录内的目录本身不会被当成图片删除
+  · 旧库升级时数据库被锁，不会把没做完的改表记成已完成
 """
 
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import datetime, timedelta
 
 import pytest
@@ -208,3 +210,52 @@ def test_delete_entry_with_directory_path_keeps_files(db, tmp_path, monkeypatch)
 
     assert repository.get_entry(eid) is None
     assert keep.exists()
+
+
+# ── 旧库升级 ──────────────────────────────────────────────────
+
+
+def _v0_database(path):
+    """还没有 nickname / favorited / tags 三列的最早一版历史库。"""
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE history ("
+        "id INTEGER PRIMARY KEY, timestamp TEXT NOT NULL, prompt TEXT NOT NULL, "
+        "translated TEXT DEFAULT '', image_path TEXT DEFAULT '', provider TEXT DEFAULT '')"
+    )
+    conn.commit()
+    return conn
+
+
+def _locked_while_altering(conn):
+    class _Proxy:
+        def execute(self, sql, *args):
+            if sql.lstrip().upper().startswith("ALTER TABLE"):
+                raise sqlite3.OperationalError("database is locked")
+            return conn.execute(sql, *args)
+
+    return _Proxy()
+
+
+def test_locked_database_is_not_recorded_as_migrated(tmp_path):
+    """改表时数据库被别的进程锁住：这一步没有做成，不能记成已完成。
+
+    此前「补列」这一步把所有数据库错误都当成「列已存在」吞掉，版本号照样
+    往前写。下一次启动不会再补列，直接报「no such column: tags」，应用
+    从此起不来，除非手工修库。
+    """
+    conn = _v0_database(tmp_path / "history.db")
+    try:
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            repository._run_schema_migrations(_locked_while_altering(conn))
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 0, "没做完的迁移被记成了已完成"
+    finally:
+        conn.close()
+
+
+def test_adding_an_existing_column_is_still_ignored(db):
+    """列已经在：这一步保持幂等，重复执行不报错。"""
+    repository._migrate_v0_to_v1(repository._conn())
+    with repository._conn() as c:
+        columns = {row["name"] for row in c.execute("PRAGMA table_info(history)").fetchall()}
+    assert {"nickname", "favorited", "tags"} <= columns

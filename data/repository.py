@@ -93,7 +93,9 @@ def _migrate_v0_to_v1(c: sqlite3.Connection) -> None:
     """v0（无版本标记的旧库）→ v1：补齐后加的列。
 
     新库建表时已含全部列，ALTER 会抛 duplicate column —— 静默忽略
-    是本步骤幂等性的实现方式。
+    是本步骤幂等性的实现方式。其余错误必须抛出：数据库被锁时列并没有
+    加上，吞掉的话版本号照样往前写，下次启动不再补列，历史库从此报
+    「no such column」。
     """
     for col_def in [
         "ALTER TABLE history ADD COLUMN nickname  TEXT    DEFAULT NULL",
@@ -102,8 +104,9 @@ def _migrate_v0_to_v1(c: sqlite3.Connection) -> None:
     ]:
         try:
             c.execute(col_def)
-        except sqlite3.OperationalError:
-            pass
+        except sqlite3.OperationalError as exc:
+            if "duplicate column" not in str(exc).lower():
+                raise
 
 
 def _migrate_v1_to_v2(c: sqlite3.Connection) -> None:
