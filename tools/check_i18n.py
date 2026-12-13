@@ -14,11 +14,20 @@ tools/check_i18n.py — i18n 质量门（I18N-001）
                     注释和开发日志不翻译）。配合 --baseline 使用棘轮模式：
                     基线之外的**新增**硬编码即失败，存量靠后续清扫消化。
 
+3. --unused         STRINGS 里一个 key 只有在别处**完全找不到**这个字符串
+                    时才算是死键：_("key") 之外的动态引用（预设列表、提示
+                    文案键、错误码表、f"prefix_{id}"）都以字面量出现。
+                    配合 --baseline 时，基线登记了真正只靠 f-string 拼出来
+                    的 key 及其原因；基线之外出现无人引用的 key 即失败，
+                    反之基线里已不存在或已有静态引用的 key 也要清理。
+
 用法：
     python tools/check_i18n.py --missing-keys
     python tools/check_i18n.py --hardcoded                       # 仅报告
     python tools/check_i18n.py --hardcoded --baseline FILE       # 棘轮模式
     python tools/check_i18n.py --hardcoded --update-baseline FILE
+    python tools/check_i18n.py --unused                          # 仅报告
+    python tools/check_i18n.py --unused --baseline tools/i18n_dynamic_keys.json
 """
 
 from __future__ import annotations
@@ -145,6 +154,74 @@ def check_used_keys(strings: dict) -> int:
     return 0
 
 
+# ── 无人引用的 key ─────────────────────────────────────────────
+
+
+def collect_literal_strings() -> set[str]:
+    """生产代码里出现过的字符串字面量（不含 config/i18n.py 自身）。"""
+    found: set[str] = set()
+    for entry in USED_KEY_DIRS:
+        base = PROJECT_ROOT / entry
+        files = base.rglob("*.py") if base.is_dir() else [base]
+        for py in files:
+            rel = str(py.relative_to(PROJECT_ROOT)).replace("\\", "/")
+            if rel == I18N_MODULE or "__pycache__" in rel:
+                continue
+            try:
+                tree = ast.parse(py.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    found.add(node.value)
+    return found
+
+
+def load_dynamic_keys(baseline_path: str) -> dict[str, str]:
+    """读取 {key: 原因}：只靠 f-string 拼出来、代码里没有完整字面量的 key。"""
+    try:
+        data = json.loads(Path(baseline_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"[unused] 无法读取动态引用基线 {baseline_path}: {exc}") from exc
+    dynamic = data.get("dynamic") if isinstance(data, dict) else None
+    if not isinstance(dynamic, dict):
+        raise SystemExit(f'[unused] {baseline_path} 期望 {{"dynamic": {{key: 原因}}}}')
+    return {str(key): str(reason) for key, reason in dynamic.items()}
+
+
+def report_unused(strings: dict, baseline_path: str | None) -> int:
+    literals = collect_literal_strings()
+    dynamic = load_dynamic_keys(baseline_path) if baseline_path else {}
+    unused = sorted(key for key in strings if key not in literals and key not in dynamic)
+    stale = sorted(key for key in dynamic if key not in strings)
+    redundant = sorted(key for key in dynamic if key in literals)
+
+    if not baseline_path:
+        print(f"[unused] {len(unused)} 个 key 在代码里找不到引用（未给基线，仅报告）")
+        for key in unused[:30]:
+            print(f"    {key}")
+        if len(unused) > 30:
+            print(f"    … 共 {len(unused)} 个")
+        return 0
+
+    failed = 0
+    if unused:
+        failed = 1
+        print(f"[unused] 代码里找不到引用的 key: {len(unused)} 个——死键删除，动态引用写进基线", file=sys.stderr)
+        for key in unused[:30]:
+            print(f"    {key}", file=sys.stderr)
+    if stale:
+        failed = 1
+        print(f"[unused] 基线里有 {len(stale)} 个 key 已不在 STRINGS，应删除:", file=sys.stderr)
+        for key in stale[:20]:
+            print(f"    {key}", file=sys.stderr)
+    for key in redundant:
+        print(f"[unused] 基线可清理：{key} 已有静态引用")
+    if not failed:
+        print(f"[unused] OK — {len(strings)} 个 key 均有引用或已登记为动态引用（{len(dynamic)} 个）")
+    return failed
+
+
 # ── 硬编码扫描 ─────────────────────────────────────────────────
 
 
@@ -237,28 +314,38 @@ def report_hardcoded(baseline_path: str | None, update: bool) -> int:
     return 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description="i18n 质量门（I18N-001）")
     parser.add_argument("--missing-keys", action="store_true", help="校验各 locale key 集合一致（硬门槛）")
     parser.add_argument("--hardcoded", action="store_true", help="扫描硬编码中文字符串")
-    parser.add_argument("--baseline", metavar="FILE", help="棘轮模式：仅报告基线之外的新增项并返回非零")
+    parser.add_argument("--unused", action="store_true", help="列出代码里找不到引用的 key（配合 --baseline 成为门禁）")
+    parser.add_argument(
+        "--baseline", metavar="FILE", help="棘轮模式：仅报告基线之外的新增项并返回非零（--hardcoded / --unused 共用）"
+    )
     parser.add_argument(
         "--update-baseline", metavar="FILE", dest="update_baseline", help="将当前扫描结果写入基线文件并退出"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    if not args.missing_keys and not args.hardcoded:
+    if not args.missing_keys and not args.hardcoded and not args.unused:
         parser.print_help()
         return 2
+    if args.update_baseline and not args.hardcoded:
+        print("[update-baseline] 只用于 --hardcoded；动态引用基线是手工维护的", file=sys.stderr)
+        return 2
 
-    rc = check_missing_keys() if args.missing_keys else 0
+    rc = 0
+    if args.missing_keys:
+        rc |= check_missing_keys()
     if args.hardcoded:
         if args.update_baseline:
             rc |= report_hardcoded(args.update_baseline, update=True)
         else:
             rc |= report_hardcoded(args.baseline, update=False)
+    if args.unused:
+        rc |= report_unused(load_strings(), args.baseline)
     return rc
 
 

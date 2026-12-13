@@ -48,6 +48,9 @@ jobs:
       - name: i18n — missing keys (blocking)
         run: python tools/check_i18n.py --missing-keys
 
+      - name: i18n — unused keys (blocking vs baseline)
+        run: python tools/check_i18n.py --unused --baseline tools/i18n_dynamic_keys.json
+
       - name: i18n — hardcoded ratchet (blocking vs baseline)
         run: python tools/check_i18n.py --hardcoded --baseline tools/i18n_baseline.json
 

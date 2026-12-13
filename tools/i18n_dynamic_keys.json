@@ -1,0 +1,25 @@
+{
+  "_comment": "只靠 f-string 拼出来、代码里没有完整字面量的 i18n key。check_i18n.py --unused 的基线：这里之外的 key 必须在生产代码里出现过字面量；条目已不存在或已有静态引用时同样要清理。",
+  "dynamic": {
+    "err_next_auth_failed": "ui/app.py _err: f\"err_next_{err.code}\"，_DIALOG_CODES 里的错误码",
+    "err_next_not_configured": "ui/app.py _err: f\"err_next_{err.code}\"，_DIALOG_CODES 里的错误码",
+    "err_next_quota_exhausted": "ui/app.py _err: f\"err_next_{err.code}\"，_DIALOG_CODES 里的错误码",
+    "phrase_cat_camera": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "phrase_cat_composition": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "phrase_cat_lighting": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "phrase_cat_mood": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "phrase_cat_my_phrases": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "phrase_cat_people": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "phrase_cat_quality": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "phrase_cat_style": "services/phrase_library.py phrase_category_display: f\"phrase_cat_{cid}\"，PHRASE_CATEGORY_IDS",
+    "tmpl_cat_ai_art": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_brand": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_ecom": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_emotional": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_general": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_knowledge": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_video": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_wechat": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS",
+    "tmpl_cat_xhs": "services/prompt_assistant.py category_display: f\"tmpl_cat_{cid}\"，CATEGORY_IDS"
+  }
+}

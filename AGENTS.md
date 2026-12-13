@@ -84,7 +84,7 @@ main.py  (entry: DPI → fonts → legacy-data migration → DB init → tk.Tk �
 |`services/`|Business logic — generation dispatch & orchestration, application controllers, AI assistants, updater, translation|
 |`services/providers/`|One file per API provider, each exporting a `try_xxx()` function; auto-discovered at import|
 |`ui/`|All Tkinter UI — App controller + panel/window modules + shared components (`components/`, `history/`) + Protocol interfaces|
-|`tools/`|Build/installer CLI scripts, release gates (`verify_release_version.py`, `generate_update_manifest.py`, `generate_sbom.py`, `release_gate.py`), optional code signing (`codesign.py` — inactive unless `CODESIGN_PFX_BASE64`/`CODESIGN_PFX_FILE` credentials are set), i18n baseline check (`check_i18n.py`), font fetcher + `tools/updater/`（独立更新器源与 spec，standalone, not imported by app）|
+|`tools/`|Build/installer CLI scripts, release gates (`verify_release_version.py`, `generate_update_manifest.py`, `generate_sbom.py`, `release_gate.py`), optional code signing (`codesign.py` — inactive unless `CODESIGN_PFX_BASE64`/`CODESIGN_PFX_FILE` credentials are set), i18n baseline check (`check_i18n.py`; missing-keys / unused / hardcoded ratchet), font fetcher + `tools/updater/`（独立更新器源与 spec，standalone, not imported by app）|
 |`installer/`|Inno Setup template + rendered ISS files + output `.exe`|
 |`tests/`|pytest test suite with fixtures for in-memory DB, mock app, and tk root|
 |`docs/`|Architecture analysis and code review documentation|
@@ -318,7 +318,7 @@ Extended semantic keys (added as the single source of truth for recurring UI pat
 
 ### i18n System
 
-`config/i18n.py` provides a `_(key, **kwargs)` function with 950 translation keys across 2 locales (`zh-CN`, `en`). Initialize at startup with `init_language(cfg)`. Key parity is guarded by `tools/check_i18n.py` + `tools/i18n_baseline.json`. Usage:
+`config/i18n.py` provides a `_(key, **kwargs)` function with 948 translation keys across 2 locales (`zh-CN`, `en`). Initialize at startup with `init_language(cfg)`. Key parity is guarded by `tools/check_i18n.py` + `tools/i18n_baseline.json` (hardcoded ratchet); keys reachable only through `f"prefix_{id}"` strings are declared, with reasons, in `tools/i18n_dynamic_keys.json` (`--unused` gate). Usage:
 
 ```python
 from config.i18n import _
@@ -360,7 +360,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |`config/settings.py`|Path constants (`APP_DIR`, `IMAGES_DIR`, `DB_FILE`), `DEFAULT_CONFIG` dict (all API keys + defaults), `load_config()`/`save_config()`, config v1→v2 migration|
 |`config/fonts.py`|Font loading/caching, `F` dict, `init_fonts()`|
 |`config/theme.py`|`DARK_THEME` (single dark theme), `tag_color()`, global `C`|
-|`config/i18n.py`|`_(key)` translation function, `STRINGS` dict (950 keys, 2 locales), `init_language()`|
+|`config/i18n.py`|`_(key)` translation function, `STRINGS` dict (948 keys, 2 locales), `init_language()`|
 |`config/model_catalog.py`|每族图像模型「可选值+默认值+可读名称」唯一来源（OpenAI/Gemini/MiniMax/Ark/BFL/xAI/DashScope），被 settings 默认值、provider 兜底与向导下拉共同引用；一致性由 `tests/test_model_catalog_consistency.py` 锁定|
 |`data/repository.py`|SQLite schema (`history` table: id, timestamp, prompt, translated, image_path, provider, nickname, favorited), tags via junction table (`entry_tags`), full CRUD API, stats, heatmap（`idx_history_day` / `idx_history_provider` / `idx_history_year` / `idx_history_favorited` 覆盖索引）, JSON→SQLite migration, `_set_test_db()` for in-memory testing|
 |`services/image_service.py`|`generate_image()` — iterates providers in order, catches `ValueError`, falls back; `save_image_file()` — saves bytes to disk|
