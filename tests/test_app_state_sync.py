@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import io
+import tkinter as tk
 import tkinter.ttk as ttk
 from PIL import Image
 
@@ -111,6 +112,29 @@ def test_size_dropdown_lists_every_shared_option(app):
     )
     assert list(combo.cget("values")) == list(SIZE_OPTIONS)
     assert a.content.szv.get() in SIZE_OPTIONS
+
+
+def test_main_window_shows_a_custom_default_size(tk_root, monkeypatch):
+    """配置里的默认尺寸不在下拉选项里（用户手改）时照常显示，不换成下拉里的选项。"""
+    import data.repository as repo
+    import ui.app as app_mod
+
+    from config.fonts import init_fonts
+    from config.settings import DEFAULT_CONFIG
+
+    repo._set_test_db(":memory:")
+    repo.init_db()
+    init_fonts()
+    cfg = dict(DEFAULT_CONFIG, default_size="1536x1024", show_wizard_on_start=False)
+    monkeypatch.setattr(app_mod, "load_config", lambda: dict(cfg))
+    monkeypatch.setattr(app_mod, "save_config", lambda _cfg: None)
+    top = tk.Toplevel(tk_root)
+    top.withdraw()
+    try:
+        a = app_mod.App(top)
+        assert a.content.szv.get() == "1536x1024"
+    finally:
+        top.destroy()
 
 
 # ── 参考图与「当前图片」状态 ──────────────────────────────────

@@ -163,8 +163,8 @@ DEFAULT_CONFIG: dict = {
 }
 
 # 界面「尺寸」下拉的全部选项（宽x高），主区与设置窗口共用这一份。
-# default_size 只能取其中之一：下拉框是只读的，值对不上时界面显示一个
-# 不在列表里的尺寸，生成入口再按它解析像素就会直接出错。
+# 下拉之外的尺寸（手改 config.json 的 default_size）是用户自己定下来的：
+# parse_size 能解析就照常显示并用于生成，只有解析不出像素的值才回落默认。
 SIZE_OPTIONS: tuple[str, ...] = (
     "512x512",
     "768x768",
@@ -254,9 +254,9 @@ def load_config() -> dict:
         if env_val:
             cfg[key] = _coerce_env_value(default, env_val)
 
-    # 枚举型字符串：手改配置或环境变量写入选项之外的值时回落默认，
-    # 保证界面下拉与生成入口拿到的永远是合法尺寸
-    if cfg.get("default_size") not in SIZE_OPTIONS:
+    # 手改配置或环境变量写入解析不出像素的尺寸时回落默认，
+    # 保证生成入口拿到的永远是合法的「宽x高」
+    if parse_size(cfg.get("default_size")) is None:
         cfg["default_size"] = DEFAULT_CONFIG["default_size"]
 
     return cfg

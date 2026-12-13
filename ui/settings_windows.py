@@ -16,7 +16,7 @@ from config.fonts import F
 from config.theme import DARK_THEME as C
 from config.i18n import _
 from config.ui_geometry import centered_geometry, scaled
-from config.settings import SIZE_OPTIONS, save_config
+from config.settings import SIZE_OPTIONS, parse_size, save_config
 
 
 class ShortcutsWindow(tk.Toplevel):
@@ -92,10 +92,11 @@ class ShortcutsWindow(tk.Toplevel):
 class AppSettingsWindow(tk.Toplevel):
     """应用偏好设置（语言 / 默认尺寸 / 启动行为）。"""
 
-    # 默认尺寸下拉的初始值；配置里的值不在选项内时回落 1024x1024
+    # 默认尺寸下拉的初始值：下拉之外的自定义尺寸（手改配置）照常沿用，
+    # 解析不出像素时回落 1024x1024
     def _initial_size(self) -> str:
         value = str(self.app.cfg.get("default_size") or "").replace("×", "x")
-        return value if value in SIZE_OPTIONS else SIZE_OPTIONS[2]
+        return value if parse_size(value) else SIZE_OPTIONS[2]
 
     def __init__(self, parent_app):
         super().__init__(parent_app.root)

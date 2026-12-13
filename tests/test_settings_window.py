@@ -80,9 +80,20 @@ def test_save_success_writes_merged_copy_then_updates_memory(app):
         win.destroy()
 
 
-def test_unlisted_default_size_shows_a_valid_option(app):
+def test_custom_default_size_is_kept_and_shown(app):
+    """下拉之外的自定义尺寸（手改配置）照常显示并沿用，不换回下拉里的选项。"""
     a, _saved = app
     a.cfg["default_size"] = "2048x2048"
+    win = _open(a)
+    try:
+        assert win.getvar(str(_size_combo(win).cget("textvariable"))) == "2048x2048"
+    finally:
+        win.destroy()
+
+
+def test_unparseable_default_size_shows_a_valid_option(app):
+    a, _saved = app
+    a.cfg["default_size"] = "not-a-size"
     win = _open(a)
     try:
         assert win.getvar(str(_size_combo(win).cget("textvariable"))) == "1024x1024"

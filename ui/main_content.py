@@ -14,7 +14,7 @@ from tkinter import ttk, messagebox, filedialog, scrolledtext
 from PIL import Image, ImageTk
 
 from config.fonts import F
-from config.settings import SIZE_OPTIONS
+from config.settings import SIZE_OPTIONS, parse_size
 from config.theme import C
 from config.i18n import _
 from ui.button_states import set_enabled
@@ -394,10 +394,10 @@ class MainContent:
         opt = tk.Frame(R, bg=C["bg"])
         opt.pack(fill="x", padx=14, pady=(0, 4))
         tk.Label(opt, text=_("lbl_size"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
-        # 下拉框只读：配置里的值不在选项内时回落默认，避免显示一个
-        # 列表里没有的尺寸、生成时再按它解析像素出错
+        # 下拉框只读：手改配置里下拉之外的自定义尺寸照常显示并沿用（生成入口
+        # 按它解析像素）；解析不出像素的值才回落到默认选项
         sz_default = str(self.app.cfg.get("default_size") or "").replace("×", "x")
-        self.szv = tk.StringVar(value=sz_default if sz_default in SIZE_OPTIONS else SIZE_OPTIONS[2])
+        self.szv = tk.StringVar(value=sz_default if parse_size(sz_default) else SIZE_OPTIONS[2])
         ttk.Combobox(opt, textvariable=self.szv, width=12, state="readonly", values=list(SIZE_OPTIONS)).pack(
             side="left", padx=(2, 8)
         )

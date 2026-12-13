@@ -152,17 +152,30 @@ def test_every_size_option_parses_back():
     assert len(set(SIZE_OPTIONS)) == len(SIZE_OPTIONS)
 
 
-def test_load_config_falls_back_when_default_size_is_not_an_option(tmp_path, monkeypatch):
-    """手改的 default_size 不在尺寸下拉里时回落默认，生成入口不会拿到非法值。"""
+@pytest.mark.parametrize("value", ["not-a-size", "0x512", "512", "99999x100", ""])
+def test_load_config_falls_back_when_default_size_cannot_be_parsed(tmp_path, monkeypatch, value):
+    """手改的 default_size 解析不出像素时回落默认，生成入口不会拿到非法值。"""
     import config.settings as settings
 
     cfg_path = tmp_path / "config.json"
-    cfg_path.write_text(json.dumps({"default_size": "2048x2048", "sf_key": "keep-me"}), encoding="utf-8")
+    cfg_path.write_text(json.dumps({"default_size": value, "sf_key": "keep-me"}), encoding="utf-8")
     monkeypatch.setattr(settings, "CONFIG_FILE", str(cfg_path))
 
     cfg = settings.load_config()
     assert cfg["default_size"] == settings.DEFAULT_CONFIG["default_size"]
     assert cfg["sf_key"] == "keep-me"  # 其余配置不受影响
+
+
+@pytest.mark.parametrize("value", ["2048x2048", "1536x1024", "1536×1024"])
+def test_load_config_keeps_a_custom_default_size(tmp_path, monkeypatch, value):
+    """下拉之外的尺寸是用户手改配置定下来的：能解析就照常使用，不能悄悄换回默认。"""
+    import config.settings as settings
+
+    cfg_path = tmp_path / "config.json"
+    cfg_path.write_text(json.dumps({"default_size": value}), encoding="utf-8")
+    monkeypatch.setattr(settings, "CONFIG_FILE", str(cfg_path))
+
+    assert settings.load_config()["default_size"] == value
 
 
 def test_env_default_size_is_validated_too(tmp_path, monkeypatch):
