@@ -190,3 +190,78 @@ def test_a_real_failure_after_a_rate_limited_one_is_not_retried(module_name, fn_
 
     assert _post.calls >= 2, "限速后没有再提交，这个用例没有覆盖到目标路径"
     assert excinfo.value.retryable is False, "提交超时之后的失败可能已经计费，不得重试"
+
+
+# ── ModelsLab：任务被受理之后不再换模型重提 ──────────────────────
+
+
+def _json_response(status_code, payload):
+    resp = MagicMock(status_code=status_code)
+    resp.headers = {}
+    resp.json.return_value = payload
+    return resp
+
+
+def _submit_count(sess, mod):
+    return sum(1 for call in sess.post.call_args_list if call.args[0] == mod._API_URL)
+
+
+def _pending_forever():
+    pending = _json_response(200, {"status": "processing"})
+    return [pending] * 400
+
+
+@pytest.mark.parametrize(
+    ("responses", "expected"),
+    [
+        (
+            [_json_response(200, {"status": "processing", "id": "req1"}), *_pending_forever()],
+            ProviderTransientError,
+        ),  # 轮询到超时任务仍未完成
+        ([_json_response(200, {"status": "success", "output": []})], ProviderInvalidResponseError),
+        ([_json_response(200, {"status": "processing"})], ProviderInvalidResponseError),  # 没有任务 ID
+        ([MagicMock(status_code=500, headers={})], ProviderTransientError),
+        ([MagicMock(status_code=200, headers={}, text="<html>")], ProviderInvalidResponseError),  # 2xx 但不是 JSON
+    ],
+    ids=["poll-timeout", "empty-output", "no-task-id", "http-500", "bad-json"],
+)
+def test_modelslab_does_not_resubmit_after_an_ambiguous_outcome(responses, expected):
+    """提交之后的「说不清」结果：任务可能已被受理并计费，换模型重提就是再付一次。
+
+    此前轮询超时、成功但没有图片、拿不到任务 ID、HTTP 5xx、响应无法解析
+    这五种情况都会落到「换模型…」，一个任务最多提交四个模型。
+    """
+    import services.providers.modelslab as mod
+
+    resp = responses[-1]
+    if resp.status_code == 200 and not isinstance(resp.json.return_value, dict):
+        resp.json.side_effect = ValueError("Expecting value")
+    sess = MagicMock()
+    sess.post.side_effect = list(responses)
+    with patch(f"{mod.__name__}._get_session", return_value=sess), patch("time.sleep"):
+        with pytest.raises(expected) as excinfo:
+            _call(_wrap_provider_fn(mod.try_modelslab), {"modelslab_key": "ml-test"})
+
+    assert _submit_count(sess, mod) == 1, "结果说不清的时候又提交了别的模型"
+    assert excinfo.value.retryable is False, "编排层也不得重试这一笔"
+
+
+def test_modelslab_still_tries_the_next_model_when_the_server_reports_a_failure():
+    """服务端明确说任务失败：不算计费成功，照旧换下一个模型。"""
+    import services.providers.modelslab as mod
+
+    sess = MagicMock()
+    sess.post.side_effect = [
+        _json_response(200, {"status": "processing", "id": "req1"}),
+        _json_response(200, {"status": "failed", "message": "model exploded"}),
+        _json_response(200, {"status": "success", "output": ["https://cdn.example.com/m.png"]}),
+    ]
+    with (
+        patch(f"{mod.__name__}._get_session", return_value=sess),
+        patch(f"{mod.__name__}._safe_get_image", return_value=PNG_BYTES),
+        patch("time.sleep"),
+    ):
+        data, _used = _call(mod.try_modelslab, {"modelslab_key": "ml-test"})
+
+    assert data == PNG_BYTES
+    assert _submit_count(sess, mod) == 2

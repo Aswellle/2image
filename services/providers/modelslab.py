@@ -172,14 +172,17 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
             _wait(w2, cfg)  # 锁外等待，不阻塞其他线程
             continue
         if sc not in (200, 201):
+            if sc == 408 or sc >= 500:
+                # 服务端出错时请求可能已被接收：换模型重提会重复计费
+                raise ProviderTransientError(f"ModelsLab 提交失败（HTTP {sc}），请求可能已被服务端接收")
             log(f"    {sc}，换模型…")
             continue
 
         try:
             j = _resp.json()
-        except Exception:
-            log("    无法解析 JSON，换模型…")
-            continue
+        except Exception as exc:
+            # 2xx 之后解析不出响应体：任务可能已受理，不能换模型重提
+            raise ProviderInvalidResponseError("ModelsLab 响应无法解析，请求可能已被服务端接收") from exc
 
         status = j.get("status", "")
 
@@ -187,8 +190,8 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
         if status == "success":
             outputs = j.get("output", [])
             if not outputs:
-                log("    output 为空，换模型…")
-                continue
+                # 服务端回了成功：这一笔可能已经计费，换模型重提就是再付一次
+                raise ProviderInvalidResponseError("ModelsLab 返回成功但没有图片")
             try:
                 img_bytes = _download_image(outputs[0], log)
             except ProviderError as e:
@@ -205,8 +208,8 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
                 fl = j.get("future_links", [])
                 fetch_id = fl[0] if fl else None
             if not fetch_id:
-                log("    无法获取轮询 ID，换模型…")
-                continue
+                # 任务已被受理却拿不到任务 ID：结果取不回来，也不能再提交一笔
+                raise ProviderInvalidResponseError("ModelsLab 已受理任务但没有返回任务 ID，无法取回结果")
 
             log(f"    队列处理中（id={fetch_id}），开始轮询（最多{_MAX_POLL * _POLL_INTERVAL}s）…")
         # ── 锁外轮询 ─────────────────────────────────────────────
@@ -239,7 +242,11 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
                     log(f"    生成失败: {fj.get('message', fj.get('error', ''))}")
                     break
             else:
-                log(f"    {_MAX_POLL * _POLL_INTERVAL}s 内未完成，换模型…")
+                # 任务仍在服务端排队或生成：换模型重提会重复计费
+                log(f"    {_MAX_POLL * _POLL_INTERVAL}s 内未完成")
+                raise ProviderTransientError(
+                    f"ModelsLab 任务在 {_MAX_POLL * _POLL_INTERVAL}s 内未完成，可能仍在服务端生成"
+                )
 
             if poll_result:
                 return poll_result
