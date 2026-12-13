@@ -184,6 +184,26 @@ class TestGenerationOrchestrator:
         assert result.provider_id == "b"
         assert providers["a"].call_count == 1
 
+    def test_a_failing_log_callback_does_not_turn_success_into_a_retry(self):
+        """成功之后写日志的回调抛错：结果已经拿到，不能当成接口失败再请求一次。"""
+        calls = []
+
+        def provider(prompt, w, h, seed, cfg, log):
+            calls.append(1)
+            return b"png", "P"
+
+        def log(message):
+            if message.startswith("✓"):
+                raise RuntimeError("log widget is gone")
+
+        policy = RetryPolicy(max_attempts=3, base_delay=0.1, jitter=0.0)
+        orch = GenerationOrchestrator({"a": provider}, retry_policy=policy, deadline_seconds=30)
+        result = orch.run("test", 64, 64, 1, {}, log_cb=log)
+
+        assert result.image_bytes == b"png" and result.provider_id == "a"
+        assert len(calls) == 1, "日志回调出错之后接口又被请求了一次"
+        assert result.errors == []
+
     def test_all_fail_returns_empty(self):
         providers = {
             "a": ScriptedProvider("a", ProviderScript().add_transient()),

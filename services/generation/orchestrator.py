@@ -164,7 +164,12 @@ class GenerationOrchestrator:
                         result.duration_ms = (time.monotonic() - start_time) * 1000
 
                         if log_cb:
-                            log_cb(f"✓ {provider_id} 成功 ({latency_ms:.0f}ms)")
+                            # 结果已经拿到：写日志的回调出错不能让它变成一次
+                            # 接口失败（那会记录失败并重新请求一次）
+                            try:
+                                log_cb(f"✓ {provider_id} 成功 ({latency_ms:.0f}ms)")
+                            except Exception:
+                                pass
                         return result
 
                     except GenerationCancelled:
