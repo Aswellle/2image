@@ -357,7 +357,13 @@ def run_child(args) -> int:
 
     # 8 · the new build must confirm itself within the timeout
     if wait_for_confirmation(args.confirm_timeout, nonce=pending["nonce"], proc=new_proc):
-        upd_state.append_update_log(f"update confirmed: v{args.target_version} is running")
+        # 新版本的完成标记带着启动自检的证据（检查项、耗时），记进更新日志
+        marker = upd_state.read_success() or {}
+        checks = ", ".join(marker.get("checks", [])) or "not reported"
+        upd_state.append_update_log(
+            f"update confirmed: v{args.target_version} is running "
+            f"(self-check: {checks}; startup {marker.get('startupMs', '?')} ms)"
+        )
         upd_state.cleanup_after_success(
             target_version=args.target_version,
             from_version=args.from_version,
