@@ -2,7 +2,8 @@
 
 · SBOM 生成：查不到依赖列表时必须报错，不能产出一份“看起来有效”的空清单
 · 更新清单生成：产物必须通过客户端同一套校验，否则不许写出
-· Inno 安装包构建：临时 .iss 脚本在编译结束后清理
+· Inno 安装包构建：临时 .iss 脚本在编译结束后清理；向导提供简体中文与英文，
+  自带的语言文件必须是上游原样
 · 发版版本一致性校验：tag 与 version.json 不一致时返回非零
 · CI 工作流：带写权限的发版 job 里，第三方 action 固定到具体提交
 · 发布顺序：草稿传齐资产并核对之后才发布，发布后按应用内更新器的通道复核
@@ -209,6 +210,109 @@ def test_installer_build_cleans_up_when_the_compiler_cannot_start(tmp_path, monk
         bii.build("2image", "9.9.9", "src", str(tmp_path), "ISCC")
 
     assert not Path(created[0]).exists()
+
+
+# ── 安装向导的简体中文 ────────────────────────────────────────
+
+_LANGUAGES_DIR = ROOT / "installer" / "languages"
+_UPSTREAM_SHA256 = "e0b0b350e2245f3c5e65586dfe43d574f6e7f06f2261149aba284954b3fc9a8d"
+
+
+def _template() -> str:
+    return (ROOT / "installer" / "template.iss").read_text(encoding="utf-8")
+
+
+def test_installer_wizard_offers_chinese_and_english_and_follows_the_ui_language():
+    template = _template()
+
+    # 按 Windows 界面语言自动选；两者都不是时才显示语言选择框
+    assert re.search(r"^ShowLanguageDialog=auto$", template, flags=re.MULTILINE)
+    languages = re.findall(r'^Name: "([a-z]+)"; MessagesFile: "([^"]+)"$', template, flags=re.MULTILINE)
+    assert [name for name, _file in languages] == ["english", "chinesesimp"]
+    assert languages[0][1] == "compiler:Default.isl", "英文始终取编译器自带的"
+    assert languages[1][1] == r"{LANGUAGES_DIR}\ChineseSimplified.isl"
+
+
+def test_every_wizard_string_the_project_writes_exists_in_both_languages():
+    template = _template()
+
+    used = set(re.findall(r"\{cm:([A-Za-z0-9]+)", template))
+    assert used, "模板里没有引用任何自定义文案"
+    for language in ("english", "chinesesimp"):
+        defined = set(re.findall(rf"^{language}\.([A-Za-z0-9]+)=", template, flags=re.MULTILINE))
+        assert used <= defined, f"{language} 缺少文案: {sorted(used - defined)}"
+
+    # 向导里项目自己写的用户可见文案都不能写死英文
+    for line in template.splitlines():
+        if re.match(r"\s*(Description|GroupDescription):", line):
+            assert "{cm:" in line, line
+
+
+def test_bundled_chinese_translation_is_the_unmodified_upstream_file():
+    """许可证要求原样文件保留出处、改动必须标明：仓库里这一份不许被悄悄改掉。"""
+    data = (_LANGUAGES_DIR / "ChineseSimplified.isl").read_bytes()
+
+    assert hashlib.sha256(data).hexdigest() == _UPSTREAM_SHA256
+    # 语言文件只该有文案：多出任何别的段都意味着它不再是上游那一份
+    sections = [name.decode("ascii") for name in re.findall(rb"^\[([A-Za-z]+)\]", data, flags=re.MULTILINE)]
+    assert sorted(set(sections)) == ["CustomMessages", "LangOptions", "Messages"]
+    assert (_LANGUAGES_DIR / "LICENSE-InnoSetup.txt").is_file()
+    assert (_LANGUAGES_DIR / "README.md").is_file()
+
+
+def test_bundled_files_are_stored_byte_for_byte():
+    """换行转换会让校验值随平台变化：本目录必须关闭它。"""
+    attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+    assert re.search(r"^installer/languages/\* -text$", attributes, flags=re.MULTILINE)
+
+
+def test_installer_build_points_the_wizard_at_the_bundled_language_file(tmp_path, monkeypatch):
+    bii = _load("build_inno_installer")
+    rendered = {}
+    monkeypatch.setattr(bii, "render_template", lambda text, ctx: rendered.update(ctx) or text)
+    monkeypatch.setattr(bii.tempfile, "NamedTemporaryFile", _tracking_tempfile([]))
+    monkeypatch.setattr(
+        bii.subprocess, "run", lambda cmd, **kwargs: SimpleNamespace(returncode=0, stdout="", stderr="")
+    )
+    monkeypatch.setattr(bii, "VERSION_FILE", str(tmp_path / "version.json"))
+
+    bii.build("2image", "9.9.9", "src", str(tmp_path), "ISCC")
+
+    assert (Path(rendered["LANGUAGES_DIR"]) / "ChineseSimplified.isl").is_file()
+
+
+def test_template_rendering_refuses_to_return_placeholders(tmp_path):
+    bii = _load("build_inno_installer")
+
+    with pytest.raises(RuntimeError, match="MISSING_VALUE"):
+        bii.render_template("Name: {APP_NAME}; File: {MISSING_VALUE}\\x.isl", {"APP_NAME": "2image"})
+    assert bii.render_template('Dir: "{app}"; Desc: "{cm:LaunchProgram,2image}"', {}) == (
+        'Dir: "{app}"; Desc: "{cm:LaunchProgram,2image}"'
+    )
+
+
+def test_installer_build_stops_before_compiling_when_the_language_file_is_missing(tmp_path, monkeypatch):
+    bii = _load("build_inno_installer")
+    monkeypatch.setattr(bii, "DEFAULT_LANGUAGES_DIR", str(tmp_path))
+    monkeypatch.setattr(bii.subprocess, "run", lambda cmd, **kwargs: pytest.fail("缺语言文件时不该调用编译器"))
+    monkeypatch.setattr(bii, "VERSION_FILE", str(tmp_path / "version.json"))
+
+    with pytest.raises(SystemExit) as stopped:
+        bii.build("2image", "9.9.9", "src", str(tmp_path), "ISCC")
+
+    assert stopped.value.code == 2
+
+
+def _tracking_tempfile(created):
+    real = tempfile.NamedTemporaryFile
+
+    def tracking(*args, **kwargs):
+        handle = real(*args, **kwargs)
+        created.append(handle.name)
+        return handle
+
+    return tracking
 
 
 # ── 发版版本一致性 ────────────────────────────────────────────

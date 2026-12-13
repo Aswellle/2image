@@ -90,7 +90,7 @@
 
 1. 前往 [Releases 页面](https://github.com/Aswellle/2image/releases/latest)
 2. 下载 `2image-setup-v*.exe`（安装包）或 `2image-portable-v*.exe`（便携版）
-3. 运行，首次启动会弹出配置向导
+3. 运行，首次启动会弹出配置向导（安装向导提供简体中文 / 英文，按系统界面语言自动选择）
 4. 不配置任何 Key 也可直接生成（Pollinations.AI 免注册，匿名调用受频率限制）
 
 ### 方式二：从源码运行

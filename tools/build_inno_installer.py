@@ -5,6 +5,7 @@
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,11 +15,22 @@ import json
 DEFAULT_TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "installer", "template.iss")
 DEFAULT_ICON = os.path.join(os.path.dirname(__file__), "..", "ICON_256x256.ico")
 VERSION_FILE = os.path.join(os.path.dirname(__file__), "..", "version.json")
+# 安装向导的简体中文语言文件随仓库自带（Inno Setup 6 不带），见 installer/languages/README.md
+DEFAULT_LANGUAGES_DIR = os.path.join(os.path.dirname(__file__), "..", "installer", "languages")
+CHINESE_MESSAGES = "ChineseSimplified.isl"
+
+
+# 模板占位符：全大写加下划线。Inno 自己的常量都是小写（{app}、{group}）
+_PLACEHOLDER = re.compile(r"\{([A-Z][A-Z0-9_]{2,})\}")
 
 
 def render_template(template_text: str, ctx: dict) -> str:
     for k, v in ctx.items():
         template_text = template_text.replace(f"{{{k}}}", str(v))
+    # 占位符必须全部替换：漏掉一个，编译出来的安装程序就会缺东西或直接编译失败
+    leftover = sorted(set(_PLACEHOLDER.findall(template_text)))
+    if leftover:
+        raise RuntimeError(f"安装脚本仍有未替换的占位符: {', '.join(leftover)}")
     return template_text
 
 
@@ -39,9 +51,20 @@ def build(
     iscc_path: str,
     output_base: str = None,
     icon_path: str = None,
+    languages_dir: str = None,
 ):
     if not icon_path:
         icon_path = DEFAULT_ICON
+    if not languages_dir:
+        languages_dir = DEFAULT_LANGUAGES_DIR
+    # 模板的 [Languages] 引用这份文件；缺了编译器只会报一句读不到文件，这里先说清楚
+    if not os.path.isfile(os.path.join(languages_dir, CHINESE_MESSAGES)):
+        print(
+            f"缺少安装向导的简体中文语言文件: {os.path.join(languages_dir, CHINESE_MESSAGES)}"
+            "（来源与更新方法见 installer/languages/README.md）",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     icon_abspath = os.path.abspath(icon_path)
     icon_basename = os.path.basename(icon_abspath)
     template_path = DEFAULT_TEMPLATE
@@ -56,6 +79,7 @@ def build(
         "SRC_DIR": os.path.abspath(src_dir).replace("\\", "\\\\"),
         "ICON_PATH": icon_abspath.replace("\\", "\\\\"),
         "ICON_BASENAME": icon_basename,
+        "LANGUAGES_DIR": os.path.abspath(languages_dir).replace("\\", "\\\\"),
     }
     rendered = render_template(template_text, ctx)
     with tempfile.NamedTemporaryFile("w", suffix=".iss", delete=False, encoding="utf-8") as f:

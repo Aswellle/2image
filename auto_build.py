@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build the portable executable and Windows installer."""
+
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -14,10 +16,11 @@ INSTALLER_DIR = PROJECT_DIR / "installer"
 INSTALLER_OUTPUT_DIR = INSTALLER_DIR / "Output"
 VERSION_FILE = PROJECT_DIR / "version.json"
 INNO_TEMPLATE = INSTALLER_DIR / "template.iss"
+LANGUAGES_DIR = INSTALLER_DIR / "languages"  # 安装向导的简体中文语言文件（Inno Setup 6 不带）
 ISCC_PATH = "ISCC"
 APP_EXE_NAME = "2image"
 APP_NAME = "2image"
-INSTALLER_BASE = "2image-setup"        # installer asset: 2image-setup-v<ver>.exe
+INSTALLER_BASE = "2image-setup"  # installer asset: 2image-setup-v<ver>.exe
 
 
 def get_version() -> str:
@@ -95,8 +98,7 @@ def _clean_output_dirs() -> None:
 def pyinstaller_build() -> Path:
     _clean_output_dirs()
     # SUP-001: 构建期获取字体（锁定版本+SHA256），失败仅告警（运行时回退）
-    _run([sys.executable, str(PROJECT_DIR / "tools" / "fetch_fonts.py")],
-         "获取打包字体", check=False)
+    _run([sys.executable, str(PROJECT_DIR / "tools" / "fetch_fonts.py")], "获取打包字体", check=False)
     _run(
         [
             sys.executable,
@@ -132,6 +134,17 @@ def pyinstaller_updater_build() -> Path:
     return _require_file(DIST_DIR / "2image_updater.exe", "独立更新器")
 
 
+# 模板占位符：全大写加下划线。Inno 自己的常量都是小写（{app}、{group}）
+_PLACEHOLDER = re.compile(r"\{([A-Z][A-Z0-9_]{2,})\}")
+
+
+def assert_fully_rendered(script: str) -> None:
+    """占位符必须全部替换：漏掉一个，编译出来的安装程序就会缺东西或直接编译失败。"""
+    leftover = sorted(set(_PLACEHOLDER.findall(script)))
+    if leftover:
+        raise RuntimeError(f"安装脚本仍有未替换的占位符: {', '.join(leftover)}")
+
+
 def render_installer_script(version: str) -> str:
     template = INNO_TEMPLATE.read_text(encoding="utf-8")
     values = {
@@ -143,9 +156,11 @@ def render_installer_script(version: str) -> str:
         "SRC_DIR": str(DIST_DIR),
         "ICON_PATH": str(ICON),
         "ICON_BASENAME": ICON.name,
+        "LANGUAGES_DIR": str(LANGUAGES_DIR),
     }
     for key, value in values.items():
         template = template.replace(f"{{{key}}}", value)
+    assert_fully_rendered(template)
     return template
 
 

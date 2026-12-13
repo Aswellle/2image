@@ -91,7 +91,7 @@ All images, history, and configuration are saved on your machine (`~/2image/`). 
 
 1. Go to the [Releases page](https://github.com/Aswellle/2image/releases/latest)
 2. Download `2image-setup-v*.exe` (installer) or `2image-portable-v*.exe` (portable)
-3. Run — a configuration wizard appears on first launch
+3. Run — a configuration wizard appears on first launch (the setup wizard is available in Simplified Chinese and English and follows the Windows display language)
 4. No API key required to start generating (Pollinations.AI is free without registration; anonymous calls are rate-limited)
 
 ### Option B: Run from Source

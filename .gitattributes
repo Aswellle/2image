@@ -1,0 +1,3 @@
+# 随仓库自带的第三方文件按字节原样保存，不做换行转换
+# （来源与校验值见 installer/languages/README.md）
+installer/languages/* -text
