@@ -35,6 +35,7 @@ from services.generation.errors import (
     ProviderConfigError,
     ProviderError,
     ProviderInvalidResponseError,
+    ProviderRateLimitError,
     ProviderTransientError,
 )
 from services.providers._net import (
@@ -42,6 +43,7 @@ from services.providers._net import (
     mark_billed,
     normalize_reference_image,
     raise_for_response,
+    reset_billed,
     safe_get_image as _safe_get_image,
     wait_before_retry as _wait,
 )
@@ -158,6 +160,7 @@ def try_minimax_image(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
             )
             if resp.status_code == 429:
                 log("[MiniMax] 速率限制，等待 20s…")
+                reset_billed()  # 请求被拒收，没有计费
                 _wait(20, cfg)
                 continue
             if resp.status_code != 200:
@@ -184,6 +187,8 @@ def try_minimax_image(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
             if attempt < _MAX_RETRIES:
                 _wait(3 * attempt, cfg)
 
+    if last_err is None:  # 每次提交都被 429 拒收：请求没有受理，也没有计费
+        raise ProviderRateLimitError("MiniMax 速率限制（HTTP 429），等待后重试仍被限速")
     raise ProviderTransientError(f"MiniMax 全部重试失败：{last_err}")
 
 

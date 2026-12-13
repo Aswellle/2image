@@ -64,7 +64,9 @@ def _wrap_provider_fn(fn: Callable) -> Callable:
         无法确认服务端是否已经生成并计费；此时重试整笔请求会造成
         重复扣费。provider 通过 ``_net.mark_billed()`` 声明这一状态。
         """
-        if was_billed() and err.retryable:
+        # 限速（429）表示服务端拒收了请求：没有受理、没有计费，
+        # 不在「可能已扣费」之列，保持可重试
+        if was_billed() and err.retryable and not isinstance(err, ProviderRateLimitError):
             err.retryable = False
         return err
 

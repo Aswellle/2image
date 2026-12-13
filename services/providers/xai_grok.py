@@ -40,6 +40,7 @@ from services.generation.errors import (
     ProviderError,
     ProviderInvalidResponseError,
     ProviderQuotaError,
+    ProviderRateLimitError,
     ProviderTransientError,
 )
 from services.providers._net import (
@@ -49,6 +50,7 @@ from services.providers._net import (
 )
 from services.providers._net import (
     raise_for_response,
+    reset_billed,
 )
 from services.providers._net import (
     safe_get_image as _safe_get_image,
@@ -161,6 +163,7 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
             )
             if resp.status_code == 429:
                 log("[xAI Grok] 速率限制（5 req/s），等待 30s…")
+                reset_billed()  # 请求被拒收，没有计费
                 _wait(30, cfg)
                 continue
             if resp.status_code == 402:
@@ -195,8 +198,8 @@ def try_xai_grok(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
             if attempt < _MAX_RETRIES:
                 _wait(4 * attempt, cfg)
 
-    if last_err is None:  # 全部尝试都被内联 429 消耗时没有任何错误记录
-        last_err = RuntimeError("全部尝试均触发速率限制（429）")
+    if last_err is None:  # 每次提交都被 429 拒收：请求没有受理，也没有计费
+        raise ProviderRateLimitError("xAI Grok 速率限制（HTTP 429），等待后重试仍被限速")
     raise ProviderTransientError(f"xAI Grok 全部重试失败：{last_err}")
 
 

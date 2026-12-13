@@ -119,3 +119,74 @@ def test_gemini_429_still_backs_off_and_retries():
     assert data == PNG_BYTES and used.startswith("Gemini/")
     assert sess.post.call_count == 2
     assert sleep.called
+
+
+# ── 429 与计费声明 ────────────────────────────────────────────
+# 提交前就声明计费之后，「已计费 → 不可重试」的规则不能把限速一起关掉：
+# 429 表示服务端拒收了请求，没有受理、没有计费
+
+PAID_CASES = [
+    ("openai_image", "try_openai_image", {"openai_key": "sk-test"}),
+    ("stability_ai", "try_stability_ai", {"stability_key": "sk-test"}),
+    ("replicate_flux", "try_replicate", {"replicate_key": "sk-test"}),
+    ("xai_grok", "try_xai_grok", {"xai_key": "xai-test"}),
+    ("ideogram", "try_ideogram", {"ideogram_key": "sk-test"}),
+    ("fal_flux", "try_fal_flux", {"fal_key": "fal-test"}),
+    ("recraft", "try_recraft", {"recraft_key": "sk-test"}),
+    ("minimax_image", "try_minimax_image", {"minimax_key": "sk-test"}),
+    ("volcengine_ark", "try_volcengine_ark", {"volcengine_key": "sk-test"}),
+    ("bfl_flux", "try_bfl_flux", {"bfl_key": "sk-test"}),
+    ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro", {"gemini_key": "gk-test"}),
+]
+
+
+def _rate_limited():
+    resp = MagicMock(status_code=429)
+    resp.headers = {}
+    resp.text = "rate limited"
+    resp.json.side_effect = ValueError("not json")
+    return resp
+
+
+@pytest.mark.parametrize(("module_name", "fn_name", "cfg"), BILLABLE_CASES + PAID_CASES)
+def test_a_rate_limited_request_stays_retryable(module_name, fn_name, cfg):
+    """每次提交都被 429 拒收：离开包装层的错误必须仍是可重试的。
+
+    回归背景：提交前的计费声明让包装层把「全部限速」也改成不可重试，
+    编排层一次限速都不退避就直接跳到下一个接口。
+    """
+    mod = importlib.import_module(f"services.providers.{module_name}")
+    sess = MagicMock()
+    sess.post.return_value = _rate_limited()
+    with patch(f"{mod.__name__}._get_session", return_value=sess), patch("time.sleep"):
+        with pytest.raises(ProviderError) as excinfo:
+            _call(_wrap_provider_fn(getattr(mod, fn_name)), cfg)
+
+    assert excinfo.value.retryable is True, f"{type(excinfo.value).__name__} 被判成不可重试：{excinfo.value}"
+    assert sess.post.call_count >= 1
+
+
+# 提交被 429 拒收后自己在函数内等待并重试的接口（通义万相与 Bria 直接抛出）
+INLINE_RETRY_CASES = BILLABLE_CASES[:6]
+
+
+@pytest.mark.parametrize(("module_name", "fn_name", "cfg"), INLINE_RETRY_CASES)
+def test_a_real_failure_after_a_rate_limited_one_is_not_retried(module_name, fn_name, cfg):
+    """先被限速、随后一次提交超时：后一笔可能已被受理，整笔请求不得重试。"""
+    mod = importlib.import_module(f"services.providers.{module_name}")
+
+    def _post(*_args, **_kwargs):
+        _post.calls += 1
+        if _post.calls == 1:
+            return _rate_limited()
+        raise requests.exceptions.ReadTimeout("read timed out")
+
+    _post.calls = 0
+    sess = MagicMock()
+    sess.post.side_effect = _post
+    with patch(f"{mod.__name__}._get_session", return_value=sess), patch("time.sleep"):
+        with pytest.raises(ProviderError) as excinfo:
+            _call(_wrap_provider_fn(getattr(mod, fn_name)), cfg)
+
+    assert _post.calls >= 2, "限速后没有再提交，这个用例没有覆盖到目标路径"
+    assert excinfo.value.retryable is False, "提交超时之后的失败可能已经计费，不得重试"

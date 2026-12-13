@@ -26,7 +26,12 @@ from services.generation.errors import (
     ProviderQuotaError,
     ProviderTransientError,
 )
-from services.providers._net import get_session as _get_session, mark_billed, raise_for_response
+from services.providers._net import (
+    get_session as _get_session,
+    mark_billed,
+    raise_for_response,
+    reset_billed,
+)
 from services.providers._net import wait_before_retry as _wait
 
 
@@ -99,6 +104,7 @@ def try_openrouter(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Calla
             )
             if resp.status_code == 429:
                 log("[OpenRouter] 速率限制，等待 30s…")
+                reset_billed()  # 请求被拒收，没有计费
                 _wait(30, cfg)
                 continue
             if resp.status_code == 402:

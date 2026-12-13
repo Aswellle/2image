@@ -23,6 +23,7 @@ from services.generation.errors import (
     ProviderConfigError,
     ProviderError,
     ProviderInvalidResponseError,
+    ProviderRateLimitError,
     ProviderTransientError,
 )
 from services.providers._net import get_session as _get_session
@@ -30,6 +31,7 @@ from services.providers._net import nearest_aspect_ratio
 from services.providers._net import mark_billed
 from services.providers._net import normalize_reference_image
 from services.providers._net import raise_for_response
+from services.providers._net import reset_billed
 from services.providers._net import wait_before_retry as _wait
 
 PROVIDER_INFO = {
@@ -124,6 +126,7 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
             )
             if resp.status_code == 429:
                 log("[Nano Banana Pro] 触发速率限制，等待 30s…")
+                reset_billed()  # 请求被拒收，没有计费
                 _wait(30, cfg)
                 continue
             if resp.status_code == 400 and "imageConfig" in payload["generationConfig"]:
@@ -155,6 +158,8 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
             if attempt < _MAX_RETRIES:
                 _wait(3 * attempt, cfg)
 
+    if last_err is None:  # 每次提交都被 429 拒收：请求没有受理，也没有计费
+        raise ProviderRateLimitError("Nano Banana Pro 速率限制（HTTP 429），等待后重试仍被限速")
     raise ProviderTransientError(f"Nano Banana Pro 全部重试失败：{last_err}")
 
 

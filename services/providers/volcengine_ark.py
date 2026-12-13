@@ -35,6 +35,7 @@ from services.generation.errors import (
     ProviderConfigError,
     ProviderError,
     ProviderInvalidResponseError,
+    ProviderRateLimitError,
     ProviderTransientError,
 )
 from services.providers._net import (
@@ -43,6 +44,7 @@ from services.providers._net import (
     normalize_reference_image,
     safe_get_image as _safe_get_image,
     raise_for_response,
+    reset_billed,
     wait_before_retry as _wait,
 )
 
@@ -155,6 +157,7 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
             )
             if resp.status_code == 429:
                 log("[豆包] 速率限制，等待 15s…")
+                reset_billed()  # 请求被拒收，没有计费
                 _wait(15, cfg)
                 continue
             if resp.status_code == 401:
@@ -197,6 +200,6 @@ def try_volcengine_ark(prompt: str, w: int, h: int, seed: int, cfg: dict, log: C
             if attempt < _MAX_RETRIES:
                 _wait(3 * attempt, cfg)
 
-    if last_err is None:  # 全部尝试都被内联 429 消耗时没有任何错误记录
-        last_err = RuntimeError("全部尝试均触发速率限制（429）")
+    if last_err is None:  # 每次提交都被 429 拒收：请求没有受理，也没有计费
+        raise ProviderRateLimitError("豆包 Seedream 速率限制（HTTP 429），等待后重试仍被限速")
     raise ProviderTransientError(f"豆包全部重试失败：{last_err}")

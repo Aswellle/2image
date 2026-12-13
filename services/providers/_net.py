@@ -42,7 +42,11 @@ def mark_billed() -> None:
 
 
 def reset_billed() -> None:
-    """每次 provider 尝试开始时清除标记。"""
+    """清除计费标记：每次 provider 尝试开始时，以及服务端以 429 拒收请求时。
+
+    拒收的请求没有被受理，也就没有计费；不清除的话，包装层会把「全部
+    尝试都被限速」当成已计费的失败，编排层直接放弃重试。
+    """
     _billing_state.sent = False
 
 

@@ -31,6 +31,7 @@ from services.providers._net import (
     fit_size,
     get_session as _get_session,
     mark_billed,
+    reset_billed,
     safe_get_image as _safe_get_image,
     raise_for_response,
     wait_before_retry as _wait,
@@ -97,6 +98,7 @@ def try_together_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
             )
             if resp.status_code == 429:
                 log("[Together AI] 触发速率限制，等待 30s…")
+                reset_billed()  # 请求被拒收，没有计费
                 _wait(30, cfg)
                 continue
             if resp.status_code == 402:

@@ -31,6 +31,7 @@ from services.providers._net import (
     fit_size,
     get_session as _get_session,
     mark_billed,
+    reset_billed,
     retry_after_seconds as _retry_after,
     safe_error_text as _safe_error_text,
     read_bounded as _read_bounded,
@@ -140,6 +141,7 @@ def try_segmind(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
                     ra = resp.headers.get("Retry-After", "")
                     w2 = _retry_after(ra, default=10)
                     log(f"    429 限速，等待 {w2}s…")
+                    reset_billed()  # 请求被拒收，没有计费
                     _wait(w2, cfg)
                     if attempt < 3:
                         continue

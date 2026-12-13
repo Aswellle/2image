@@ -21,6 +21,7 @@ from services.providers._net import (
     get_session as _get_session,
     fit_size,
     mark_billed as _mark_billed,
+    reset_billed as _reset_billed,
     safe_get_image as _safe_get_image,
     wait_before_retry as _wait,
 )
@@ -126,6 +127,7 @@ def try_siliconflow(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         if resp.status_code == 429:
             wait = 3 if hq_mode else 2
             log(f"    速率限制，等待 {wait}s…")
+            _reset_billed()  # 请求被拒收，没有计费
             _wait(wait, cfg)
             continue
         if resp.status_code in (400, 422):
