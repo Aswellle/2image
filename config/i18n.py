@@ -34,10 +34,6 @@ STRINGS = {
         "zh-CN": "📜  历史",
         "en": "📜  History",
     },
-    "menu_help": {
-        "zh-CN": "💡  帮助",
-        "en": "💡  Help",
-    },
     "menu_settings": {
         "zh-CN": "⚙  设置",
         "en": "⚙  Settings",
@@ -111,10 +107,6 @@ STRINGS = {
         "zh-CN": "🔄 对比",
         "en": "🔄 Compare",
     },
-    "btn_save_image": {
-        "zh-CN": "💾 保存图片",
-        "en": "💾 Save Image",
-    },
     "btn_open_viewer": {
         "zh-CN": "🔍 独立查看器",
         "en": "🔍 Open Viewer",
@@ -143,10 +135,6 @@ STRINGS = {
         "zh-CN": "✅  保存并开始使用",
         "en": "✅  Save & Start",
     },
-    "btn_save_config": {
-        "zh-CN": "✅  保存配置",
-        "en": "✅  Save Config",
-    },
     "btn_clear_history": {
         "zh-CN": "🗑 清空历史",
         "en": "🗑 Clear History",
@@ -158,10 +146,6 @@ STRINGS = {
     "btn_rename": {
         "zh-CN": "✏ 命名",
         "en": "✏ Rename",
-    },
-    "btn_favorite": {
-        "zh-CN": "⭐ 收藏",
-        "en": "⭐ Favorite",
     },
     "btn_tag": {
         "zh-CN": "🏷 标签",
@@ -335,10 +319,6 @@ STRINGS = {
         "zh-CN": "📦 正在导出…",
         "en": "📦 Exporting…",
     },
-    "status_export_done": {
-        "zh-CN": "✅ 导出完成",
-        "en": "✅ Export complete",
-    },
     "status_no_records": {
         "zh-CN": "暂无记录",
         "en": "No records",
@@ -372,14 +352,6 @@ STRINGS = {
         "zh-CN": "将清除搜索与筛选条件、清空提示词草稿，并取消当前预览选择。\n历史记录与磁盘图片不受影响。",
         "en": "Search and filters will be cleared, the prompt draft emptied, "
         "and the current preview deselected.\nHistory records and disk images are not affected.",
-    },
-    "dlg_select_export_dir": {
-        "zh-CN": "选择导出目录",
-        "en": "Select export directory",
-    },
-    "dlg_api_key_required": {
-        "zh-CN": "需要配置 API Key。\n请在「🆓 免费配置」或「💎 付费配置」中填写。",
-        "en": "API Key required!\nPlease configure in Free API Keys or Paid API Keys.",
     },
     "dlg_tip": {
         "zh-CN": "提示",
@@ -448,30 +420,6 @@ STRINGS = {
     "err_next_quota_exhausted": {
         "zh-CN": "前往该接口的控制台充值，或等待调度器自动尝试其他接口",
         "en": "Top up at the provider console, or let the scheduler try other providers",
-    },
-    "err_next_rate_limited": {
-        "zh-CN": "等待约 30 秒再试；批量任务会自动退避重试",
-        "en": "Wait ~30 seconds and retry; batch jobs back off automatically",
-    },
-    "err_next_policy_rejected": {
-        "zh-CN": "调整提示词（移除敏感词/真人名/品牌）或更换其他接口",
-        "en": "Adjust the prompt (remove sensitive terms/real names/brands) or switch providers",
-    },
-    "err_next_invalid_request": {
-        "zh-CN": "更换尺寸或模型组合后重试；该接口已被自动跳过",
-        "en": "Try a different size/model combination; this provider was skipped",
-    },
-    "err_next_invalid_response": {
-        "zh-CN": "稍后重试；若持续出现多为该接口服务端异常，可切换其他接口",
-        "en": "Retry later; persistent failures usually mean a server-side issue — switch providers",
-    },
-    "err_next_transient": {
-        "zh-CN": "检查网络/代理后重试；批量任务会自动退避并尝试其他接口",
-        "en": "Check network/proxy and retry; batch jobs back off and try other providers",
-    },
-    "err_next_payload_too_large": {
-        "zh-CN": "接口返回的图片超出本机大小上限，已自动跳过该结果",
-        "en": "The returned image exceeds the local size cap and was skipped",
     },
     "dlg_err_title_config": {
         "zh-CN": "需要配置 API Key",
@@ -553,22 +501,6 @@ STRINGS = {
         "zh-CN": "已导出 {n} 条\n至：{out}",
         "en": "Exported {n} items\nTo: {out}",
     },
-    "dlg_confirm_rename": {
-        "zh-CN": "确认",
-        "en": "Confirm",
-    },
-    "dlg_confirm_rename_body": {
-        "zh-CN": "重命名为：「{name}」？",
-        "en": 'Rename to "{name}"?',
-    },
-    "dlg_unfavorite_body": {
-        "zh-CN": "从喜爱列表移除？\n\n「{name}」",
-        "en": 'Remove from favorites?\n\n"{name}"',
-    },
-    "dlg_favorite_body": {
-        "zh-CN": "收藏到喜爱列表？\n\n「{name}」",
-        "en": 'Add to favorites?\n\n"{name}"',
-    },
     "dlg_confirm_clear_n_body": {
         "zh-CN": "将永久删除全部 {n} 条历史记录，此操作不可撤销。\n磁盘上的图片文件会保留。",
         "en": "Permanently delete all {n} history records? This cannot be undone.\nImage files on disk are kept.",
@@ -616,10 +548,6 @@ STRINGS = {
     "about_up_to_date": {
         "zh-CN": "已是最新版本（v{version}）",
         "en": "Up to date (v{version})",
-    },
-    "about_no_releases": {
-        "zh-CN": "仓库暂无正式发行版",
-        "en": "No stable release published yet",
     },
     "about_new_found": {
         "zh-CN": "发现新版本 {tag}（当前 v{current}）",
@@ -680,18 +608,6 @@ STRINGS = {
     "about_dev_hint": {
         "zh-CN": "开发环境不支持应用内安装，将打开发布页供手动下载。",
         "en": "In-app install is disabled in dev environment; opening the releases page instead.",
-    },
-    "about_asset_missing": {
-        "zh-CN": "该发行版未附带所需的安装资产，请前往发布页下载。",
-        "en": "This release has no required asset; please download from the releases page.",
-    },
-    "about_portable_flow": {
-        "zh-CN": "检测到便携版运行：将下载新便携版，下载完成后请退出应用并用其替换当前 exe。",
-        "en": "Running as portable: the new portable exe will be downloaded; exit the app and replace the current one with it.",
-    },
-    "about_portable_hint": {
-        "zh-CN": "新便携版已下载并通过校验：\n{path}\n请退出应用后，用它替换当前 exe 即可完成更新。",
-        "en": "New portable build downloaded and verified: \n{path}\nExit the app and replace your current exe with it to finish the update.",
     },
     "update_toast_found": {
         "zh-CN": "发现新版本 {tag}！可在 设置 → 关于 2image 中下载安装",
@@ -835,10 +751,6 @@ STRINGS = {
         "zh-CN": "网络连接失败，请检查网络设置",
         "en": "Network connection failed. Check network settings.",
     },
-    "err_all_failed": {
-        "zh-CN": "所有接口均失败",
-        "en": "All providers failed",
-    },
     # ── Provider 状态 ───────────────────────────────────────
     "provider_auto": {
         "zh-CN": "自动（按优先级）",
@@ -943,14 +855,6 @@ STRINGS = {
         "zh-CN": "缩小",
         "en": "Zoom Out",
     },
-    "viewer_rotate_left": {
-        "zh-CN": "↺ 左转",
-        "en": "↺ Rotate L",
-    },
-    "viewer_rotate_right": {
-        "zh-CN": "↻ 右转",
-        "en": "↻ Rotate R",
-    },
     "viewer_crop": {
         "zh-CN": "✂ 裁剪",
         "en": "✂ Crop",
@@ -1025,106 +929,22 @@ STRINGS = {
         "zh-CN": "💎  付费接口配置",
         "en": "💎  Paid API Configuration",
     },
-    "wizard_paid_subtitle": {
-        "zh-CN": "按需使用 · 按量计费 · 专业级画质",
-        "en": "On-demand · Pay-per-use · Professional quality",
-    },
     # ── 词库面板 ────────────────────────────────────────────
     "phrase_title": {
         "zh-CN": "📚 提示词片段库",
         "en": "📚 Phrase Snippet Library",
     },
     # ── 日志 ────────────────────────────────────────────────
-    "log_translate_ok": {
-        "zh-CN": "翻译成功: {text}",
-        "en": "Translation OK: {text}",
-    },
-    "log_translate_fail": {
-        "zh-CN": "翻译失败（使用原文）: {err}",
-        "en": "Translation failed (using original): {err}",
-    },
-    "log_prompt_truncated": {
-        "zh-CN": "提示词过长，已截断至 {max} 字符",
-        "en": "Prompt truncated to {max} chars",
-    },
     # ── 统计标签 ────────────────────────────────────────────
-    "stat_total": {
-        "zh-CN": "总计: {n}",
-        "en": "Total: {n}",
-    },
-    "stat_today": {
-        "zh-CN": "今日: {n}",
-        "en": "Today: {n}",
-    },
-    "stat_week": {
-        "zh-CN": "本周: {n}",
-        "en": "This week: {n}",
-    },
     # ── 生成状态可视化 ──────────────────────────────────────
-    "state_queued": {
-        "zh-CN": "排队中",
-        "en": "Queued",
-    },
-    "state_translating": {
-        "zh-CN": "翻译提示词…",
-        "en": "Translating prompt…",
-    },
-    "state_routing": {
-        "zh-CN": "选择服务商…",
-        "en": "Selecting provider…",
-    },
-    "state_submitting": {
-        "zh-CN": "提交中…",
-        "en": "Submitting…",
-    },
-    "state_polling": {
-        "zh-CN": "等待生成…",
-        "en": "Waiting for result…",
-    },
-    "state_downloading": {
-        "zh-CN": "下载图片…",
-        "en": "Downloading image…",
-    },
-    "state_validating": {
-        "zh-CN": "校验图片…",
-        "en": "Validating image…",
-    },
-    "state_persisting": {
-        "zh-CN": "保存中…",
-        "en": "Saving…",
-    },
-    "state_succeeded": {
-        "zh-CN": "生成完成",
-        "en": "Generation complete",
-    },
-    "state_failed": {
-        "zh-CN": "生成失败",
-        "en": "Generation failed",
-    },
-    "state_cancelled": {
-        "zh-CN": "已取消",
-        "en": "Cancelled",
-    },
-    "state_deadline_exceeded": {
-        "zh-CN": "超时",
-        "en": "Deadline exceeded",
-    },
     # ── 组件库通用文案 ──────────────────────────────────────
     "btn_copy_path": {
         "zh-CN": "📋 复制路径",
         "en": "📋 Copy path",
     },
-    "btn_view_result": {
-        "zh-CN": "🔍 查看结果",
-        "en": "🔍 View result",
-    },
     "btn_stop": {
         "zh-CN": "⏹ 停止",
         "en": "⏹ Stop",
-    },
-    "btn_refresh": {
-        "zh-CN": "🔄 刷新数据",
-        "en": "🔄 Refresh",
     },
     # ── 快捷键对话框 ────────────────────────────────────────
     "shortcut_generate": {
@@ -1851,10 +1671,6 @@ STRINGS = {
     "lbl_char_count": {
         "zh-CN": "{cur}/{max} 字",
         "en": "{cur}/{max} chars",
-    },
-    "lbl_cleared": {
-        "zh-CN": "(清除)",
-        "en": "(Cleared)",
     },
     "tip_remove_from_favorites": {
         "zh-CN": "取消收藏",
@@ -2789,22 +2605,6 @@ STRINGS = {
         "zh-CN": "  💡  输入图片主题，如：咖啡美食、职场干货、旅行风景",
         "en": "  💡  Enter image topic, e.g.: coffee food, workplace tips, travel scenery",
     },
-    "wizard_cat_xiaohongshu": {
-        "zh-CN": "小红书",
-        "en": "Xiaohongshu",
-    },
-    "wizard_cat_emotional": {
-        "zh-CN": "情绪爆款",
-        "en": "Emotional Hits",
-    },
-    "wizard_cat_knowledge": {
-        "zh-CN": "知识干货",
-        "en": "Knowledge Tips",
-    },
-    "wizard_cat_general": {
-        "zh-CN": "通用自媒体",
-        "en": "General Self-Media",
-    },
     "wizard_previewing": {
         "zh-CN": "已预览：{name}",
         "en": "Previewing: {name}",
@@ -3346,10 +3146,6 @@ STRINGS = {
     "preset_quality_8": {
         "zh-CN": "无噪点纯净 (Noise-free clean)",
         "en": "Noise-free clean",
-    },
-    "empty_no_items": {
-        "zh-CN": "暂无项目",
-        "en": "No items",
     },
     # ── 免费配置向导（补齐 4224c2c 替换时遗漏落库的键）─────────
     "wz_close_title": {
@@ -4003,10 +3799,6 @@ STRINGS = {
     "queue_btn_view_result": {
         "zh-CN": "🔍 查看结果",
         "en": "🔍 View result",
-    },
-    "wizard_result_title": {
-        "zh-CN": "📋  正面提示词（可编辑）",
-        "en": "📋  Positive prompt (editable)",
     },
     "export_dir_prefix": {
         "zh-CN": "AI生图_",
