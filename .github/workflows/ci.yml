@@ -118,6 +118,9 @@ jobs:
       - name: Build EXE + Installer
         env:
           PYTHONUTF8: "1"
+          # 代码签名是可选的：没有配置这两项时 auto_build.py 照常构建，产物不带签名
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
         run: python auto_build.py
 
       - name: Rename portable exe with version
@@ -160,8 +163,9 @@ jobs:
           $Output | Out-File -FilePath SHA256SUMS.txt -Encoding utf8
           Get-Content SHA256SUMS.txt
           # 多命令步骤只看最后一个命令的退出码：每个原生命令都要显式检查，
-          # 否则清单或 SBOM 生成失败会被后面的成功命令盖过去
-          python tools/generate_sbom.py
+          # 否则清单或 SBOM 生成失败会被后面的成功命令盖过去。
+          # --binary 把每个发布产物的大小、SHA-256 和签名状态记进构建元数据
+          python tools/generate_sbom.py --binary "2image-portable-v${v}.exe=dist/2image-portable-v${v}.exe" --binary "2image_updater.exe=dist/2image_updater.exe" --binary "2image-setup-v${v}.exe=$installer"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify release assets exist
@@ -185,6 +189,18 @@ jobs:
             }
           }
           Write-Host "All release assets present:"; $required
+
+      - name: Check that the release binaries are signed
+        shell: pwsh
+        env:
+          # auto_build.py 签完名已逐个核对过；这里对最终要发布的文件再核对一遍。
+          # 只配了期望的签发者指纹、没有证书时，按「未配置签名」处理并通过
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_EXPECTED_THUMBPRINT: ${{ vars.CODESIGN_EXPECTED_THUMBPRINT }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          python tools/codesign.py require-signed "dist/2image-portable-v${v}.exe" dist/2image_updater.exe "installer/Output/2image-setup-v${v}.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload portable EXE
         uses: actions/upload-artifact@v4

@@ -236,6 +236,8 @@ python auto_build.py
 
 CI/CD is configured via GitHub Actions — pushing a `v*` tag automatically triggers test → build → release.
 
+Release binaries are not code-signed by default. Providing a certificate turns signing on: set `CODESIGN_PFX_BASE64` (repository secrets in CI) or `CODESIGN_PFX_FILE` (local) together with `CODESIGN_PFX_PASSWORD`; after signing, each file's signer is verified and a mismatch aborts the build. See `tools/codesign.py`.
+
 ---
 
 ## 🗂 Local Data Directory

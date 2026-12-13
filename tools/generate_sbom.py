@@ -2,12 +2,16 @@
 tools/generate_sbom.py — Generate SPDX SBOM and build metadata
 ──────────────────────────────────────────────────────────────────
 Called by CI during release to generate:
-  - build-metadata.json (version, git SHA, Python, PyInstaller, timestamp)
+  - build-metadata.json (version, git SHA, Python, PyInstaller, timestamp;
+    with --binary: each released binary's size, SHA-256 and signature status)
   - SBOM.spdx.json (SPDX 2.3 JSON with all Python dependencies)
 """
 
 from __future__ import annotations
 
+import argparse
+import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -70,17 +74,65 @@ def get_dependencies() -> list[dict]:
     ]
 
 
-def generate_sbom(src_dir: str = ".", out_dir: str = "dist") -> dict:
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def parse_binary(value: str) -> tuple[str, Path]:
+    """--binary takes NAME=PATH: the released file name and where it is now."""
+    name, sep, path = value.partition("=")
+    if not sep or not name.strip() or not path.strip():
+        raise ValueError(f"--binary 需要 NAME=PATH 的形式，收到: {value!r}")
+    return name.strip(), Path(path.strip())
+
+
+def signature_status(path: Path) -> dict:
+    """Authenticode state of one binary, read by tools/codesign.py.
+
+    That file is loaded by path: tools/ is not a package, so a plain import
+    only works when the script itself was the entry point.
+    """
+    spec = importlib.util.spec_from_file_location("codesign", Path(__file__).with_name("codesign.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    info = module.signature_info(path)
+    return {"status": info["status"], "signer": info["signer"], "thumbprint": info["thumbprint"]}
+
+
+def artifact_record(name: str, path: Path, signature_reader) -> dict:
+    return {
+        "name": name,
+        "size": path.stat().st_size,
+        "sha256": sha256_of(path),
+        "signature": signature_reader(path),
+    }
+
+
+def generate_sbom(
+    src_dir: str = ".",
+    out_dir: str = "dist",
+    binaries: list[tuple[str, Path]] | tuple = (),
+    signature_reader=None,
+) -> dict:
     """Generate build-metadata.json and SBOM.spdx.json."""
     src_path = Path(src_dir).resolve()
     out_path = Path(out_dir).resolve()
     out_path.mkdir(parents=True, exist_ok=True)
+    signature_reader = signature_reader or signature_status
 
     # Read version
     version_file = src_path / "version.json"
     version = "0.0.0"
     if version_file.exists():
         version = json.loads(version_file.read_text()).get("version", version)
+
+    for name, path in binaries:
+        if not path.is_file():
+            raise RuntimeError(f"released binary not found: {path} ({name})")
 
     # Build metadata
     build_meta = {
@@ -91,6 +143,9 @@ def generate_sbom(src_dir: str = ".", out_dir: str = "dist") -> dict:
         "pyinstaller": get_pyinstaller_version(),
         "build_time": datetime.now(timezone.utc).isoformat(),
     }
+    if binaries:
+        # 证书是否存在取决于仓库配置：如实记下每个产物带不带签名、由谁签的
+        build_meta["artifacts"] = [artifact_record(name, Path(path), signature_reader) for name, path in binaries]
     meta_path = out_path / "build-metadata.json"
     meta_path.write_text(json.dumps(build_meta, indent=2), encoding="utf-8")
 
@@ -129,5 +184,26 @@ def generate_sbom(src_dir: str = ".", out_dir: str = "dist") -> dict:
     return build_meta
 
 
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Generate build-metadata.json and SBOM.spdx.json")
+    parser.add_argument("--src-dir", default=".")
+    parser.add_argument("--out-dir", default="dist")
+    parser.add_argument(
+        "--binary",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="a released binary to record (size, SHA-256, signature status); repeatable",
+    )
+    args = parser.parse_args(argv)
+    try:
+        binaries = [parse_binary(value) for value in args.binary]
+        generate_sbom(args.src_dir, args.out_dir, binaries=binaries)
+    except (RuntimeError, ValueError) as exc:
+        print(f"generate_sbom: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 if __name__ == "__main__":
-    generate_sbom()
+    sys.exit(main())

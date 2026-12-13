@@ -235,6 +235,8 @@ python auto_build.py
 
 CI/CD 已配置 GitHub Actions，推送 `v*` 标签自动触发测试 → 构建 → 发布 Release。
 
+发布产物默认不带代码签名。提供证书后构建会自动签名：设置 `CODESIGN_PFX_BASE64`（CI 用仓库 secrets）或 `CODESIGN_PFX_FILE`（本地），连同 `CODESIGN_PFX_PASSWORD`；签名后逐个核对签发者，失败即中止构建。详见 `tools/codesign.py`。
+
 ---
 
 ## 🗂 本地数据目录

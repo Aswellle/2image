@@ -1,12 +1,14 @@
 """tests/test_build_tools.py — 发版链上的脚本与工作流约定。
 
-· SBOM 生成：查不到依赖列表时必须报错，不能产出一份“看起来有效”的空清单
+· SBOM 生成：查不到依赖列表时必须报错，不能产出一份“看起来有效”的空清单；
+  给出 --binary 时把每个发布产物的大小、SHA-256 与签名状态记进构建元数据
 · 更新清单生成：产物必须通过客户端同一套校验，否则不许写出
 · Inno 安装包构建：临时 .iss 脚本在编译结束后清理；向导提供简体中文与英文，
   自带的语言文件必须是上游原样
 · 发版版本一致性校验：tag 与 version.json 不一致时返回非零
 · CI 工作流：带写权限的发版 job 里，第三方 action 固定到具体提交
 · 发布顺序：草稿传齐资产并核对之后才发布，发布后按应用内更新器的通道复核
+· 代码签名：可选；构建步骤拿得到证书，最终发布的文件在上传前核对签名
 """
 
 from __future__ import annotations
@@ -14,7 +16,9 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -93,6 +97,99 @@ def test_sbom_namespace_is_unique_per_document(sbom, tmp_path, monkeypatch):
     ns_b = json.loads((tmp_path / "b" / "SBOM.spdx.json").read_text(encoding="utf-8"))["documentNamespace"]
     assert ns_a != ns_b
     assert re.search(r"-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", ns_a), ns_a
+
+
+def _quiet_pip(monkeypatch, sbom) -> None:
+    monkeypatch.setattr(sbom, "get_git_sha", lambda: "abc123")
+    monkeypatch.setattr(sbom, "get_git_tag", lambda: "v9.9.9")
+    monkeypatch.setattr(sbom.subprocess, "run", _pip_run(0, "[]"))
+
+
+def test_build_metadata_records_each_released_binary_with_its_signature(sbom, tmp_path, monkeypatch):
+    """发布出来的文件带不带签名、由谁签、是哪份字节：事后能从元数据里查到。"""
+    _quiet_pip(monkeypatch, sbom)
+    binary = tmp_path / "app.exe"
+    binary.write_bytes(b"MZ-payload")
+    queried = []
+
+    def reader(path):
+        queried.append(Path(path))
+        return {"status": "NotSigned", "signer": None, "thumbprint": None}
+
+    meta = sbom.generate_sbom(str(ROOT), str(tmp_path / "out"), binaries=[("app.exe", binary)], signature_reader=reader)
+
+    assert queried == [binary]
+    assert meta["artifacts"] == [
+        {
+            "name": "app.exe",
+            "size": 10,
+            "sha256": hashlib.sha256(b"MZ-payload").hexdigest(),
+            "signature": {"status": "NotSigned", "signer": None, "thumbprint": None},
+        }
+    ]
+    saved = json.loads((tmp_path / "out" / "build-metadata.json").read_text(encoding="utf-8"))
+    assert saved["artifacts"] == meta["artifacts"]
+
+
+def test_build_metadata_does_not_grow_an_artifacts_entry_unasked(sbom, tmp_path, monkeypatch):
+    _quiet_pip(monkeypatch, sbom)
+
+    meta = sbom.generate_sbom(str(ROOT), str(tmp_path), signature_reader=lambda path: pytest.fail("nothing to read"))
+
+    assert "artifacts" not in meta
+
+
+def test_a_released_binary_that_is_missing_is_an_error(sbom, tmp_path, monkeypatch):
+    """名字对不上路径时多半是工作流写错了：元数据里不能少记一个发布文件。"""
+    _quiet_pip(monkeypatch, sbom)
+
+    with pytest.raises(RuntimeError, match=r"released binary not found: .*\(app.exe\)"):
+        sbom.generate_sbom(
+            str(ROOT),
+            str(tmp_path / "out"),
+            binaries=[("app.exe", tmp_path / "missing.exe")],
+            signature_reader=lambda path: None,
+        )
+
+    assert not (tmp_path / "out" / "build-metadata.json").exists()
+
+
+@pytest.mark.parametrize("value", ["app.exe", "=dist/app.exe", "app.exe=", "   "])
+def test_a_binary_argument_needs_a_name_and_a_path(sbom, value):
+    with pytest.raises(ValueError, match="NAME=PATH"):
+        sbom.parse_binary(value)
+
+
+def test_the_sbom_command_line_records_binaries_and_fails_loudly(sbom, tmp_path, monkeypatch, capsys):
+    _quiet_pip(monkeypatch, sbom)
+    monkeypatch.setattr(
+        sbom, "signature_status", lambda path: {"status": "Unknown", "signer": None, "thumbprint": None}
+    )
+    binary = tmp_path / "app.exe"
+    binary.write_bytes(b"MZ")
+
+    common = ["--src-dir", str(ROOT), "--binary", f"app.exe={binary}"]
+
+    assert sbom.main([*common, "--out-dir", str(tmp_path / "ok")]) == 0
+    saved = json.loads((tmp_path / "ok" / "build-metadata.json").read_text(encoding="utf-8"))
+    assert [artifact["name"] for artifact in saved["artifacts"]] == ["app.exe"]
+    assert (
+        sbom.main([*common, "--out-dir", str(tmp_path / "no"), "--binary", f"updater.exe={tmp_path / 'no.exe'}"]) == 1
+    )
+    assert "not found" in capsys.readouterr().err
+    assert sbom.main(["--src-dir", str(ROOT), "--out-dir", str(tmp_path / "bad"), "--binary", "app.exe"]) == 1
+    assert "NAME=PATH" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(shutil.which("powershell.exe") is None, reason="needs Windows PowerShell")
+def test_signature_status_is_read_from_the_real_signature_query(sbom):
+    system = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "whoami.exe"
+
+    info = sbom.signature_status(system)
+
+    assert info == {"status": "Valid", "signer": info["signer"], "thumbprint": info["thumbprint"]}
+    assert "Microsoft" in info["signer"]
+    assert re.fullmatch(r"[0-9A-F]{40}", info["thumbprint"])
 
 
 # ── 更新清单 ──────────────────────────────────────────────────
@@ -364,10 +461,44 @@ def test_release_job_pins_the_third_party_action_to_a_commit():
 def test_workflow_checks_every_native_command_in_multi_command_steps():
     """多命令步骤只看最后一个命令的退出码：生成脚本后面必须显式检查。"""
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    for script in ("generate_update_manifest.py", "generate_sbom.py"):
+    for script in ("generate_update_manifest.py", "generate_sbom.py", "codesign.py"):
         line = next(text for text in workflow.splitlines() if f"python tools/{script}" in text)
         followup = workflow.splitlines()[workflow.splitlines().index(line) + 1]
         assert "$LASTEXITCODE" in followup, f"{script} 的退出码没有被检查"
+
+
+# ── 代码签名（可选）───────────────────────────────────────────
+
+
+def test_the_build_step_receives_the_signing_credentials():
+    """证书只存在于仓库 secrets：构建步骤不把它传进去，签名永远不会生效。"""
+    block = _step_block(_workflow(), "Build EXE + Installer")
+
+    assert "CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}" in block
+    assert "CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}" in block
+
+
+def test_the_final_binaries_are_checked_for_signatures_before_anything_is_uploaded():
+    names = _step_names(_workflow())
+    assert names.index("Verify release assets exist") < names.index("Check that the release binaries are signed")
+    assert names.index("Check that the release binaries are signed") < names.index("Upload portable EXE")
+    block = _step_block(_workflow(), "Check that the release binaries are signed")
+
+    assert "tools/codesign.py require-signed" in block
+    for asset in ("2image-portable-v${v}.exe", "dist/2image_updater.exe", "2image-setup-v${v}.exe"):
+        assert asset in block, asset
+    # 核对只需要知道「有没有配置签名」以及要求的签发者；用不到口令
+    assert "CODESIGN_EXPECTED_THUMBPRINT: ${{ vars.CODESIGN_EXPECTED_THUMBPRINT }}" in block
+    assert "CODESIGN_PFX_PASSWORD" not in block
+
+
+def test_build_metadata_is_asked_for_every_released_binary():
+    block = _step_block(_workflow(), "Generate update manifest, checksums + SBOM")
+    line = next(text for text in block.splitlines() if "generate_sbom.py" in text)
+
+    names = re.findall(r'--binary "([^="]+)=', line)
+
+    assert names == ["2image-portable-v${v}.exe", "2image_updater.exe", "2image-setup-v${v}.exe"]
 
 
 # ── 发布顺序：先传齐资产，核对后再发布 ────────────────────────
