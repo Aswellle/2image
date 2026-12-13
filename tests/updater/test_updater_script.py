@@ -284,12 +284,29 @@ def test_rollback_ends_the_whole_process_tree(upd, monkeypatch):
     """单文件程序有引导进程和应用进程两层：回滚必须连同子进程一起结束。"""
     proc = MagicMock()
     proc.pid = 4242
+    proc.poll = lambda: None  # still running
     commands = []
     monkeypatch.setattr(upd.subprocess, "run", lambda cmd, **kwargs: commands.append(cmd))
 
     upd._kill_tree(proc)
 
     assert commands == [["taskkill", "/PID", "4242", "/T", "/F"]]
+    proc.kill.assert_called_once()
+
+
+def test_kill_tree_leaves_the_pid_of_an_exited_build_alone(upd, monkeypatch):
+    """引导进程已经退出：它的 PID 可能已被系统分给别的程序，不能再按这个 PID 结束进程树。"""
+    proc = MagicMock()
+    proc.pid = 4242
+    proc.poll = lambda: 1
+
+    def _boom(cmd, **kwargs):
+        raise AssertionError(f"taskkill ran on the pid of an exited process: {cmd}")
+
+    monkeypatch.setattr(upd.subprocess, "run", _boom)
+
+    upd._kill_tree(proc)
+
     proc.kill.assert_called_once()
 
 

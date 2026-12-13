@@ -179,7 +179,13 @@ def _kill_tree(proc) -> None:
     open next to the old build relaunched by the rollback.
     """
     pid = getattr(proc, "pid", None)
-    if sys.platform == "win32" and isinstance(pid, int) and pid > 0:
+    try:
+        launcher_gone = proc.poll() is not None
+    except Exception:
+        launcher_gone = False
+    if sys.platform == "win32" and isinstance(pid, int) and pid > 0 and not launcher_gone:
+        # 引导进程已经退出时不再按它的 PID 结束进程树：子进程关系已无从查起，
+        # 而这个 PID 可能已经被系统分给别的程序
         try:
             # /T includes the children; a non-zero exit just means the process is already gone
             subprocess.run(
