@@ -155,6 +155,9 @@ def isolate_real_config(tmp_path, monkeypatch):
       - data.repository.DB_FILE（SQLite 历史库）
       - services.logger.LOG_FILE（调试日志）
       - data.file_ownership.IMAGES_DIR（受管图片目录）
+      - services.image_service.IMAGES_DIR / ui.viewer.IMAGES_DIR（保存与读取图片
+        用的是这两份导入期绑定，新增同类绑定时须一并登记，见
+        tests/test_test_isolation.py）
       - services.phrase_library._CUSTOM_FILE（自定义短语词库）
       - services.generation.budget.SPEND_FILE（付费消耗台账）
 
@@ -165,6 +168,13 @@ def isolate_real_config(tmp_path, monkeypatch):
 
     monkeypatch.setattr(_settings, "CONFIG_FILE", str(tmp_path / "config.json"))
     monkeypatch.setattr(_settings, "APP_DIR", str(tmp_path))
+    # 模块自身的那一份也要换掉：启动失败上报这类代码是调用时才来取路径的，
+    # 不换的话测试会把带堆栈的「[启动失败]」写进用户真实的 debug.log
+    monkeypatch.setattr(_settings, "IMAGES_DIR", str(tmp_path / "images"))
+    monkeypatch.setattr(_settings, "DB_FILE", str(tmp_path / "history.db"))
+    monkeypatch.setattr(_settings, "HISTORY_FILE", str(tmp_path / "history.json"))
+    monkeypatch.setattr(_settings, "LOG_FILE", str(tmp_path / "debug.log"))
+    monkeypatch.setattr(_settings, "LEGACY_APP_DIR", str(tmp_path / "legacy"))
 
     import data.repository as _repo
 
@@ -177,6 +187,16 @@ def isolate_real_config(tmp_path, monkeypatch):
     import data.file_ownership as _ownership
 
     monkeypatch.setattr(_ownership, "IMAGES_DIR", str(tmp_path / "images"))
+
+    # 保存图片走的是 image_service 自己在导入期绑定的那一份路径，不经过
+    # file_ownership：只重定向后者时，端到端用例会把测试图写进真实图片目录
+    import services.image_service as _image_service
+
+    monkeypatch.setattr(_image_service, "IMAGES_DIR", str(tmp_path / "images"))
+
+    import ui.viewer as _viewer
+
+    monkeypatch.setattr(_viewer, "IMAGES_DIR", str(tmp_path / "images"))
 
     import services.phrase_library as _phrases
 

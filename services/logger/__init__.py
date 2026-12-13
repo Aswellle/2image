@@ -24,28 +24,30 @@ from config.settings import LOG_FILE
 from services.logger.async_logger import AsyncLogger, get_logger
 
 # ── 异步写线程（PERF-002）──────────────────────────────────────
-_QUEUE: "queue.Queue[Optional[str]]" = queue.Queue(maxsize=10000)
+# 队列里带上有日志当时的目标文件：写盘是异步的，路径在写盘之前变了
+# （测试结束还原临时路径）时，晚到的那一行仍写进它该去的文件
+_QUEUE: "queue.Queue[Optional[tuple[str, str]]]" = queue.Queue(maxsize=10000)
 _WRITER_LOCK = threading.Lock()
 _writer_started = False
 
 
-def _rotate_if_needed() -> None:
-    if LOG_FILE and LOG_FILE.endswith(".log"):
+def _rotate_if_needed(path: str) -> None:
+    if path and path.endswith(".log"):
         try:
-            if os.path.exists(LOG_FILE) and os.path.getsize(LOG_FILE) > 5 * 1024 * 1024:
-                backup = LOG_FILE + ".1"
+            if os.path.exists(path) and os.path.getsize(path) > 5 * 1024 * 1024:
+                backup = path + ".1"
                 if os.path.exists(backup):
                     os.remove(backup)
-                os.rename(LOG_FILE, backup)
+                os.rename(path, backup)
         except Exception:
             pass
 
 
-def _write_sync(msg: str) -> None:
+def _write_sync(path: str, msg: str) -> None:
     """实际磁盘写入（仅 writer 线程调用）。"""
     try:
-        _rotate_if_needed()
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
+        _rotate_if_needed(path)
+        with open(path, "a", encoding="utf-8") as f:
             f.write(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}\n")
     except Exception:
         pass
@@ -53,11 +55,12 @@ def _write_sync(msg: str) -> None:
 
 def _writer_loop() -> None:
     while True:
-        msg = _QUEUE.get()
+        item = _QUEUE.get()
         try:
-            if msg is None:  # shutdown sentinel
+            if item is None:  # shutdown sentinel
                 break
-            _write_sync(msg)
+            path, msg = item
+            _write_sync(path, msg)
         finally:
             _QUEUE.task_done()  # 未调用 join() 将永久挂起
 
@@ -84,7 +87,7 @@ def log_to_file(msg: str) -> None:
         safe = redact_url_secrets(msg).replace("\n", "\\n").replace("\r", "\\r")
         _ensure_writer()
         try:
-            _QUEUE.put_nowait(safe)
+            _QUEUE.put_nowait((LOG_FILE, safe))
         except queue.Full:
             pass  # 背压时丢弃日志，绝不阻塞业务线程
     except Exception:
