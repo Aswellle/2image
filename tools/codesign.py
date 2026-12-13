@@ -109,6 +109,24 @@ $c.Thumbprint
 """
 
 
+# Windows PowerShell 5.1 的模块目录。CI 上 pwsh 7 会把自己的 PSModulePath 传进
+# 子进程；5.1 继承后就找不到（或加载失败）自带的 Microsoft.PowerShell.Security，
+# Get-AuthenticodeSignature 只剩一条 stderr 错误，退出码照样是 0
+_WINDOWS_POWERSHELL_MODULES = r"System32\WindowsPowerShell\v1.0\Modules"
+
+
+def _powershell_env(shell: str, variables: dict) -> dict:
+    env = {**os.environ, **variables}
+    if "windowspowershell" in shell.lower():
+        # Windows 的环境块里变量名通常是大写：同名不同大小写的键并存时，
+        # 传给子进程后谁生效不确定，先把所有现有写法去掉再写规范名
+        for name in [key for key in env if key.upper() == "PSMODULEPATH"]:
+            env.pop(name)
+        root = os.environ.get("SystemRoot", r"C:\Windows")
+        env["PSModulePath"] = str(Path(root) / _WINDOWS_POWERSHELL_MODULES)
+    return env
+
+
 def _query_powershell(script: str, variables: dict) -> subprocess.CompletedProcess:
     shell = shutil.which("powershell.exe") or shutil.which("powershell")
     if not shell:
@@ -116,7 +134,7 @@ def _query_powershell(script: str, variables: dict) -> subprocess.CompletedProce
     try:
         return subprocess.run(
             [shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
-            env={**os.environ, **variables},
+            env=_powershell_env(shell, variables),
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -200,6 +218,13 @@ def signature_info(path) -> dict:
         data = json.loads(done.stdout)
     except ValueError:
         return {"status": "Unknown", "signer": None, "thumbprint": None, "message": "无法解析签名查询结果"}
+    status = str(data.get("status") or "")
+    if not status:
+        # 文件不存在或查询本身失败时 Get-AuthenticodeSignature 只写 stderr，
+        # 退出码仍是 0；把原因带出来，别把空状态当成一次有效查询
+        lines = (done.stderr or "").strip().splitlines()
+        message = lines[0][:200] if lines else "签名查询没有返回状态"
+        return {"status": "Unknown", "signer": None, "thumbprint": None, "message": message}
     return {
         "status": str(data.get("status") or "Unknown"),
         "signer": data.get("signer") or None,

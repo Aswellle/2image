@@ -506,3 +506,51 @@ def test_cli_exit_code_does_not_depend_on_what_the_console_can_encode(codesign, 
     assert done.returncode == codesign.EXIT_FAILED
     assert "Traceback" not in done.stderr
     assert "[codesign] FAIL:" in done.stderr
+
+
+# ── 查询环境的稳健性 ────────────────────────────────────────
+
+
+def test_windows_powershell_does_not_inherit_a_foreign_module_path(codesign, monkeypatch, tmp_path):
+    """CI 上 pwsh 7 会把自己的模块目录传进子进程；5.1 继承后连自带的
+    Microsoft.PowerShell.Security 都找不到，Get-AuthenticodeSignature 直接失败。"""
+    shell = str(tmp_path / "WindowsPowerShell" / "v1.0" / "powershell.exe")
+    monkeypatch.setattr(codesign.shutil, "which", lambda name: shell)
+    monkeypatch.setenv("PSModulePath", r"C:\Program Files\PowerShell\7\Modules")
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(codesign.subprocess, "run", fake_run)
+
+    codesign._query_powershell("echo", {})
+
+    expected = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / r"System32\WindowsPowerShell\v1.0\Modules")
+    module_paths = {key for key in seen["env"] if key.upper() == "PSMODULEPATH"}
+    assert module_paths == {"PSModulePath"}  # 不留下同名不同大小写的第二份
+    assert seen["env"]["PSModulePath"] == expected
+
+
+def test_powershell_7_keeps_the_module_path_it_was_given(codesign):
+    env = codesign._powershell_env("pwsh", {})
+
+    lowered = {key.lower(): value for key, value in env.items()}
+    assert lowered.get("psmodulepath") == os.environ.get("PSModulePath")
+
+
+def test_an_empty_status_reports_the_powershell_error(codesign, monkeypatch, tmp_path):
+    """文件读不到时退出码仍是 0，错误只在 stderr；不能变成一个空状态的有效查询。"""
+    done = SimpleNamespace(
+        returncode=0,
+        stdout='{"status":"","signer":{},"thumbprint":{},"message":""}',
+        stderr="Get-AuthenticodeSignature : File C:" + chr(92) + "x.exe was not found.\nAt line:3 char:6\n",
+    )
+    monkeypatch.setattr(codesign, "_query_powershell", lambda script, variables: done)
+
+    info = codesign.signature_info(tmp_path / "x.exe")
+
+    assert info["status"] == "Unknown"
+    assert info["signer"] is None and info["thumbprint"] is None
+    assert info["message"].startswith("Get-AuthenticodeSignature : File")
