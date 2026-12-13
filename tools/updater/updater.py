@@ -384,6 +384,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     frozen = getattr(sys, "frozen", False)
+    cli = list(argv) if argv is not None else sys.argv[1:]
 
     if args.runtime or not frozen:
         # Source run (dev/tests) or already the runtime copy: do the work.
@@ -397,10 +398,11 @@ def main(argv: list[str] | None = None) -> int:
         runtime_exe = runtime_dir / Path(sys.executable).name
         shutil.copy2(sys.executable, runtime_exe)
         upd_state.append_update_log(f"updater copied to runtime: {runtime_exe}")
-        upd_installer.launch_detached(runtime_exe, sys.argv[1:] + ["--runtime"])
+        upd_installer.launch_detached(runtime_exe, cli + ["--runtime"])
     except OSError as exc:
         upd_state.append_update_log(f"runtime copy failed ({exc}); running in place")
-        return run_child([a for a in sys.argv[1:]] + ["--runtime"])
+        # 就地执行：run_child 要的是解析后的参数对象，不是命令行列表
+        return run_child(build_parser().parse_args(cli + ["--runtime"]))
     return EXIT_OK
 
 

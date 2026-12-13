@@ -2,6 +2,7 @@
 validation, pre-execution hash re-verification, confirmation wait and
 rollback behavior — the installer itself is never executed here."""
 
+import argparse
 import hashlib
 import importlib.util
 import json
@@ -362,3 +363,49 @@ def test_installer_log_does_not_overwrite_the_audit_log(upd, tmp_path, monkeypat
     assert st.installer_log_path() != st.log_path()
     assert "updater child started" in st.log_path().read_text(encoding="utf-8")
     assert "Inno Setup log line" in st.installer_log_path().read_text(encoding="utf-8")
+
+
+def test_main_runs_in_place_with_parsed_args_when_the_runtime_copy_fails(upd, monkeypatch, tmp_path):
+    """运行时副本复制失败时就地执行：参数必须先解析成参数对象。
+
+    此前把命令行列表直接传给了 run_child，取 args.from_version 时抛
+    AttributeError；更新器在独立进程里崩溃，而应用已经退出，用户面前
+    什么都没有。
+    """
+    seen = {}
+
+    def _run_child(args):
+        seen["args"] = args
+        return upd.EXIT_ROLLBACK
+
+    def _copy_fails(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    logged = []
+    monkeypatch.setattr(upd, "run_child", _run_child)
+    monkeypatch.setattr(upd.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(upd.upd_state, "runtime_root", lambda: tmp_path / "runtime")
+    monkeypatch.setattr(upd.shutil, "copy2", _copy_fails)
+    monkeypatch.setattr(upd.upd_state, "append_update_log", logged.append)
+    monkeypatch.setattr(upd.upd_installer, "launch_detached", lambda *_a, **_k: pytest.fail("复制失败后不应再拉起副本"))
+
+    code = upd.main(
+        [
+            "--installer",
+            "pkg.exe",
+            "--expected-sha256",
+            "0" * 64,
+            "--install-dir",
+            "install",
+            "--from-version",
+            "2.6.0",
+            "--target-version",
+            "2.7.0",
+        ]
+    )
+
+    assert code == upd.EXIT_ROLLBACK
+    args = seen["args"]
+    assert isinstance(args, argparse.Namespace), "传给 run_child 的不是解析后的参数对象"
+    assert args.runtime is True and args.from_version == "2.6.0" and args.installer == "pkg.exe"
+    assert any("running in place" in line for line in logged)
