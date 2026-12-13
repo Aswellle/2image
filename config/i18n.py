@@ -2220,6 +2220,10 @@ STRINGS = {
         "zh-CN": "✅  检测到 DeepSeek 官方 Key；请选择 DeepSeek Pro 或 Flash 预设后使用",
         "en": "✅  DeepSeek key detected; select DeepSeek Pro or Flash preset to use",
     },
+    "wizard_llm_status_deepseek_missing": {
+        "zh-CN": "⚠️  当前预设是 {label}，但没有填写 DeepSeek 官方 API Key，暂时无法使用：请填写 Key，或改选「硅基流动自动」",
+        "en": "⚠️  {label} preset is selected but no DeepSeek API key is saved, so it cannot be used yet: enter a key below or switch to the SiliconFlow auto preset",
+    },
     "wizard_llm_status_none": {
         "zh-CN": "❌  尚未配置任何推理模型密钥，AI 提示词助手暂时无法使用，请至少配置一项",
         "en": "❌  No inference model key configured; AI Prompt Wizard unavailable. Please configure at least one.",

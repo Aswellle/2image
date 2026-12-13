@@ -62,6 +62,26 @@ def test_deepseek_key_rejection_is_typed(monkeypatch):
         pa._call_deepseek("k", "deepseek-flash", "DeepSeek Flash", "msg", lambda _m: None)
 
 
+def test_unknown_preset_is_routed_like_the_auto_preset(monkeypatch):
+    """配置里的预设 ID 不认识时（旧版 ID、手改的配置）走硅基流动，不掉进报错分支。"""
+    calls = []
+    monkeypatch.setattr(pa, "_call_siliconflow", lambda key, msg, log: calls.append(key) or "a cat, soft light")
+    monkeypatch.setattr(pa, "_call_deepseek", lambda *_a: pytest.fail("未知预设不应走 DeepSeek 官方通道"))
+
+    positive, _negative = pa.generate_prompt("a cat", {"sf_key": "sk-sf", "prompt_llm_preset": "deepseek_v3"})
+
+    assert calls == ["sk-sf"]
+    assert positive == "a cat, soft light"
+
+
+def test_normalize_preset_keeps_known_ids_and_defaults_the_rest():
+    assert pa.normalize_preset("siliconflow_auto") == "siliconflow_auto"
+    assert pa.normalize_preset("deepseek_pro") == "deepseek_pro"
+    assert pa.normalize_preset("deepseek_flash") == "deepseek_flash"
+    for unknown in ("deepseek_v3", "", None, 7):
+        assert pa.normalize_preset(unknown) == "siliconflow_auto", unknown
+
+
 def test_network_failures_are_not_mistaken_for_key_problems(monkeypatch, only_one_model):
     def _timeout(*_a, **_k):
         raise pa.requests.Timeout("slow")

@@ -24,6 +24,7 @@ from config.i18n import _
 from config.settings import save_config
 from config.theme import DARK_THEME as C
 from config.ui_geometry import fit_to_workarea, scaled
+from services.prompt_assistant import normalize_preset
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
 from ui.tooltip import attach_tooltip
 from ui.icons import glyph, icon_font
@@ -209,7 +210,7 @@ class LLMWizard(tk.Toplevel):
         )
         preset_card = tk.Frame(inner, bg=C["panel"], highlightbackground=C["purple"], highlightthickness=1)
         preset_card.pack(fill="x", padx=PX, pady=(4, 0))
-        self.preset_var = tk.StringVar(value=self.cfg.get("prompt_llm_preset", "siliconflow_auto"))
+        self.preset_var = tk.StringVar(value=normalize_preset(self.cfg.get("prompt_llm_preset")))
         self._preset_cards = {}
 
         preset_header = tk.Frame(preset_card, bg=C["panel"])
@@ -447,10 +448,15 @@ class LLMWizard(tk.Toplevel):
     def _build_status_banner(self, parent, px):
         sf_ok = bool(self.cfg.get("sf_key", "").strip())
         deepseek_ok = bool(self.cfg.get("deepseek_key", "").strip())
-        preset = self.cfg.get("prompt_llm_preset", "siliconflow_auto")
+        preset = normalize_preset(self.cfg.get("prompt_llm_preset"))
+        is_deepseek = preset in {"deepseek_pro", "deepseek_flash"}
+        label = "DeepSeek Pro" if preset == "deepseek_pro" else "DeepSeek Flash"
 
-        if preset in {"deepseek_pro", "deepseek_flash"} and deepseek_ok:
-            label = "DeepSeek Pro" if preset == "deepseek_pro" else "DeepSeek Flash"
+        if is_deepseek and not deepseek_ok:
+            # 生成时按预设路由，只认 DeepSeek Key：存了硅基流动 Key 也用不了
+            bg, fg = C["dis_bg"], C["chip_bad_fg"]
+            msg = _("wizard_llm_status_deepseek_missing", label=label)
+        elif is_deepseek:
             bg, fg = C["chip_alt_bg"], C["purple_soft"]
             msg = _("wizard_llm_status_deepseek_ready", label=label)
         elif sf_ok:
@@ -558,7 +564,7 @@ class LLMWizard(tk.Toplevel):
     def _save(self):
         sf = self.sf_var.get().strip()
         deepseek = self.deepseek_var.get().strip()
-        preset = self.preset_var.get()
+        preset = normalize_preset(self.preset_var.get())
 
         if preset in {"deepseek_pro", "deepseek_flash"} and not deepseek:
             self._status_lbl.config(text=_("wizard_llm_warn_deepseek_needed"), fg=C["warn"])

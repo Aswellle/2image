@@ -130,6 +130,17 @@ _DEEPSEEK_PRESET_MODELS = {
     "deepseek_flash": ("deepseek-flash", "DeepSeek Flash"),
 }
 
+LLM_PRESET_AUTO = "siliconflow_auto"  # 「硅基流动自动」：按 _SF_MODELS 依次尝试
+
+
+def normalize_preset(value) -> str:
+    """未知或缺失的预设 ID 按「硅基流动自动」处理（旧版 ID、手改的配置）。"""
+    value = value.strip() if isinstance(value, str) else ""
+    if value == LLM_PRESET_AUTO or value in _DEEPSEEK_PRESET_MODELS:
+        return value
+    return LLM_PRESET_AUTO
+
+
 # ── 模型展示名（用于日志和 UI 提示，更易读）────────────────────
 _SF_MODEL_LABELS = {
     "deepseek-ai/DeepSeek-V3.2": "DeepSeek-V3.2 🥇",
@@ -1174,7 +1185,7 @@ def generate_prompt(
 
     sf_key = cfg.get("sf_key", "").strip()
     deepseek_key = cfg.get("deepseek_key", "").strip()
-    preset = cfg.get("prompt_llm_preset", "siliconflow_auto")
+    preset = normalize_preset(cfg.get("prompt_llm_preset"))
 
     if preset in _DEEPSEEK_PRESET_MODELS:
         if not deepseek_key:

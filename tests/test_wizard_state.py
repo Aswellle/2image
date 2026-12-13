@@ -3,6 +3,7 @@
 · 「下次启动不再显示」勾选项与 show_wizard_on_start 的反向绑定
 · 落盘失败不关闭窗口
 · 会写进配置的控件都算「未保存的更改」
+· 提示词助手向导的状态横幅与实际路由一致
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import tkinter as tk
 from unittest.mock import patch
 
+from config.i18n import set_language
 from config.settings import DEFAULT_CONFIG
 
 
@@ -19,6 +21,17 @@ def _destroy(win):
             win.destroy()
     except tk.TclError:
         pass
+
+
+def _banner_text(win):
+    """窗口里以 ✅ / ❌ / ⚠️ 开头的那条状态横幅文字。"""
+    stack = [win]
+    while stack:
+        for child in stack.pop().winfo_children():
+            if isinstance(child, tk.Label) and str(child.cget("text")).startswith(("✅", "❌", "⚠️")):
+                return str(child.cget("text"))
+            stack.append(child)
+    return ""
 
 
 def test_free_wizard_startup_checkbox_roundtrip(app):
@@ -90,3 +103,52 @@ def test_free_wizard_pollinations_toggle_counts_as_a_change(app):
         assert w.winfo_exists(), "选了「不关闭」窗口却关了"
     finally:
         _destroy(w)
+
+
+def test_llm_wizard_banner_reports_the_missing_deepseek_key(app):
+    """选了 DeepSeek 预设却没填 DeepSeek Key 时，横幅不能说「可立即使用」。
+
+    生成提示词时按预设路由：预设是 Pro / Flash 就只认 DeepSeek Key，缺了直接
+    报「需要 DeepSeek API Key」——存了硅基流动 Key 也用不了。
+    """
+    from ui.wizard_llm import LLMWizard
+
+    a, _saved_cfg = app
+    cfg = dict(DEFAULT_CONFIG, sf_key="sk-sf", prompt_llm_preset="deepseek_flash")
+    set_language("zh-CN")
+    w = LLMWizard(a.root, cfg, lambda _new_cfg: None)
+    try:
+        text = _banner_text(w)
+        assert text, "没有找到状态横幅"
+        assert "可立即使用" not in text, text
+        assert "DeepSeek" in text, text
+    finally:
+        _destroy(w)
+
+    cfg = dict(DEFAULT_CONFIG, deepseek_key="sk-ds", prompt_llm_preset="deepseek_flash")
+    w = LLMWizard(a.root, cfg, lambda _new_cfg: None)
+    try:
+        assert "DeepSeek Flash" in _banner_text(w)
+    finally:
+        _destroy(w)
+
+
+def test_llm_wizard_unknown_preset_falls_back_to_auto(app):
+    """配置里的预设 ID 不认识时（旧版 ID、手改的配置）按「硅基流动自动」处理。
+
+    此前窗口里三张预设卡片一张都不选中，保存时也不校验，未知值原样写回。
+    """
+    from ui.wizard_llm import LLMWizard
+
+    a, _saved_cfg = app
+    cfg = dict(DEFAULT_CONFIG, sf_key="sk-sf", prompt_llm_preset="deepseek_v3")
+    saved: dict = {}
+    w = LLMWizard(a.root, cfg, lambda new_cfg: saved.update(new_cfg))
+    try:
+        assert w.preset_var.get() == "siliconflow_auto"
+        selected = [key for key, parts in w._preset_cards.items() if str(parts[1].cget("text")) == "●"]
+        assert selected == ["siliconflow_auto"], f"选中的预设卡片：{selected}"
+        w._save()
+    finally:
+        _destroy(w)
+    assert saved["prompt_llm_preset"] == "siliconflow_auto"
