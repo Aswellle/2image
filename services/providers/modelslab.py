@@ -24,6 +24,7 @@ import time
 import requests
 from typing import Callable, Tuple
 from services.generation.errors import (
+    DeadlineExceeded,
     ProviderAuthError,
     ProviderConfigError,
     ProviderError,
@@ -89,6 +90,8 @@ def _download_image(url: str, log: Callable) -> bytes:
             if len(data) >= 1024:
                 return data
             log(f"    下载数据过小（{len(data)}B），重试{attempt}…")
+        except DeadlineExceeded:
+            raise  # 任务到点：不是下载故障，不重试
         except Exception as e:
             log(f"    下载失败({attempt}): {e}")
             if attempt < 3:

@@ -20,6 +20,7 @@ from typing import Callable
 from config.i18n import _
 from services.generation.cancellation import CancellationToken, Deadline
 from services.generation.errors import (
+    DeadlineExceeded,
     GenerationCancelled,
     ProviderError,
     ProviderTransientError,
@@ -74,6 +75,11 @@ class GenerationOrchestrator:
         self.retry_policy = retry_policy or get_retry_policy("default")
         self.deadline_seconds = deadline_seconds
 
+    def _backoff(self, attempt: int, token: CancellationToken | None, deadline: Deadline, retry_after=None) -> bool:
+        """重试前的退避等待，不超过任务的剩余时间；返回 True 表示用户取消。"""
+        seconds = min(self.retry_policy.delay(attempt, retry_after), deadline.remaining())
+        return self.retry_policy.interruptible_sleep(attempt, token, seconds)
+
     def run(
         self,
         prompt: str,
@@ -88,9 +94,36 @@ class GenerationOrchestrator:
     ) -> OrchestratorResult:
         """
         Try providers in order until success or exhaustion.
+
+        任务截止时间同时登记给接口层（``set_job_deadline``）：接口内部的
+        轮询等待、限速退避和每一次请求都以它为上限，而不是只在编排层
+        「换接口 / 重试」的间隙才被检查。
         """
-        result = OrchestratorResult()
         deadline = Deadline(self.deadline_seconds)
+        from services.providers._net import set_job_deadline
+
+        set_job_deadline(deadline)
+        try:
+            return self._try_providers(
+                prompt, width, height, seed, cfg, log_cb, status_cb, token, provider_order, deadline
+            )
+        finally:
+            set_job_deadline(None)
+
+    def _try_providers(
+        self,
+        prompt: str,
+        width: int,
+        height: int,
+        seed: int,
+        cfg: dict,
+        log_cb: Callable[[str], None] | None,
+        status_cb: Callable[[str], None] | None,
+        token: CancellationToken | None,
+        provider_order: list[str] | None,
+        deadline: Deadline,
+    ) -> OrchestratorResult:
+        result = OrchestratorResult()
         health_reg = get_health_registry()
 
         order = list(self.providers.keys()) if provider_order is None else provider_order
@@ -178,6 +211,16 @@ class GenerationOrchestrator:
                             log_cb("✗ 用户取消")
                         return result
 
+                    except DeadlineExceeded:
+                        # 接口内部的等待 / 请求被任务截止时间打断：不是接口的失败，
+                        # 不计健康度，也不再试下一个接口
+                        if log_cb:
+                            log_cb(f"⏱ 任务到达截止时间，{display_name_for(provider_id)} 未在时限内返回")
+                        result.deadline_exceeded = True
+                        result.duration_ms = (time.monotonic() - start_time) * 1000
+                        result.final_error = final_error
+                        return result
+
                     except ProviderError as exc:
                         result.attempts += 1
                         last_error = exc
@@ -206,7 +249,7 @@ class GenerationOrchestrator:
                         # Retryable: apply backoff then retry
                         if attempt < self.retry_policy.max_attempts:
                             retry_after = getattr(exc, "retry_after", None)
-                            interrupted = self.retry_policy.interruptible_sleep(attempt, token, retry_after)
+                            interrupted = self._backoff(attempt, token, deadline, retry_after)
                             if interrupted:
                                 result.cancelled = True
                                 raise GenerationCancelled("Cancelled during retry wait")
@@ -226,7 +269,7 @@ class GenerationOrchestrator:
                             log_cb(f"✗ {format_error_record(mapped)}")
 
                         if attempt < self.retry_policy.max_attempts:
-                            interrupted = self.retry_policy.interruptible_sleep(attempt, token)
+                            interrupted = self._backoff(attempt, token, deadline)
                             if interrupted:
                                 result.cancelled = True
                                 raise GenerationCancelled("Cancelled during retry wait")

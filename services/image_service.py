@@ -42,7 +42,14 @@ from services.generation.errors import (
 from services.generation.orchestrator import GenerationOrchestrator
 from services.logger import log_to_file
 from services.providers import ALL_PROVIDERS, DEFAULT_ORDER
-from services.providers._net import redact_secrets, reset_billed, safe_error_text, set_billing_hook, was_billed
+from services.providers._net import (
+    job_deadline,
+    redact_secrets,
+    reset_billed,
+    safe_error_text,
+    set_billing_hook,
+    was_billed,
+)
 
 # 服务端明确拒收的请求没有被受理，也就没有计费：为它预占的预算要还回去。
 # 瞬态错误、响应无效、取消都属于「说不清」——请求可能已被受理，预占保留
@@ -60,6 +67,12 @@ _REJECTED_BY_SERVER = (
 def _provider_id_of(fn: Callable) -> str | None:
     """注册表里这个接口函数对应的 stable id（直接包装原始函数时用来反查）。"""
     return next((pid for pid, registered in ALL_PROVIDERS.items() if registered is fn), None)
+
+
+def _past_deadline() -> bool:
+    """本线程的任务截止时间是否已到（不在任务里时恒为 False）。"""
+    deadline = job_deadline()
+    return deadline is not None and deadline.is_expired()
 
 
 def _wrap_provider_fn(fn: Callable, provider_id: str | None = None) -> Callable:
@@ -130,18 +143,29 @@ def _wrap_provider_fn(fn: Callable, provider_id: str | None = None) -> Callable:
         try:
             try:
                 return fn(prompt, width, height, seed, cfg, _safe_log)
+            except DeadlineExceeded:
+                # 任务截止时间：不是接口的失败，原样交给编排层收尾
+                raise
             except (ProviderError, GenerationCancelled) as exc:
                 # Already domain errors, don't re-wrap. 但仍需按计费状态
                 # 关闭重试（provider 内联重试/超时标记后抛出的瞬态错误）。
                 if isinstance(exc, ProviderError):
                     _scrub_message(exc, secrets)
                     _settle(exc)
+                    # 到点之后才浮上来的可重试失败（接口自己吞掉了截止异常，
+                    # 改报「轮询超时」之类）是截止时间造成的，同样不算接口失败
+                    if exc.retryable and _past_deadline():
+                        raise DeadlineExceeded("Job deadline reached") from exc
                 raise
             except requests.HTTPError as exc:
                 status = getattr(exc.response, "status_code", None) or 0
                 detail = safe_error_text(exc.response) if exc.response is not None else ""
                 raise _settle(classify_http_error(status, redact_secrets(detail, secrets))) from exc
             except (requests.Timeout, requests.ConnectionError) as exc:
+                # 请求超时已被压到任务截止时间（_net._JobAwareSession）：
+                # 到点即是收尾，不是接口慢；这一笔可能已被受理，预占保持
+                if _past_deadline():
+                    raise DeadlineExceeded("Job deadline reached") from exc
                 detail = redact_secrets(f"{type(exc).__name__}: {exc}", secrets)
                 raise _settle(ProviderTransientError(detail)) from exc
             except Exception as exc:

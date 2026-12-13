@@ -6,6 +6,7 @@ services/providers/_net.py — 共享 HTTP 工具
 提供：
   get_session()        — 每线程独立 Session（连接池 + HTTP keep-alive）
   SESSION              — 兼容别名（主线程 Session，仅旧代码/测试使用）
+  set_job_deadline()   — 任务截止时间：等待与单次请求都不越过它
   validate_image_url() — 基于 DNS 解析的 SSRF 防护（替代各文件的 _validate_image_url）
   resolve_public_ip()  — 解析并返回一个已校验的公网 IP（DNS pinning）
   secure_get()         — 固定解析结果的 GET（防 DNS rebinding）
@@ -73,8 +74,75 @@ def was_billed() -> bool:
     return bool(getattr(_billing_state, "sent", False))
 
 
+# ── 任务截止时间（thread-local）──────────────────────────────────
+# 编排层在 run() 期间挂上本线程当前任务的 Deadline。接口内部的轮询等待、
+# 限速退避和每一次 HTTP 请求都以它为上限：否则截止时间只在编排层
+# 「换接口 / 重试」的间隙才被检查，轮询类接口单次仍会跑满 4–6 分钟。
+_job_state = threading.local()
+
+# 剩余时间已经很短时给请求的下限：几十毫秒的超时只会让本来能秒回的
+# 请求必然失败，不如给足半秒——结果赶在截止前回来就照常交付
+MIN_REQUEST_TIMEOUT = 0.5
+
+
+def set_job_deadline(deadline) -> None:
+    """登记 / 清除本线程当前任务的截止时间（编排层在 run() 首尾调用）。"""
+    _job_state.deadline = deadline
+
+
+def job_deadline():
+    """本线程当前任务的 Deadline；不在任务里（或任务已结束）时为 None。"""
+    return getattr(_job_state, "deadline", None)
+
+
+def job_seconds_left() -> float | None:
+    """本线程当前任务的剩余秒数；没有任务截止时间时返回 None。"""
+    deadline = job_deadline()
+    if deadline is None:
+        return None
+    return max(0.0, float(deadline.remaining()))
+
+
+def _raise_if_past_deadline(where: str) -> None:
+    """任务截止时间已到：抛 DeadlineExceeded。
+
+    这不是接口的失败——包装层与编排层原样放行，不计健康度、不退避重试。
+    """
+    deadline = job_deadline()
+    if deadline is not None and deadline.is_expired():
+        from services.generation.errors import DeadlineExceeded
+
+        raise DeadlineExceeded(f"Job deadline reached ({where})")
+
+
+def _cap_timeout(timeout, left: float):
+    """把单次请求的超时压到不超过 ``left`` 秒（下限见 MIN_REQUEST_TIMEOUT）。"""
+    cap = max(left, MIN_REQUEST_TIMEOUT)
+    if isinstance(timeout, (tuple, list)):
+        return tuple(cap if part is None else min(float(part), cap) for part in timeout)
+    if timeout is None:
+        return cap
+    return min(float(timeout), cap)
+
+
+class _JobAwareSession(requests.Session):
+    """本线程有任务截止时间时，单次请求不会越过它。
+
+    ``timeout``（连接 / 读超时）被压到任务的剩余时间之内；已经到点则
+    不再发出请求。读超时按「两次收包的间隔」计，响应体慢速滴答时仍可能
+    超过上限——流式下载另有逐块的截止检查（services.generation.downloader）。
+    """
+
+    def request(self, method, url, **kwargs):
+        left = job_seconds_left()
+        if left is not None:
+            _raise_if_past_deadline("before request")
+            kwargs["timeout"] = _cap_timeout(kwargs.get("timeout"), left)
+        return super().request(method, url, **kwargs)
+
+
 def _new_session() -> requests.Session:
-    sess = requests.Session()
+    sess = _JobAwareSession()
     adapter = requests.adapters.HTTPAdapter(pool_connections=6, pool_maxsize=12, max_retries=0)
     sess.mount("https://", adapter)
     sess.mount("http://", adapter)
@@ -291,7 +359,8 @@ def safe_get_image(url: str, timeout: int = 60) -> bytes:
     # providers._net → generation.downloader → providers._net
     from services.generation.downloader import bounded_download
 
-    return bounded_download(url, session=get_session())
+    # 本线程有任务在跑时，流式读取的每一块都受任务截止时间约束
+    return bounded_download(url, session=get_session(), deadline=job_deadline())
 
 
 def normalize_reference_image(data: bytes) -> tuple[bytes, str]:
@@ -403,11 +472,13 @@ def raise_if_cancelled(cfg) -> None:
     """轮询供应商的取消通道：cfg["_cancel_check"] 由调度器注入。
 
     用户取消时抛 GenerationCancelled，让最长可达 6 分钟的
-    提交-轮询任务立即中断，而不是空转到各自超时。
+    提交-轮询任务立即中断，而不是空转到各自超时。任务截止时间
+    （见 set_job_deadline）同样在这里检查：到点即抛 DeadlineExceeded。
     """
     check = cfg.get("_cancel_check") if isinstance(cfg, dict) else None
     if check:
         check()
+    _raise_if_past_deadline("between polls")
 
 
 # 退避/限速等待的本地硬上限（秒）。Retry-After 来自服务端，未设上限时
@@ -436,17 +507,41 @@ def wait_before_retry(seconds: float, cfg=None) -> None:
 
     调度器把取消令牌的 ``wait`` 注入 ``cfg["_cancel_wait"]``；等待期间
     取消会立刻返回 True，而不是让 30s 的限速退避把取消请求拖到结束。
+    本线程有任务截止时间时，一次等待不会越过它：睡到点即抛
+    ``DeadlineExceeded``；完全落在剩余时间之内的短等待不受影响。
     """
-    from services.generation.errors import GenerationCancelled
-
     raise_if_cancelled(cfg)
     seconds = max(0.0, float(seconds))
     waiter = cfg.get("_cancel_wait") if isinstance(cfg, dict) else None
+    deadline = job_deadline()
+    if deadline is not None and seconds >= deadline.remaining():
+        _wait_until_deadline(deadline, waiter)
+    _sleep(seconds, waiter)
+
+
+def _sleep(seconds: float, waiter) -> None:
+    """退避 / 轮询等待；``waiter`` 是取消令牌的 ``wait``，取消会立刻打断它。"""
+    from services.generation.errors import GenerationCancelled
+
     if callable(waiter):
         if waiter(seconds):
             raise GenerationCancelled("Job cancelled by user")
     else:
         time.sleep(seconds)
+
+
+def _wait_until_deadline(deadline, waiter) -> None:
+    """一直睡到任务截止时间（``remaining()`` 归零），到点抛 ``DeadlineExceeded``。
+
+    按剩余时间反复入睡而不是只睡一次：取剩余时间与开始入睡之间总有
+    几毫秒的间隙，只睡一次往往在截止前一丝醒来。
+    """
+    while True:
+        left = float(deadline.remaining())
+        if left <= 0:
+            _raise_if_past_deadline("while waiting")
+            return
+        _sleep(left, waiter)
 
 
 # URL 查询串脱敏的实现放在 services.logger（日志通道的最后一道防线，
