@@ -7,6 +7,7 @@ and root containment for the file ownership module.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,8 +23,13 @@ from data.file_ownership import (
 
 @pytest.fixture(autouse=True)
 def _no_recycle_bin(monkeypatch):
-    """删除类用例保持密闭：不打桩时 Windows 上文件会被真实移入回收站。"""
-    monkeypatch.setattr(ownership, "_send_to_recycle_bin", lambda path: False)
+    """删除类用例保持密闭：不打桩时 Windows 上文件会被真实移入回收站。
+
+    返回真实实现：需要走到 shell 调用的用例把它装回去，并自己给 shell32 打桩。
+    """
+    real = ownership._send_to_recycle_bin
+    monkeypatch.setattr(ownership, "_send_to_recycle_bin", lambda path, **_kwargs: False)
+    return real
 
 
 @pytest.fixture
@@ -357,3 +363,81 @@ class TestUUIDFilenames:
         assert path1 != path2
         assert Path(path1).exists()
         assert Path(path2).exists()
+
+
+class TestRecycleOnlyDelete:
+    """未经用户逐张确认的清理（变体文件）只进回收站。"""
+
+    def test_keeps_the_file_when_the_recycle_bin_cannot_take_it(self, managed_dir):
+        target = managed_dir / "variant.png"
+        target.write_bytes(b"\x89PNG")
+
+        assert safe_delete_file(str(target), str(managed_dir), allow_permanent=False) is False
+
+        assert target.exists(), "回收站收不了的文件被直接删除了"
+
+    def test_recycles_the_file_and_asks_before_destroying_anything(self, managed_dir, monkeypatch):
+        seen = []
+
+        def _recycle(path, **kwargs):
+            seen.append(kwargs)
+            path.unlink()  # 假回收站：文件从原处消失
+            return True
+
+        monkeypatch.setattr(ownership, "_send_to_recycle_bin", _recycle)
+        target = managed_dir / "variant.png"
+        target.write_bytes(b"\x89PNG")
+
+        assert safe_delete_file(str(target), str(managed_dir), allow_permanent=False) is True
+        assert not target.exists()
+        assert seen == [{"must_recycle": True}]
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="shell32 only on Windows")
+    def test_shell_is_told_to_warn_instead_of_destroying_silently(self, managed_dir, monkeypatch, _no_recycle_bin):
+        """FOF_NOCONFIRMATION 会让系统替用户答「是」：文件进不了回收站（该盘
+        禁用了回收站、超出容量上限）时被无声地永久销毁。只进回收站的删除
+        必须带上 FOF_WANTNUKEWARNING，由用户决定。"""
+        import ctypes
+
+        monkeypatch.setattr(ownership, "_send_to_recycle_bin", _no_recycle_bin)
+        seen = {}
+
+        def _fake_shell_op(ptr):
+            op = ctypes.cast(ptr, ctypes.POINTER(ownership._SHFILEOPSTRUCTW)).contents
+            seen["flags"] = op.fFlags
+            # c_wchar_p 字段读回来会在第一个 NUL 处截断：双 NUL 结尾要看内存
+            text = op.pFrom
+            address = ctypes.c_void_p.from_buffer(op, ownership._SHFILEOPSTRUCTW.pFrom.offset)
+            seen["buffer"] = ctypes.wstring_at(address.value, len(text) + 2)
+            op.fAnyOperationsAborted = True  # 用户在「永久删除」确认框里选了否
+            return 0
+
+        monkeypatch.setattr(ctypes.windll.shell32, "SHFileOperationW", _fake_shell_op)
+        target = managed_dir / "variant.png"
+        target.write_bytes(b"\x89PNG")
+
+        FOF_ALLOWUNDO, FOF_WANTNUKEWARNING = 0x0040, 0x4000
+        assert safe_delete_file(str(target), str(managed_dir), allow_permanent=False) is False
+        assert seen["flags"] & FOF_ALLOWUNDO
+        assert seen["flags"] & FOF_WANTNUKEWARNING, "文件进不了回收站时会被无声地永久删除"
+        assert seen["buffer"] == str(target.resolve()) + "\x00\x00", "必须是完整路径且双 NUL 结尾，否则不会进回收站"
+        assert target.exists()  # 操作被用户中止：文件留在原处
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="shell32 only on Windows")
+    def test_explicit_deletion_still_asks_the_shell_to_recycle(self, managed_dir, monkeypatch, _no_recycle_bin):
+        import ctypes
+
+        monkeypatch.setattr(ownership, "_send_to_recycle_bin", _no_recycle_bin)
+        seen = {}
+
+        def _fake_shell_op(ptr):
+            op = ctypes.cast(ptr, ctypes.POINTER(ownership._SHFILEOPSTRUCTW)).contents
+            seen["flags"] = op.fFlags
+            return 0
+
+        monkeypatch.setattr(ctypes.windll.shell32, "SHFileOperationW", _fake_shell_op)
+        target = managed_dir / "entry.png"
+        target.write_bytes(b"\x89PNG")
+
+        assert safe_delete_file(str(target), str(managed_dir)) is True
+        assert seen["flags"] & 0x0040  # FOF_ALLOWUNDO
