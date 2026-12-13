@@ -78,6 +78,7 @@ class ConfigWizard(tk.Toplevel):
             self.br_var,
             self.or_var,
             self.or_model_var,
+            self.poll_enabled_var,
         ]:
             _var.trace("w", lambda *_: setattr(self, "_dirty", True))
 
