@@ -108,17 +108,20 @@ def test_stdlib_warnings_reach_the_debug_log(monkeypatch):
     monkeypatch.setattr(logger_mod, "log_to_file", lambda msg: logged.append(msg))
     monkeypatch.setattr(logger_mod, "_BRIDGE_INSTALLED", False)
     root_logger = logging.getLogger()
-    installed = []
+    before = [h for h in root_logger.handlers if isinstance(h, logger_mod._FileLogHandler)]
+    added = []
     try:
         logger_mod.install_stdlib_bridge()
         logger_mod.install_stdlib_bridge()  # 幂等：不会装两个
-        installed = [h for h in root_logger.handlers if isinstance(h, logger_mod._FileLogHandler)]
-        assert len(installed) == 1
+        # 数这里新装上去的，而不是根 logger 上的总数：总数还取决于别的用例
+        # 有没有留下 handler
+        added = [h for h in root_logger.handlers if isinstance(h, logger_mod._FileLogHandler) and h not in before]
+        assert len(added) == 1
 
         logging.getLogger("audit.probe").warning("migrate %s failed", "row")
         logging.getLogger("audit.probe").info("below threshold")
     finally:
-        for handler in installed:
+        for handler in added:
             root_logger.removeHandler(handler)
 
     assert logged == ["[WARNING] audit.probe: migrate row failed"]

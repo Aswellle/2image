@@ -44,6 +44,9 @@ def test_main_keeps_root_hidden_until_app_is_built(monkeypatch):
     monkeypatch.setattr(main, "_set_windows_app_user_model_id", Mock())
     monkeypatch.setattr(main, "_enable_dpi_awareness", Mock())
     monkeypatch.setattr(main, "_configure_window_icon", Mock())
+    # 标准库日志桥接往进程级的根 logger 装 handler：这里只关心主窗口何时
+    # 显示，桥接留给自己那组用例（test_startup_guard.py）验证
+    monkeypatch.setattr(main, "install_stdlib_bridge", Mock())
     monkeypatch.setattr(main.tk, "Tk", Mock(return_value=root))
 
     class FakeImage:

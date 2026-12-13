@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures."""
 
+import logging
 import time
 
 import pytest
@@ -190,6 +191,21 @@ def isolate_real_config(tmp_path, monkeypatch):
     import services.generation.budget as _budget
 
     monkeypatch.setattr(_budget, "SPEND_FILE", str(tmp_path / "spend.json"))
+
+
+@pytest.fixture(autouse=True)
+def isolate_root_logger():
+    """根 logger 的 handler 是进程级的：用例里装上的不得留给后面的用例。
+
+    入口的标准库日志桥接就是例子——执行过 main.main() 的用例把 handler
+    留在根 logger 上，后面断言「只装了一个」的用例就会数到两个。
+    """
+    root = logging.getLogger()
+    before = list(root.handlers)
+    yield
+    for handler in list(root.handlers):
+        if handler not in before:
+            root.removeHandler(handler)
 
 
 @pytest.fixture
