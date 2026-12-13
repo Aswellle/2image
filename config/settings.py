@@ -136,6 +136,7 @@ DEFAULT_CONFIG: dict = {
     "replicate_model": "flux-2-pro",
     "gemini_model": GEMINI_IMAGE_DEFAULT,  # 可选值见 config.model_catalog
     "bfl_model": BFL_TXT2IMG_DEFAULT,  # 可选值见 config.model_catalog（图生图走 FLUX.2 Pro input_image）
+    "prompt_llm_preset": "siliconflow_auto",  # 提示词助手预设：siliconflow_auto | deepseek_pro | deepseek_flash
     "deepseek_key": "",  # DeepSeek 官方 API Key（Pro / Flash 预设）
     # ── 通用设置 ───────────────────────────────────────────────
     "default_size": "1024x1024",

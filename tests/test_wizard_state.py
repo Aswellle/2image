@@ -4,15 +4,20 @@
 · 落盘失败不关闭窗口
 · 会写进配置的控件都算「未保存的更改」
 · 提示词助手向导的状态横幅与实际路由一致
+· 向导能保存的键在默认配置里都有一项
 """
 
 from __future__ import annotations
 
+import ast
 import tkinter as tk
+from pathlib import Path
 from unittest.mock import patch
 
 from config.i18n import STRINGS, set_language
 from config.settings import DEFAULT_CONFIG
+
+UI_DIR = Path(__file__).resolve().parents[1] / "ui"
 
 
 def _destroy(win):
@@ -164,3 +169,34 @@ def test_free_wizard_subtitle_does_not_promise_autosave():
         text = STRINGS["wz_hdr_subtitle"][lang]
         assert "自动保存" not in text, text
         assert "automatically" not in text.lower(), text
+
+
+def _wizard_written_keys():
+    """三个向导的保存逻辑往 cfg 里写的键（self.cfg["..."] = ...）。"""
+    found = set()
+    for name in ("wizard_free.py", "wizard_paid.py", "wizard_llm.py"):
+        tree = ast.parse((UI_DIR / name).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign):
+                continue
+            for target in node.targets:
+                if (
+                    isinstance(target, ast.Subscript)
+                    and isinstance(target.value, ast.Attribute)
+                    and target.value.attr == "cfg"
+                    and isinstance(target.slice, ast.Constant)
+                ):
+                    found.add(target.slice.value)
+    return found
+
+
+def test_wizards_only_write_keys_that_have_defaults():
+    """向导能保存的每个键都必须在 DEFAULT_CONFIG 里有一项。
+
+    prompt_llm_preset 曾在整理默认值时被漏掉：配置里没有这一项时全靠各处
+    .get() 的兜底字面量，新装的配置文件里也不会出现这个键。
+    """
+    written = _wizard_written_keys()
+    assert len(written) > 20, "没有解析到向导保存的键"
+    missing = sorted(written - set(DEFAULT_CONFIG))
+    assert missing == [], missing
