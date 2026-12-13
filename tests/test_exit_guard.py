@@ -54,3 +54,32 @@ def test_has_active_tasks_includes_batch_and_queue(app):
     assert real._has_active_tasks() is True
     real.content._queue_panel._running = False
     assert real._has_active_tasks() is False
+
+
+def test_exit_hooks_run_before_the_window_is_destroyed(app):
+    """退出前回调（例如更新完成标记）先于窗口销毁执行；其中一个出错不挡关窗。"""
+    real, _ = app
+    calls: list[str] = []
+    real._has_active_tasks = MagicMock(return_value=False)
+    real.add_exit_hook(lambda: calls.append("first"))
+    real.add_exit_hook(lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    real.add_exit_hook(lambda: calls.append("last"))
+
+    with patch.object(real.root, "destroy", side_effect=lambda: calls.append("destroy")) as destroy:
+        real._on_close_request()
+
+    assert calls == ["first", "last", "destroy"]
+    destroy.assert_called_once()
+
+
+def test_exit_hooks_do_not_run_when_the_user_cancels_the_close(app):
+    real, _ = app
+    calls: list[str] = []
+    real._has_active_tasks = MagicMock(return_value=True)
+    real.add_exit_hook(lambda: calls.append("hook"))
+
+    with patch("ui.app.messagebox.askyesno", return_value=False), patch.object(real.root, "destroy") as destroy:
+        real._on_close_request()
+
+    assert calls == []
+    destroy.assert_not_called()

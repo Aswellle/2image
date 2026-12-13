@@ -6,6 +6,7 @@ import ctypes
 import main
 
 from config.i18n import _
+from services.updater import readiness
 
 
 def test_resource_path_uses_pyinstaller_bundle(monkeypatch):
@@ -57,6 +58,9 @@ def test_main_keeps_root_hidden_until_app_is_built(monkeypatch):
             assert received_root is root
             root.app_built()
 
+        def add_exit_hook(self, hook):
+            self.exit_hook = hook  # 更新启动自检：自检窗口内正常关窗时确认
+
     monkeypatch.setitem(__import__("sys").modules, "PIL", SimpleNamespace(Image=FakeImage))
     monkeypatch.setitem(__import__("sys").modules, "config.fonts", SimpleNamespace(init_fonts=Mock()))
     monkeypatch.setitem(
@@ -80,8 +84,8 @@ def test_main_keeps_root_hidden_until_app_is_built(monkeypatch):
         call.withdraw(),
         call.app_built(),
         call.deiconify(),
-        # deferred in-app update confirmation (pending.json marker check)
-        call.after(1200, ANY),
+        # 启动自检（更新完成标记的证据）排进主循环，不在启动时同步跑
+        call.after(readiness.POLL_MS, ANY),
         call.mainloop(),
     ]
 

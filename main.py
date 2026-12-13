@@ -49,14 +49,18 @@ def _enable_dpi_awareness():
         pass
 
 
-def _install_exception_reporters(root: tk.Tk, app) -> None:
+def _install_exception_reporters(root: tk.Tk, app, health=None) -> None:
     """让未捕获异常对用户可见、对开发者可查。
 
     发布版没有控制台：Tk 回调里的异常默认只打到 stderr（打包后为 None），
     等于被静默吞掉——按钮点了没反应，调试日志里也没有任何记录。
+    ``health``（更新启动自检）据此计数：界面回调出过错的新版本不写更新
+    完成标记。
     """
 
     def _report_callback(exc_type, exc_value, exc_tb):
+        if health is not None:
+            health.note_callback_exception()
         detail = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
         if sys.stderr is not None:
             sys.stderr.write(detail)  # 开发环境保留原有的控制台输出
@@ -155,22 +159,19 @@ def _run_app():
     root.withdraw()
     _configure_window_icon(root)
     app = App(root)
-    _install_exception_reporters(root, app)
+    # 更新启动自检的健康信号：自检期间界面回调出过错，就不写更新完成标记
+    from services.updater.readiness import StartupGate, StartupHealth
+
+    health = StartupHealth()
+    _install_exception_reporters(root, app, health)
     root.deiconify()
 
-    # ── 更新确认（独立更新器等待的完成标记，见 services/updater/state.py）──
-    def _confirm_pending_update():
-        try:
-            from services.updater import state as upd_state
-            from services.updater.version import get_current_version
-
-            upd_state.purge_runtime_dirs()
-            if upd_state.confirm_pending_update(get_current_version()):
-                log_to_file(f"[更新] 新版本 v{get_current_version()} 运行正常，已写入完成标记")
-        except Exception as exc:
-            log_to_file(f"[更新] 确认标记处理失败: {type(exc).__name__}")
-
-    root.after(1200, _confirm_pending_update)
+    # ── 更新确认：新版本自检通过、稳定运行片刻之后才写完成标记；独立
+    #    更新器据此收尾并删除回滚备份（见 services/updater/readiness.py）──
+    gate = StartupGate(root, app, health)
+    gate.start()
+    # 自检窗口内用户正常关窗不是崩溃：各项检查都通过就照常确认
+    app.add_exit_hook(gate.confirm_on_exit)
     root.mainloop()
     # 更新器接管/正常退出后，确保异步日志队列已落盘
     flush_logs(1.0)

@@ -254,12 +254,17 @@ def is_confirmed(nonce: str) -> bool:
     return marker is not None and bool(nonce) and str(marker.get("nonce", "")) == str(nonce)
 
 
-def confirm_pending_update(current_version: str) -> bool:
-    """Called by the NEW build shortly after startup (doc §13).
+def confirm_pending_update(current_version: str, evidence: dict | None = None) -> bool:
+    """Called by the NEW build once its startup self-check has passed.
 
-    When a pending marker targets exactly this version, write the
-    success marker — the updater polls for it, treats the upgrade as
-    verified, cleans up and never rolls back.
+    The self-check lives in services/updater/readiness.py: the window is
+    shown, the database answers, the provider registry is loaded and the UI
+    has run for a moment without an uncaught callback error.
+
+    When a pending marker targets exactly this version, write the success
+    marker — the updater polls for it, treats the upgrade as verified,
+    cleans up and never rolls back.  ``evidence`` (check names, timings) is
+    stored in the marker for the update log and later diagnosis.
     """
     pending = read_pending()
     if not pending or str(pending.get("to")) != str(current_version):
@@ -267,6 +272,10 @@ def confirm_pending_update(current_version: str) -> bool:
     payload = dict(pending)
     payload["confirmedAt"] = _now_iso()
     payload["confirmedVersion"] = str(current_version)
+    if evidence:
+        # setdefault：这次更新的标识字段（nonce / from / to）不被证据覆盖
+        for key, value in evidence.items():
+            payload.setdefault(key, value)
     try:
         _write_json_atomic(success_path(), payload)
     except OSError:

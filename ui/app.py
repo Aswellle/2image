@@ -120,6 +120,7 @@ class App:
         self._stats_win = None
         self._about_win = None
         self._cur_bytes = None
+        self._exit_hooks: list = []  # 主窗口退出前（销毁之前）执行的回调
         # 调试日志面板的行数上限：超过后裁到保留行数（完整日志在 debug.log）
         self._LOG_MAX_LINES = 2000
         self._LOG_KEEP_LINES = 1500
@@ -309,10 +310,19 @@ class App:
             flush_logs(1.0)  # 退出前尽量把已排队日志落盘
         except Exception:
             pass
+        for hook in list(self._exit_hooks):
+            try:
+                hook()
+            except Exception:
+                pass  # 一个退出回调出错不能挡住关窗
         try:
             self.root.destroy()
         except tk.TclError:
             pass
+
+    def add_exit_hook(self, hook) -> None:
+        # 登记主窗口退出前（销毁之前）要执行的回调，例如写更新完成标记
+        self._exit_hooks.append(hook)
 
     # ── Controllers delegate menu/settings/build ─────────────────────
     def _build_menu(self) -> None:
