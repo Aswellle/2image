@@ -613,10 +613,18 @@ class PromptWizard(tk.Toplevel):
         kw_ent.bind("<Return>", lambda e: self._generate_param())
         kw_ent.bind("<FocusIn>", lambda _: kf.config(highlightbackground=C["entry"]), add="+")
         kw_ent.bind("<FocusOut>", lambda _: kf.config(highlightbackground=C["ok"]), add="+")
-        # 示例提示
-        tk.Label(
-            parent, text=_("wizard_example_keywords"), font=F["body_i"], bg=C["bg"], fg=C["guide"], anchor="w"
-        ).pack(fill="x", padx=PX, pady=(5, 0))
+        # 示例提示：随窗口宽度折行；不折行时长文案在窄窗口或更宽字体下会被裁切
+        example_hint = tk.Label(
+            parent,
+            text=_("wizard_example_keywords"),
+            font=F["body_i"],
+            bg=C["bg"],
+            fg=C["guide"],
+            anchor="w",
+            justify="left",
+        )
+        example_hint.pack(fill="x", padx=PX, pady=(5, 0))
+        bind_wraplength(parent, [example_hint], padx_total=PX * 2)
 
         self._hdivider(parent, PX)
 
