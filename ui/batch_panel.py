@@ -14,6 +14,7 @@ Fix-4: 查看对比后点「返回」清空面板 / 无法再次生成变体
 
 import io
 import inspect
+import os
 import threading
 import tkinter as tk
 from PIL import Image, ImageTk
@@ -35,15 +36,25 @@ COLS = 3
 ROWS = 2
 
 
-def _remove_variant_file(path: str) -> None:
-    # 删除未被保留的变体文件。走 safe_delete_file()：路径必须落在受管图片
+def _same_file(a: str | None, b: str | None) -> bool:
+    if not a or not b:
+        return False
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _remove_variant_file(path: str) -> bool:
+    # 清理未被保留的变体文件。走 safe_delete_file()：路径必须落在受管图片
     # 目录内才删除，不能绕过路径穿越/符号链接防护；越界或已被移除时静默。
+    #
+    # 只进回收站：变体文件不在历史里，用户从没有逐张确认过要删它。回收站
+    # 收不了（该盘禁用了回收站、超出容量上限、用户在「永久删除」确认框里
+    # 选了否）时文件留在原处，返回 False，由调用方在日志里给出位置。
     from data.file_ownership import safe_delete_file
 
     try:
-        safe_delete_file(path)
+        return safe_delete_file(path, allow_permanent=False)
     except (ValueError, OSError):
-        pass
+        return False
 
 
 class _Cell:
@@ -282,6 +293,7 @@ class BatchPanel(tk.Frame):
         self._cmp_b = None
         self._cmp_mode = False
         self._on_keep = None
+        self._viewed_variant_paths: set[str] = set()  # 因正在预览而暂缓清理的变体文件
 
         # 这两个引用在 _build 中赋值，用于 show/hide compare 切换
         self._ctrl = None
@@ -577,7 +589,8 @@ class BatchPanel(tk.Frame):
                 )
                 if gen != self._batch_gen:
                     # 批次在生成期间被重置：这张图不会再进界面，不留成孤儿文件
-                    _remove_variant_file(path)
+                    if not _remove_variant_file(path) and os.path.exists(path):
+                        log_fn(f"⚠ 批次已重置后晚到的变体文件未能移入回收站，保留在: {path}")
                     return
                 self.after(0, lambda c=cell, d=data, p=path, u=used, g=gen: self._on_cell_done(c, d, p, u, g))
             except GenerationCancelled:
@@ -640,12 +653,24 @@ class BatchPanel(tk.Frame):
     def _drop_unkept_variants(self):
         # 清掉「已生成但既没保留也没丢弃」的变体文件。保留是变体入库的唯一
         # 路径，这类文件不在历史库里；格子一被重置用户就再也看不到它们，
-        # 留在磁盘上只会一直占空间（Windows 上进回收站，仍可找回）。
+        # 留在磁盘上只会一直占空间（进回收站，仍可找回）。
+        viewing = getattr(self.app, "cur_path", None)
+        # 上一轮因为正在预览而留下的文件：预览已经换到别的图，现在清理
+        for path in list(self._viewed_variant_paths):
+            if not _same_file(path, viewing):
+                self._viewed_variant_paths.discard(path)
+                self._remove_variant_file_async(path, None)
         stale = [cell for cell in self._cells if cell.state == "done" and cell.path]
+        dropped = 0
         for cell in stale:
-            self._discard_cell(cell)
-        if len(stale) > 1:
-            self.app._log(f"🧹 清理 {len(stale)} 个未保留的变体文件")
+            if _same_file(cell.path, viewing):
+                self._defer_viewed_variant(cell.path, cell.idx + 1)
+                cell.path = None
+            else:
+                self._discard_cell(cell)
+                dropped += 1
+        if dropped > 1:
+            self.app._log(f"🧹 清理 {dropped} 个未保留的变体文件")
 
     # ── 保留 / 丢弃 ──────────────────────────────────────────
     # 保留变体到历史记录；返回是否成功。
@@ -709,8 +734,29 @@ class BatchPanel(tk.Frame):
         # 修复 #8：后台线程删除文件，避免主线程同步 I/O 阻塞
         if cell.path:
             path, cell.path = cell.path, None
-            threading.Thread(target=_remove_variant_file, args=(path,), daemon=True).start()
+            if _same_file(path, getattr(self.app, "cur_path", None)):
+                self._defer_viewed_variant(path, cell.idx + 1)
+            else:
+                threading.Thread(target=self._remove_variant_file_async, args=(path, cell.idx + 1), daemon=True).start()
         self.app._log(f"✕ 丢弃变体 #{cell.idx + 1}")
+
+    def _defer_viewed_variant(self, path: str, cell_no: int) -> None:
+        # 用户正在预览这张未保留的变体：文件先留着。预览、另存、把它设为
+        # 图生图参考图都还要用这个文件；从预览底下把它删掉，界面就会显示
+        # 一张已经不存在的图。等预览换到别的图之后，下一次开始 / 重置批次
+        # 时再清理（见 _drop_unkept_variants）。
+        self._viewed_variant_paths.add(path)
+        self.app._log(f"👁 变体 #{cell_no} 正在预览，文件暂不清理；预览换到其他图片后，下次生成变体时清理")
+
+    def _remove_variant_file_async(self, path: str, cell_no: int | None) -> None:
+        # 后台线程里把变体文件移入回收站；移不进去时文件留在原处，记一行
+        # 日志。App._log 自己会把界面更新转回主线程，工作线程可以直接调用。
+        if _remove_variant_file(path) or not os.path.exists(path):
+            return
+        if cell_no:
+            self.app._log(f"⚠ 变体 #{cell_no} 的文件未能移入回收站，保留在原处: {path}")
+        else:
+            self.app._log(f"⚠ 晚到的变体文件未能移入回收站，保留在原处: {path}")
 
     def _keep_all(self):
         for cell in self._cells[: self._n]:
