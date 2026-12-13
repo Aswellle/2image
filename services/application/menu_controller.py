@@ -114,7 +114,7 @@ class MenuController:
             label="  ·  " + _("link_openrouter"), command=self._open_url("https://openrouter.ai/keys")
         )
         m_free_links.add_command(
-            label="  ·  " + _("link_modelslab"), command=self._open_url("https://modelslab.com/dashboard/api")
+            label="  ·  " + _("link_modelslab"), command=self._open_url("https://modelslab.com/dashboard/api-keys")
         )
         m_free_links.add_command(label="  ·  " + _("link_segmind"), command=self._open_url("https://www.segmind.com/"))
         m_free_links.add_command(

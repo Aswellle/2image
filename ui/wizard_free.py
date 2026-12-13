@@ -540,7 +540,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: open_url("https://www.segmind.com/dashboard", self),
+            command=lambda: open_url("https://platform.segmind.com/api-keys", self),
         ).pack(side="left", padx=(8, 0))
 
         # ══════════════════════════════════════════════════════
@@ -756,7 +756,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: open_url("https://aistudio.google.com/apikey", self),
+            command=lambda: open_url("https://aistudio.google.com/app/apikey", self),
         ).pack(side="left")
         tk.Button(
             gm_btns,
@@ -768,7 +768,7 @@ class ConfigWizard(tk.Toplevel):
             padx=12,
             pady=5,
             cursor="hand2",
-            command=lambda: open_url("https://aistudio.google.com/apikey", self),
+            command=lambda: open_url("https://aistudio.google.com/app/apikey", self),
         ).pack(side="left", padx=(8, 0))
         self._hint(inner, _("wz_gm_hint"), PX)
         gm_mrow = tk.Frame(inner, bg=C["bg"])

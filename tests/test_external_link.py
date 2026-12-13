@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -79,3 +80,23 @@ def test_links_are_only_opened_through_the_shared_helper():
                 ):
                     callers.append(path.relative_to(ROOT).as_posix())
     assert callers == ["ui/external_link.py"], callers
+
+
+def _link_targets(path: Path) -> set[str]:
+    """一个源文件里出现的全部网址（去掉末尾斜杠后比较）。"""
+    return {url.rstrip("/") for url in re.findall(r'"(https?://[^"]+)"', path.read_text(encoding="utf-8"))}
+
+
+def test_menu_registration_links_agree_with_the_wizards():
+    """菜单里的注册链接与向导里的按钮指向同一页面。
+
+    两处各写一份地址，曾经一处更新、另一处还是旧路径：菜单与向导给用户
+    的是两个不同的 Gemini 密钥页，菜单里的 ModelsLab 链接则已经 404。
+    """
+    menu = _link_targets(ROOT / "services/application/menu_controller.py")
+    wizards = set()
+    for name in ("wizard_free.py", "wizard_paid.py"):
+        wizards |= _link_targets(ROOT / "ui" / name)
+
+    assert len(menu) >= 10, "没有解析到菜单里的链接"
+    assert sorted(menu - wizards) == [], sorted(menu - wizards)
