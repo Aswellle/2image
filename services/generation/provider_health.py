@@ -43,6 +43,15 @@ class ProviderHealth:
     COOLDOWN_SECONDS: float = field(default=30.0, init=False)
     HALF_OPEN_MAX: int = field(default=1, init=False)
     _half_open_probes: int = field(default=0, init=False)
+    # 名额持有者（线程 ident）：HALF_OPEN_MAX 恒为 1，至多一个持有者
+    _probe_owner: int | None = field(default=None, init=False)
+
+    def _state_locked(self) -> str:
+        """当前状态（须已持锁）：OPEN 的冷却期满即转入 HALF_OPEN。"""
+        if self._state == HealthState.OPEN and self.cooldown_until:
+            if time.monotonic() >= self.cooldown_until:
+                self._state = HealthState.HALF_OPEN
+        return self._state
 
     def record_success(self, latency_ms: float = 0.0) -> None:
         with self._lock:
@@ -60,6 +69,7 @@ class ProviderHealth:
                 self._state = HealthState.HEALTHY
                 self.cooldown_until = None
                 self._half_open_probes = 0
+                self._probe_owner = None
 
     def record_failure(self, error_code: str | None = None) -> None:
         with self._lock:
@@ -73,6 +83,7 @@ class ProviderHealth:
                 self._state = HealthState.OPEN
                 self.cooldown_until = time.monotonic() + self.COOLDOWN_SECONDS
                 self._half_open_probes = 0
+                self._probe_owner = None
             if self.consecutive_failures >= self.OPEN_THRESHOLD:
                 self._state = HealthState.OPEN
                 self.cooldown_until = time.monotonic() + self.COOLDOWN_SECONDS
@@ -82,46 +93,51 @@ class ProviderHealth:
     @property
     def state(self) -> str:
         with self._lock:
-            # Check if cooldown expired for OPEN state
-            if self._state == HealthState.OPEN and self.cooldown_until:
-                if time.monotonic() >= self.cooldown_until:
-                    self._state = HealthState.HALF_OPEN
-            return self._state
+            return self._state_locked()
 
     @property
     def is_available(self) -> bool:
         """Can this provider be tried? HALF_OPEN 只放行单个探针。
 
-        注意：本查询带副作用——HALF_OPEN 下放行即占用探针名额。占用的
-        调用方必须以 record_success / record_failure 结算；没有产生成败
-        结论就退出的路径（取消、截止时间到点）要调用 release_probe()。
+        注意：本查询带副作用——HALF_OPEN 下放行即占用探针名额，占用者
+        是调用它的线程。占用的调用方必须以 record_success / record_failure
+        结算；没有产生成败结论就退出的路径（取消、截止时间到点）要调用
+        release_probe()。读状态与占名额在同一次持锁内完成：两步之间如果
+        别的请求把接口重新熔断，名额会被占在 OPEN 状态上，之后再也还不掉。
         """
-        state = self.state
-        if state == HealthState.HALF_OPEN:
-            with self._lock:
+        with self._lock:
+            state = self._state_locked()
+            if state == HealthState.HALF_OPEN:
                 if self._half_open_probes >= self.HALF_OPEN_MAX:
                     return False  # 已有并发探针，其余调用者继续等待
                 self._half_open_probes += 1
+                self._probe_owner = threading.get_ident()
                 return True
-        return state in (HealthState.HEALTHY, HealthState.DEGRADED)
+            return state in (HealthState.HEALTHY, HealthState.DEGRADED)
 
     def release_probe(self) -> None:
         """归还 is_available 占用的 HALF_OPEN 探针名额。
 
+        名额只能由占用它的线程归还。接口还健康时获准进入的请求同样会在
+        退出时走到这里——它并没有占用名额，不能替正在探测的那个请求把
+        名额还掉，否则 HALF_OPEN 会同时放进两个探针。状态已离开 HALF_OPEN
+        （并发请求已结算）时为空操作。
+
         HALF_OPEN 没有超时出口：名额不归还，该接口在本次会话内就一直
-        被跳过。状态已离开 HALF_OPEN（并发请求已结算）时为空操作。
+        被跳过。
         """
         with self._lock:
-            if self._state == HealthState.HALF_OPEN and self._half_open_probes > 0:
+            if self._state == HealthState.HALF_OPEN and self._probe_owner == threading.get_ident():
                 self._half_open_probes -= 1
+                self._probe_owner = None
 
     def would_be_available(self) -> bool:
         """纯查询：此刻能否发起调用，不占用探针名额。"""
-        state = self.state
-        if state == HealthState.HALF_OPEN:
-            with self._lock:
+        with self._lock:
+            state = self._state_locked()
+            if state == HealthState.HALF_OPEN:
                 return self._half_open_probes < self.HALF_OPEN_MAX
-        return state in (HealthState.HEALTHY, HealthState.DEGRADED)
+            return state in (HealthState.HEALTHY, HealthState.DEGRADED)
 
     @property
     def success_rate(self) -> float:

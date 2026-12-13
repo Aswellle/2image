@@ -7,6 +7,7 @@ HALF_OPEN 又没有超时出口——一次取消就会让该接口整段会话�
 
 from __future__ import annotations
 
+import threading
 import time
 from unittest.mock import patch
 
@@ -15,7 +16,7 @@ import pytest
 from config.i18n import _
 from services.generation.errors import GenerationCancelled, ProviderAuthError, ProviderTransientError
 from services.generation.orchestrator import GenerationOrchestrator
-from services.generation.provider_health import HealthRegistry, HealthState, get_health_registry
+from services.generation.provider_health import HealthRegistry, HealthState, ProviderHealth, get_health_registry
 from services.generation.retry_policy import RetryPolicy
 from services.providers import display_name_for
 
@@ -195,3 +196,160 @@ def test_health_registry_available_ids_filters_open():
     for _ in range(h.OPEN_THRESHOLD):
         h.record_failure("transient")
     assert reg.available_ids() == ["ok"]
+
+
+# ── 名额归属：只能由占用它的线程归还 ──────────────────────────
+
+
+def _run_in_thread(target):
+    outcome = {}
+
+    def run():
+        try:
+            outcome["result"] = target()
+        except BaseException as exc:  # noqa: BLE001 - 回传给主线程断言
+            outcome["error"] = exc
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return thread, outcome
+
+
+def _trip(health):
+    """把接口推到 OPEN；冷却极短，随后进入 HALF_OPEN。"""
+    for _ in range(health.OPEN_THRESHOLD):
+        health.record_failure("transient")
+    assert health.state == HealthState.OPEN
+    time.sleep(0.03)
+    assert health.state == HealthState.HALF_OPEN
+
+
+def test_a_request_admitted_while_healthy_cannot_free_the_probe_slot():
+    """接口还健康时进来的请求，中途退出时不能替正在探测的请求归还名额。"""
+    pid = "owner_probe"
+    reg = HealthRegistry()
+    health = reg.get(pid)
+    health.COOLDOWN_SECONDS = 0.01
+    admitted = threading.Event()
+    let_old_exit = threading.Event()
+    probing = threading.Event()
+    let_probe_finish = threading.Event()
+
+    def old_request(prompt, w, h, seed, cfg, log):
+        admitted.set()
+        let_old_exit.wait(5)
+        raise GenerationCancelled("user cancel")  # 没有成败结论
+
+    def probe(prompt, w, h, seed, cfg, log):
+        probing.set()
+        let_probe_finish.wait(5)
+        return b"img", "Probe"
+
+    def run(fn):
+        orch = GenerationOrchestrator({pid: fn}, retry_policy=RetryPolicy(max_attempts=1))
+        return orch.run("a cat", 64, 64, 1, {}, provider_order=[pid])
+
+    with patch("services.generation.orchestrator.get_health_registry", return_value=reg):
+        old_thread, old = _run_in_thread(lambda: run(old_request))
+        assert admitted.wait(5)
+        _trip(health)
+        probe_thread, probe_outcome = _run_in_thread(lambda: run(probe))
+        assert probing.wait(5)
+
+        let_old_exit.set()
+        old_thread.join(5)
+        assert old["result"].cancelled is True  # 旧请求已退出，走过了「归还名额」
+        try:
+            assert health.would_be_available() is False, "旧请求把别人的探针名额还掉了"
+            assert health.is_available is False, "HALF_OPEN 同时放进了两个探针"
+        finally:
+            let_probe_finish.set()
+            probe_thread.join(5)
+
+    assert probe_outcome["result"].image_bytes == b"img"
+    assert health.state == HealthState.HEALTHY
+
+
+def test_release_probe_from_a_thread_that_holds_nothing_is_noop():
+    health = HealthRegistry().get("owner_release")
+    health.COOLDOWN_SECONDS = 0.01
+    _trip(health)
+    taken = threading.Event()
+    let_holder_release = threading.Event()
+
+    def holder():
+        assert health.is_available is True
+        taken.set()
+        let_holder_release.wait(5)
+        health.release_probe()  # 没有成败结论：占用者自己归还
+
+    thread, outcome = _run_in_thread(holder)
+    assert taken.wait(5)
+    try:
+        health.release_probe()  # 主线程没有占用名额
+        assert health.would_be_available() is False
+    finally:
+        let_holder_release.set()
+        thread.join(5)
+
+    assert "error" not in outcome
+    assert health.would_be_available() is True
+
+
+def test_a_verdict_landing_between_state_read_and_take_cannot_strand_the_slot():
+    """读到 HALF_OPEN 与占用名额之间，别的请求的失败把接口重新熔断：
+    名额不能被占在 OPEN 状态上——HALF_OPEN 没有超时出口，那样冷却期满
+    之后接口永远探测不了。"""
+
+    class _ReopenedWhileChecking(ProviderHealth):
+        armed = False
+        fired = False
+
+        @property
+        def state(self):
+            current = super().state
+            if self.armed and current == HealthState.HALF_OPEN and not self.fired:
+                self.fired = True
+                self.record_failure("transient")  # 并发请求的失败结论
+            return current
+
+    health = _ReopenedWhileChecking("owner_race")
+    health.COOLDOWN_SECONDS = 0.01
+    _trip(health)
+
+    health.armed = True
+    granted = health.is_available
+    health.armed = False
+    assert granted is True
+    health.release_probe()
+    time.sleep(0.03)
+
+    assert health.state == HealthState.HALF_OPEN
+    assert health.would_be_available() is True, "名额被占在了 OPEN 状态上，之后还不掉"
+
+
+def test_concurrent_verdicts_and_releases_never_leave_a_stale_slot():
+    """并发下的不变量：熔断 → 冷却期满之后，接口必须还能被探测。"""
+    health = HealthRegistry().get("owner_churn")
+    health.COOLDOWN_SECONDS = 0.0
+    stop = threading.Event()
+
+    def churn():
+        while not stop.is_set():
+            if health.is_available:
+                health.release_probe()
+            health.record_failure("transient")
+
+    threads = [threading.Thread(target=churn, daemon=True) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    time.sleep(0.3)
+    stop.set()
+    for thread in threads:
+        thread.join(5)
+
+    for _ in range(health.OPEN_THRESHOLD):
+        health.record_failure("transient")
+    time.sleep(0.05)
+    assert health.state == HealthState.HALF_OPEN
+    assert health.would_be_available() is True
