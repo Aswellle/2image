@@ -2526,8 +2526,8 @@ STRINGS = {
         "en": "🎯  Topic Keywords (Required)",
     },
     "wizard_example_keywords": {
-        "zh-CN": "  示例：东亚少女  海边咖啡馆  黄昏  白色长裙",
-        "en": "  Example: East Asian girl, seaside café, dusk, white dress",
+        "zh-CN": "  示例：雪山湖泊  晨雾松林  日出  广角风光",
+        "en": "  Example: alpine lake, misty pine forest, sunrise, wide-angle landscape",
     },
     "wizard_label_dimensions": {
         "zh-CN": "🎛  可选维度参数",
