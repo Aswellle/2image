@@ -356,6 +356,39 @@ def bind_follower_wrap(parent: "tk.Widget", follower: "tk.Label", leaders: list,
     _apply()
 
 
+def bind_stack_when_tight(parent: "tk.Widget", leader: "tk.Label", follower: "tk.Label", extra: int = 8):
+    """Two labels share a row while they fit; otherwise the follower drops to its own line.
+
+    Wrapping cannot save a label once the row is narrower than its longest word,
+    and a short label such as "16:9 landscape" reads badly when broken in the
+    middle. Both labels keep ``parent`` as their Tk parent, so bindings on the
+    parent and its children are unaffected. ``leader`` goes left and ``follower``
+    right in the shared row; stacked, both lines take the full width (follower
+    right-aligned). The caller packs them for the shared row first.
+    """
+
+    mode = ["row"]
+
+    def _apply(_event=None):
+        width = _event.width if getattr(_event, "width", 0) else parent.winfo_width()
+        if width <= 1:
+            return
+        wanted = "stacked" if leader.winfo_reqwidth() + follower.winfo_reqwidth() + extra > width else "row"
+        if wanted == mode[0]:
+            return
+        mode[0] = wanted
+        leader.pack_forget()
+        follower.pack_forget()
+        if wanted == "stacked":
+            leader.pack(side="top", anchor="w")
+            follower.pack(side="top", anchor="e")
+        else:
+            leader.pack(side="left")
+            follower.pack(side="right")
+
+    parent.bind("<Configure>", _apply, add="+")
+
+
 def wheel_steps(acc: list[float], delta: float) -> int:
     """Convert one wheel event into whole scroll steps, carrying the remainder.
 

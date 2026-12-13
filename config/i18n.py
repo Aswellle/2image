@@ -260,8 +260,9 @@ STRINGS = {
         "en": "📁  Show in Folder",
     },
     "prompt_more_controls": {
-        "zh-CN": "更多精细控制（细节/构图/光影/镜头/画质）",
-        "en": "More fine controls (detail/composition/lighting/camera/quality)",
+        # 两行写法：按钮文字不会自动换行，一行放不下时后半截被截掉
+        "zh-CN": "更多精细控制\n（细节/构图/光影/镜头/画质）",
+        "en": "More fine controls\n(detail/composition/lighting/camera/quality)",
     },
     # ── 标签页 ──────────────────────────────────────────────
     "tab_preview": {

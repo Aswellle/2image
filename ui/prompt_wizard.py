@@ -41,7 +41,7 @@ from services.prompt_assistant import (
 )
 from config.ui_geometry import fit_to_workarea, scaled
 from ui.button_states import set_enabled
-from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.components import bind_stack_when_tight, bind_wraplength, wheel_steps
 from ui.components.flow_bar import FlowBar
 from ui.wizard_llm import LLMWizard
 
@@ -663,6 +663,7 @@ class PromptWizard(tk.Toplevel):
             bd=0,
             cursor="hand2",
             anchor="w",
+            justify="left",
             command=self._toggle_advanced_dims,
         )
         self._adv_toggle.pack(fill="x", pady=(4, 0))
@@ -842,15 +843,16 @@ class PromptWizard(tk.Toplevel):
 
                 top = tk.Frame(card, bg=C["card"])
                 top.pack(fill="x", padx=10, pady=(8, 2))
-                # 英文文案更长：尺寸提示在行内折行，描述与建议随卡片宽度折行，
-                # 否则后半截被卡片右缘裁掉
+                # 名称与尺寸提示同行放得下就同行；放不下时（英文、字体更宽的
+                # 机器、最小窗口）尺寸提示另起一行，而不是在行内被压窄或在单词
+                # 中间折断
                 name_lbl = tk.Label(top, text=t["name"], font=F["btn"], bg=C["card"], fg=C["text"])
                 name_lbl.pack(side="left")
                 size_lbl = tk.Label(
                     top, text=t["size_hint"], font=F["small_b"], bg=C["card"], fg=C["gold"], justify="right"
                 )
                 size_lbl.pack(side="right")
-                bind_follower_wrap(top, size_lbl, [name_lbl], extra=8)
+                bind_stack_when_tight(top, name_lbl, size_lbl)
                 desc_lbl = tk.Label(
                     card, text=t["desc"], font=F["body"], bg=C["card"], fg=C["sub"], anchor="w", justify="left"
                 )

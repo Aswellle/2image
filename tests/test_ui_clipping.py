@@ -11,6 +11,7 @@ Tk 的 pack / grid 在容器比内容小的时候会把后放进去的控件压�
 from __future__ import annotations
 
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import ttk
 
 import pytest
@@ -165,6 +166,56 @@ def test_no_text_is_cut_off_when_the_window_is_narrow(app, lang):
             narrow += _shrunk(wizard, width=True, height=False)
             min_w, min_h = wizard.minsize()
             wizard.geometry(f"{min_w}x{min_h}")
+            _pump(root)
+            narrow += _shrunk(wizard, width=True, height=False)
+    finally:
+        if getattr(real, "_prompt_wizard", None) is not None:
+            _close(real._prompt_wizard)
+            real._prompt_wizard = None
+        set_language("zh-CN")
+    assert narrow == [], narrow
+
+
+def _widen_font(widget, factor: float) -> None:
+    """Give one widget a copy of its font with the point size scaled by ``factor``."""
+    spec = widget.cget("font")
+    if isinstance(spec, tuple):
+        family, size, *rest = spec
+        widget.config(font=(family, int(size * factor), *rest))
+        return
+    widened = tkfont.Font(font=spec).copy()
+    widened.config(size=int(widened.actual("size") * factor))
+    widget.config(font=widened)
+
+
+def test_prompt_wizard_text_survives_fonts_that_are_twenty_percent_wider(app):
+    """字体比本机宽两成时，最小窗口下也不能有文字被压窄。
+
+    CI 的 Windows Server 上没有微软雅黑，由系统字体顶替，粗体的模板名称
+    相对更宽：本机刚好放得下的「更多精细控制」按钮与模板名称 / 尺寸提示
+    同行布局，在那里被挤出几十像素。
+    """
+    set_language("en")
+    real, _cfg_backup = app
+    root = real.root
+    try:
+        real._open_prompt_wizard()
+        wizard = real._prompt_wizard
+        _pump(root)
+        targets = [wizard._adv_toggle]
+        wizard._show_tmpl_tab()
+        _pump(root)
+        for card, _cat_color in wizard._tmpl_cards.values():
+            head = card.winfo_children()[0]
+            targets += head.winfo_children()[:2]  # 模板名称、尺寸提示
+        assert len(targets) > 10, "没有找到模板卡片的标题行"
+        for widget in targets:
+            _widen_font(widget, 1.2)
+        min_w, min_h = wizard.minsize()
+        wizard.geometry(f"{min_w}x{min_h}")
+        narrow = []
+        for show_tab in (wizard._show_param_tab, wizard._show_tmpl_tab):
+            show_tab()
             _pump(root)
             narrow += _shrunk(wizard, width=True, height=False)
     finally:
