@@ -132,3 +132,19 @@ def test_registered_bindings_still_exist():
     """登记表不积灰：模块删掉或改成调用时取值后，表里的对应条目要一并删掉。"""
     stale = sorted(binding for binding in _HANDLED if binding not in _import_time_bindings())
     assert stale == [], stale
+
+
+def test_import_time_code_does_not_use_the_app_log_channel():
+    """导入期就会执行的代码不能直接调 log_to_file。
+
+    用例的夹具在导入与收集阶段还没运行，此时 log_to_file 写的是用户真实的
+    debug.log（接口模块有语法错误、注册表加载失败时就会写进去）。这类代码
+    走标准库 logging：应用启动时装的桥接会把它并入调试日志。
+    """
+    registry = ast.parse((ROOT / "services" / "providers" / "__init__.py").read_text(encoding="utf-8"))
+    used = [
+        node.lineno
+        for node in ast.walk(registry)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "log_to_file"
+    ]
+    assert used == [], f"services/providers/__init__.py 在导入期调用了 log_to_file：第 {used} 行"

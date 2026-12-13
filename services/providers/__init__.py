@@ -12,10 +12,11 @@ v7 历史：
   · 各模块通过 PROVIDER_INFO 声明自身元信息
 """
 
-import pkgutil
 import importlib
+import logging
+import pkgutil
 
-from services.logger import log_to_file
+_logger = logging.getLogger(__name__)
 
 FREE_PROVIDERS: dict[str, callable] = {}
 PAID_PROVIDERS: dict[str, callable] = {}
@@ -81,7 +82,10 @@ for loader, module_name, is_pkg in pkgutil.iter_modules(__path__):
     try:
         mod = importlib.import_module(f".{module_name}", __package__)
     except Exception as e:
-        log_to_file(f"[warn] 加载 {module_name} 失败: {e}")
+        # 注册表在导入期加载，这里不能走 log_to_file：那条通道在导入时解析
+        # 的是用户真实的日志路径。标准库 logging 由应用启动时装的桥接并入
+        # 调试日志，发布版没有标准输出也不丢
+        _logger.warning("加载 %s 失败: %s", module_name, e)
         continue
 
     info = getattr(mod, "PROVIDER_INFO", None)
@@ -95,7 +99,7 @@ for loader, module_name, is_pkg in pkgutil.iter_modules(__path__):
     try_fn_name = info.get("try_fn", f"try_{module_name}")
     try_fn = getattr(mod, try_fn_name, None)
     if try_fn is None:
-        log_to_file(f"[warn] {module_name} 中未找到 {try_fn_name}")
+        _logger.warning("%s 中未找到 %s", module_name, try_fn_name)
         continue
 
     category = info.get("category", "free")
