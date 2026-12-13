@@ -681,6 +681,73 @@ def test_gate_cli_exits_non_zero_when_the_assets_are_not_ready(gate, tmp_path, m
     )
 
 
+def test_asset_gate_can_read_its_expectations_from_a_file(gate, tmp_path, monkeypatch):
+    """CI 从文件交期望清单：pwsh 把数组传给原生命令时会拆成多个参数。"""
+    local = _file(tmp_path, "update.json", b"{}")
+    expect = tmp_path / "expect.txt"
+    expect.write_text(f"# 每行 NAME=PATH\n\nupdate.json={local}\n", encoding="utf-8")
+    monkeypatch.setattr(
+        gate,
+        "fetch_release",
+        lambda repo, release_id: {"draft": True, "tag_name": "x", "assets": [_asset("update.json", b"{}")]},
+    )
+
+    assert (
+        gate.main(["assets", "--repo", "o/r", "--release-id", "1", "--tag", "v9.9.9", "--expect-file", str(expect)])
+        == 0
+    )
+
+
+def test_asset_gate_reads_bom_encoded_expectation_files(gate, tmp_path):
+    """Windows 工具写出的文本可能带 BOM：按 utf-8-sig 读，不能被它绊倒。"""
+    local = _file(tmp_path, "update.json", b"{}")
+    expect = tmp_path / "expect.txt"
+    expect.write_bytes(b"\xef\xbb\xbf" + f"update.json={local}\n".encode("utf-8"))
+
+    expected = gate._parse_expect_file(str(expect))
+
+    assert expected == {"update.json": local}
+
+
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        ("", "no assets given"),
+        ("not-a-pair\n", "NAME=PATH"),
+        ("missing.bin=nowhere.bin\n", "local file not found"),
+    ],
+)
+def test_a_bad_expectation_file_is_an_error(gate, tmp_path, content, message):
+    expect = tmp_path / "expect.txt"
+    expect.write_text(content, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        gate._collect_expected([], str(expect))
+
+
+def test_a_missing_expectation_file_is_an_error(gate, tmp_path):
+    with pytest.raises(ValueError, match="cannot read"):
+        gate._collect_expected([], str(tmp_path / "nowhere.txt"))
+
+
+def test_expect_and_expect_file_must_agree(gate, tmp_path):
+    first = _file(tmp_path, "first.bin", b"a")
+    second = _file(tmp_path, "second.bin", b"b")
+    expect = tmp_path / "expect.txt"
+    expect.write_text(f"same.bin={second}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="disagree"):
+        gate._collect_expected([f"same.bin={first}"], str(expect))
+
+
+def test_the_asset_check_hands_its_expectations_over_in_a_file():
+    """不要用 --expect $array：pwsh 会把数组拆开，argparse 只吃下第一个。"""
+    block = _step_block(_workflow(), _CHECK)
+
+    assert "--expect-file $expectFile" in block
+    assert "--expect $expect" not in block
+
+
 def test_gate_cli_exits_non_zero_when_publishing_fails(gate, monkeypatch):
     def _gh(*args, stdin=""):
         raise RuntimeError("gh api failed (403): Resource not accessible")

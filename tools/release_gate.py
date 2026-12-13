@@ -4,6 +4,9 @@ tools/release_gate.py — 发布前后的三道闸门（CI 发版 job 使用）
 ──────────────────────────────────────────────────────
   assets    核对版本上的资产：每个必需文件都已上传、状态为 uploaded、
             大小与本地文件一致；GitHub 给出了 digest 时再比对 SHA-256。
+            期望清单用 --expect 重复给出，或写进 --expect-file（每行
+            NAME=PATH）。CI 用文件：pwsh 会把数组变量展开成多个参数，
+            --expect 只吃下第一个，其余变成多余的位置参数。
   publish   发布（把草稿标记为已发布）。
   published 发布后按应用内更新器的同一条通道取回 update.json 与安装包：
             清单必须通过客户端同一套校验，内容与本地构建的一致，安装包
@@ -267,8 +270,29 @@ def _parse_expect(values: list[str]) -> dict[str, Path]:
         if not local.is_file():
             raise ValueError(f"--expect: local file not found: {path}")
         expected[name.strip()] = local
+    return expected
+
+
+def _parse_expect_file(path: str) -> dict[str, Path]:
+    """NAME=PATH 每行一项；空行与 # 注释忽略。"""
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        raise ValueError(f"--expect-file: cannot read {path}: {exc}") from exc
+    lines = [line.strip() for line in text.splitlines()]
+    return _parse_expect([line for line in lines if line and not line.startswith("#")])
+
+
+def _collect_expected(values: list[str], expect_file: str) -> dict[str, Path]:
+    """合并 --expect 与 --expect-file；同名资产必须指向同一个本地文件。"""
+    expected = _parse_expect(values)
+    if expect_file:
+        for name, local in _parse_expect_file(expect_file).items():
+            if name in expected and expected[name] != local:
+                raise ValueError(f"--expect and --expect-file disagree about {name!r}")
+            expected[name] = local
     if not expected:
-        raise ValueError("--expect: no assets given")
+        raise ValueError("--expect/--expect-file: no assets given")
     return expected
 
 
@@ -279,6 +303,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default="", help="owner/name (gh api path; required for assets and publish)")
     parser.add_argument("--release-id", default="", help="release id from the upload step's output")
     parser.add_argument("--expect", action="append", default=[], metavar="NAME=PATH", help="required release asset")
+    parser.add_argument(
+        "--expect-file", default="", metavar="FILE", help="required assets, one NAME=PATH per line (# comments allowed)"
+    )
     parser.add_argument("--manifest", default="", help="built update.json to compare against (optional)")
     parser.add_argument("--manifest-url", default=MANIFEST_URL, help=argparse.SUPPRESS)
     parser.add_argument("--retries", type=int, default=RETRIES, help=argparse.SUPPRESS)
@@ -294,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         if not (args.repo and args.release_id):
             parser.error("assets requires --repo and --release-id")
         try:
-            expected = _parse_expect(args.expect)
+            expected = _collect_expected(args.expect, args.expect_file)
             problems = check_assets(fetch_release(args.repo, args.release_id), args.tag, expected)
         except (RuntimeError, ValueError, OSError) as exc:
             problems = [f"{type(exc).__name__}: {exc}"]

@@ -281,8 +281,11 @@ jobs:
             "dist/SBOM.spdx.json",
             "dist/build-metadata.json"
           ) + @(Get-ChildItem installer/Output/*.exe | ForEach-Object { $_.FullName })
-          $expect = @($files | ForEach-Object { "$([System.IO.Path]::GetFileName($_))=$_" })
-          python tools/release_gate.py assets --repo "${{ github.repository }}" --release-id "${{ steps.release_upload.outputs.id }}" --tag "${{ github.ref_name }}" --expect $expect
+          # 不把数组传给原生命令：pwsh 会把每个元素拆成独立参数，argparse
+          # 只让 --expect 吃下第一个，其余变成多余的位置参数（2.14.0 首次实测）
+          $expectFile = Join-Path $env:RUNNER_TEMP "release-expect.txt"
+          $files | ForEach-Object { "$([System.IO.Path]::GetFileName($_))=$_" } | Out-File -FilePath $expectFile -Encoding utf8
+          python tools/release_gate.py assets --repo "${{ github.repository }}" --release-id "${{ steps.release_upload.outputs.id }}" --tag "${{ github.ref_name }}" --expect-file $expectFile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish release
