@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Desktop text-to-image generation tool (文字生图工具, app name: **2image**) — a Python + Tkinter application that aggregates 23 AI image generation APIs (free, paid, and commercial tiers) into a unified local GUI. Supports batch variants, AI prompt optimization via LLM (DeepSeek V3), phrase snippet library, translation (zh→en), and full history management with SQLite backend. Runs entirely locally with no server dependencies.
+Desktop text-to-image generation tool (文字生图工具, app name: **2image**) — a Python + Tkinter application that aggregates 23 AI image generation APIs (free, paid, and commercial tiers) into a unified local GUI. Supports batch variants, AI prompt optimization via LLM (DeepSeek V3), phrase snippet library, translation (any language → English), and full history management with SQLite backend. Runs entirely locally with no server dependencies.
 
 - **Language**: Python 3.11+
 - **GUI**: tkinter + ttk (stdlib, no external GUI framework)
@@ -36,7 +36,7 @@ main.py  (entry: DPI → fonts → legacy-data migration → DB init → tk.Tk �
           │   ├── updater/          ← in-app self-update: manifest / downloader / installer / state
           │   ├── prompt_assistant.py ← AI prompt generation (DeepSeek V3)
           │   ├── phrase_library.py ← built-in + custom phrase snippets
-          │   ├── translation/      ← zh→en via MyMemory API + cache
+          │   ├── translation/      ← any language → English (MyMemory Autodetect) + cache
           │   └── logger/           ← file + UI callback logger (async_logger)
           └── ui/
               ├── sidebar.py         ← left panel: history list, search, tags
@@ -70,7 +70,7 @@ main.py  (entry: DPI → fonts → legacy-data migration → DB init → tk.Tk �
 
 **End-to-end generation flow**:
 1. Read prompt from `self.pt` Text widget, provider from dropdown, size from controls
-2. Spawn daemon thread: `has_chinese(prompt)?` → `translate_zh_to_en()` → `generate_image()` → `save_image_file()` → `add_entry()` → `root.after(0, _ok(data, path, used))`
+2. Spawn daemon thread: `needs_translation(prompt)?` → `translate_to_en()` (MyMemory `Autodetect|en`) → `generate_image()` → `save_image_file()` → `add_entry()` → `root.after(0, _ok(data, path, used))`
 3. `_ok()`: stop progress bar, set preview image, push to viewer if open, refresh history sidebar
 
 ---
@@ -372,7 +372,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |`services/updater/`|应用内自更新协议包 — `version.py` SemVer 比较与当前版本源、`manifest.py` update.json 清单校验（唯一更新通道，域名白名单）、`downloader.py` 流式下载 partial→原子改名+大小/SHA256 门禁、`installer.py` Inno 静默原位升级参数、`state.py` 更新状态机/pending 确认标记/24h 节流/备份回滚/审计日志、`errors.py` UPDATE_* 错误码|
 |`services/prompt_assistant.py`|`generate_prompt()` — calls DeepSeek V3 via SiliconFlow API; `apply_template()` — template-based prompt; `TEMPLATES` dict (~600 lines)|
 |`services/phrase_library.py`|Built-in + custom phrase management, `BUILTIN_PHRASES` (45 phrases, 7 categories)|
-|`services/translation/`|`has_chinese()`, `translate_zh_to_en()` via MyMemory API + response cache|
+|`services/translation/`|`needs_translation()` (any non-ASCII script), `translate_to_en()` via MyMemory `Autodetect|en`, 500-byte chunking, response cache|
 |`services/logger/`|`log_to_file()`, `make_log_callback()`, async logger|
 |`ui/app.py`|`App` class — main window controller, owns tk.Tk root, sidebar history, generation orchestration, tag/favorite management|
 |`ui/app_protocol.py`|`SidebarProtocol`, `MainContentProtocol` (ABC-like via `typing.Protocol`)|

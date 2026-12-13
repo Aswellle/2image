@@ -442,7 +442,7 @@ class QueuePanel(tk.Frame):
           · waiting_total 改为实时计算，进度分母始终准确（修复 #7）
         """
         from services.image_service import generate_image, save_image_file
-        from services.translation import has_chinese, translate_zh_to_en
+        from services.translation import needs_translation, translate_to_en
         from data.repository import add_entry
         from services.generation.cancellation import CancellationToken
         from services.generation.errors import GenerationCancelled
@@ -493,8 +493,8 @@ class QueuePanel(tk.Frame):
                     raise ValueError(_("err_invalid_size", size=item.size))
                 w_n, h_n = size
                 translated = prompt
-                if has_chinese(prompt):
-                    translated = translate_zh_to_en(prompt, log_cb=self.app._log, token=self._job_token)
+                if needs_translation(prompt):
+                    translated = translate_to_en(prompt, log_cb=self.app._log, token=self._job_token)
 
                 seed = random.randint(0, 2_147_483_647)
                 data, used = generate_image(

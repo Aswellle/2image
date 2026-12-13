@@ -78,7 +78,7 @@ Ships with 45 phrases across 7 categories, plus custom categories and phrases. `
 Includes a full-year heatmap, provider usage distribution, Top-10 tags, plus favorite rate, 7-day trend, generation streak, and cost estimates (history estimate + today's ledger + budget progress), with one-click export to a multi-section CSV or a 1280×900 share image.
 
 ### 🀄 Native Chinese Support
-Enter Chinese descriptions directly — the program automatically calls MyMemory to translate to English before sending to image APIs. No manual translation, no extra configuration.
+Enter descriptions in any language — Chinese, Japanese, Russian, and more — and the program asks MyMemory to detect the language and translate it to English before sending to image APIs. No manual translation, no extra configuration.
 
 ### 🔒 Fully Local Data
 All images, history, and configuration are saved on your machine (`~/2image/`). No user data is uploaded.

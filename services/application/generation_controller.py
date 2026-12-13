@@ -20,7 +20,7 @@ from services.image_service import generate_image, save_image_file
 from services.providers import IMG2IMG_PROVIDERS, display_name_for, provider_id_for
 from services.generation import scenes
 from services.generation.router import get_provider_order
-from services.translation import has_chinese, translate_zh_to_en
+from services.translation import needs_translation, translate_to_en
 
 MAX_PROMPT_CHARS = 2000
 
@@ -292,9 +292,9 @@ class GenerationController:
         try:
             # 翻译也纳入取消保护：限流等待期间取消会抛 GenerationCancelled，
             # 若在 try 之外会逃逸工作线程导致界面永久停留在“生成中”
-            if has_chinese(prompt):
+            if needs_translation(prompt):
                 self.root.after(0, lambda: self.app._st(_("status_translating"), "warn"))
-                translated = translate_zh_to_en(prompt, log_cb=self.app._log, token=token)
+                translated = translate_to_en(prompt, log_cb=self.app._log, token=token)
                 # 只更新本次任务自己的参数快照：批量任务可能已替换
                 # app._batch_params，回写共享属性会串写另一任务的翻译结果。
                 if isinstance(params, dict):
@@ -411,7 +411,7 @@ class GenerationController:
         content._batch_panel.start_batch(
             n=n,
             params=self.app._batch_params,
-            translate_fn=lambda p, cfg, log_cb, token=None: translate_zh_to_en(p, log_cb=log_cb, token=token),
+            translate_fn=lambda p, cfg, log_cb, token=None: translate_to_en(p, log_cb=log_cb, token=token),
             generate_fn=generate_image,
             save_fn=save_image_file,
             log_fn=self.app._log,

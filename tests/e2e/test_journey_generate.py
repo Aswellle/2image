@@ -106,8 +106,8 @@ def test_translation_path_for_chinese_prompt(e2e, monkeypatch):
     """中文提示词走翻译通道（翻译打桩到消费方模块）后仍完成生成。"""
     import services.application.generation_controller as gc
 
-    monkeypatch.setattr(gc, "has_chinese", lambda s: True)
-    monkeypatch.setattr(gc, "translate_zh_to_en", lambda s, **kw: "translated golden retriever")
+    monkeypatch.setattr(gc, "needs_translation", lambda s: True)
+    monkeypatch.setattr(gc, "translate_to_en", lambda s, **kw: "translated golden retriever")
     e2e.install_fake_provider("pollinations")
     e2e.set_prompt("一只金毛犬在沙滩上奔跑")
     e2e.select_provider("pollinations")

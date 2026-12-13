@@ -495,7 +495,7 @@ class BatchPanel(tk.Frame):
 
         self._progress_lbl.config(text=_("batch_progress_generating", done=0, total=self._n))
 
-        from services.translation import has_chinese
+        from services.translation import needs_translation
 
         # ── 翻译：单次执行，加锁防并发重复翻译 ──────────────────
         # 所有线程共享同一个 params dict，使用 threading.Lock 保证
@@ -515,7 +515,7 @@ class BatchPanel(tk.Frame):
                 # 双重检查（持锁后再判断）
                 if params.get("translated"):
                     return params["translated"]
-                if has_chinese(prompt):
+                if needs_translation(prompt):
                     trans_kw = {"token": self._batch_token} if self._trans_accepts_token else {}
                     result = translate_fn(prompt, params["cfg"], log_fn, **trans_kw)
                     params["translated"] = result
