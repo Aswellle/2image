@@ -5,6 +5,7 @@
 · Inno 安装包构建：临时 .iss 脚本在编译结束后清理
 · 发版版本一致性校验：tag 与 version.json 不一致时返回非零
 · CI 工作流：带写权限的发版 job 里，第三方 action 固定到具体提交
+· 发布顺序：草稿传齐资产并核对之后才发布，发布后按应用内更新器的通道复核
 """
 
 from __future__ import annotations
@@ -263,3 +264,450 @@ def test_workflow_checks_every_native_command_in_multi_command_steps():
         line = next(text for text in workflow.splitlines() if f"python tools/{script}" in text)
         followup = workflow.splitlines()[workflow.splitlines().index(line) + 1]
         assert "$LASTEXITCODE" in followup, f"{script} 的退出码没有被检查"
+
+
+# ── 发布顺序：先传齐资产，核对后再发布 ────────────────────────
+
+_UPLOAD = "Upload release assets to a draft"
+_CHECK = "Check release assets before publishing"
+_PUBLISH = "Publish release"
+_VERIFY = "Verify the published update channel"
+
+
+def _workflow() -> str:
+    return (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+
+
+def _step_names(workflow: str) -> list[str]:
+    return re.findall(r"^      - name: (.+)$", workflow, flags=re.MULTILINE)
+
+
+def _step_block(workflow: str, name: str) -> str:
+    start = workflow.index(f"      - name: {name}")
+    following = workflow.find("\n      - name: ", start + 1)
+    return workflow[start:] if following == -1 else workflow[start:following]
+
+
+def test_release_is_published_only_after_its_assets_are_uploaded_and_checked():
+    names = _step_names(_workflow())
+
+    assert names.index(_UPLOAD) < names.index(_CHECK) < names.index(_PUBLISH) < names.index(_VERIFY)
+
+
+def test_release_upload_stays_a_draft_and_never_replaces_published_assets():
+    """发布由后面的步骤显式完成；重跑已发布的 tag 不能就地替换资产。"""
+    block = _step_block(_workflow(), _UPLOAD)
+
+    assert re.search(r"^\s+draft: true$", block, flags=re.MULTILINE)
+    assert re.search(r"^\s+fail_on_unmatched_files: true$", block, flags=re.MULTILINE)
+    assert re.search(r"^\s+overwrite_files: false$", block, flags=re.MULTILINE)
+
+
+def test_the_asset_check_reads_the_id_of_the_upload_step():
+    """草稿还不能按 tag 查到：资产核对与发布都按上传步骤输出的 release id 定位。"""
+    for name in (_CHECK, _PUBLISH):
+        block = _step_block(_workflow(), name)
+        assert "${{ steps.release_upload.outputs.id }}" in block, name
+    assert "id: release_upload" in _step_block(_workflow(), _UPLOAD)
+
+
+def test_every_release_gate_call_checks_its_exit_code():
+    lines = _workflow().splitlines()
+    calls = [index for index, line in enumerate(lines) if "python tools/release_gate.py" in line]
+
+    assert len(calls) == 3
+    for index in calls:
+        assert "$LASTEXITCODE" in lines[index + 1]
+
+
+# ── 发版闸门脚本 ──────────────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def gate():
+    return _load("release_gate")
+
+
+def _file(tmp_path, name: str, data: bytes) -> Path:
+    path = tmp_path / name
+    path.write_bytes(data)
+    return path
+
+
+def _asset(name: str, data: bytes, **override):
+    asset = {
+        "name": name,
+        "size": len(data),
+        "state": "uploaded",
+        "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+    }
+    asset.update(override)
+    return asset
+
+
+def test_asset_gate_accepts_a_complete_matching_upload(gate, tmp_path):
+    local = _file(tmp_path, "update.json", b"{}")
+    release = {"draft": True, "tag_name": "untagged-abc", "assets": [_asset("update.json", b"{}")]}
+
+    assert gate.check_assets(release, "v9.9.9", {"update.json": local}) == []
+
+
+def test_asset_gate_reports_each_way_an_upload_can_be_wrong(gate, tmp_path):
+    good = _file(tmp_path, "good.bin", b"good")
+    corrupted = _file(tmp_path, "corrupted.bin", b"corrupt!")  # 8 字节，传上去的却只有 7 字节
+    uploading = _file(tmp_path, "uploading.bin", b"0123456789")
+    never = _file(tmp_path, "never.bin", b"x")
+    release = {
+        "draft": True,
+        "tag_name": "untagged-abc",
+        "assets": [
+            _asset("good.bin", b"good"),
+            _asset("corrupted.bin", b"corrupt", digest="sha256:" + hashlib.sha256(b"corrupt").hexdigest()),
+            _asset("uploading.bin", b"0123456789", state="open"),
+        ],
+    }
+
+    problems = gate.check_assets(
+        release,
+        "v9.9.9",
+        {"good.bin": good, "corrupted.bin": corrupted, "uploading.bin": uploading, "never.bin": never},
+    )
+
+    assert problems == [
+        "corrupted.bin: size on the release is 7, local file is 8",
+        "corrupted.bin: sha256 on the release is "
+        + hashlib.sha256(b"corrupt").hexdigest()[:12]
+        + "…, local file is "
+        + hashlib.sha256(b"corrupt!").hexdigest()[:12]
+        + "…",
+        "uploading.bin: upload state is 'open'",
+        "missing on the release: never.bin",
+    ]
+
+
+def test_asset_gate_falls_back_to_size_when_github_gives_no_digest(gate, tmp_path):
+    """旧资产没有 digest 字段：至少大小必须一致。"""
+    local = _file(tmp_path, "old.bin", b"same")
+    release = {
+        "draft": True,
+        "tag_name": "untagged-abc",
+        "assets": [{"name": "old.bin", "size": 4, "state": "uploaded"}],
+    }
+
+    assert gate.check_assets(release, "v9.9.9", {"old.bin": local}) == []
+
+
+def test_asset_gate_checks_the_tag_of_an_already_published_release(gate, tmp_path):
+    """重跑已发布的 tag：release id 必须就是这个 tag 的那个版本。"""
+    local = _file(tmp_path, "a.bin", b"a")
+    expected = {"a.bin": local}
+
+    other = {"draft": False, "tag_name": "v9.9.8", "assets": [_asset("a.bin", b"a")]}
+    assert gate.check_assets(other, "v9.9.9", expected) == ["release id belongs to tag 'v9.9.8', expected 'v9.9.9'"]
+
+    same = {"draft": False, "tag_name": "v9.9.9", "assets": [_asset("a.bin", b"a")]}
+    assert gate.check_assets(same, "v9.9.9", expected) == []
+
+
+def test_publish_sends_an_explicit_json_false(gate, monkeypatch):
+    calls = []
+
+    def _gh(*args, stdin=""):
+        calls.append((args, stdin))
+        return "{}"
+
+    monkeypatch.setattr(gate, "run_gh", _gh)
+
+    gate.publish_release("owner/repo", "123")
+
+    assert calls == [(("api", "-X", "PATCH", "repos/owner/repo/releases/123", "--input", "-"), '{"draft": false}')]
+
+
+def test_gate_cli_exits_non_zero_when_the_assets_are_not_ready(gate, tmp_path, monkeypatch):
+    local = _file(tmp_path, "update.json", b"{}")
+    monkeypatch.setattr(gate, "fetch_release", lambda repo, release_id: {"draft": True, "tag_name": "x", "assets": []})
+
+    assert (
+        gate.main(
+            ["assets", "--repo", "o/r", "--release-id", "1", "--tag", "v9.9.9", "--expect", f"update.json={local}"]
+        )
+        == 1
+    )
+
+    monkeypatch.setattr(
+        gate, "fetch_release", lambda repo, release_id: {"draft": True, "assets": [_asset("update.json", b"{}")]}
+    )
+
+    assert (
+        gate.main(
+            ["assets", "--repo", "o/r", "--release-id", "1", "--tag", "v9.9.9", "--expect", f"update.json={local}"]
+        )
+        == 0
+    )
+
+
+def test_gate_cli_exits_non_zero_when_publishing_fails(gate, monkeypatch):
+    def _gh(*args, stdin=""):
+        raise RuntimeError("gh api failed (403): Resource not accessible")
+
+    monkeypatch.setattr(gate, "run_gh", _gh)
+
+    assert gate.main(["publish", "--repo", "o/r", "--release-id", "1", "--tag", "v9.9.9"]) == 1
+
+
+def test_gate_cli_refuses_to_expect_a_file_that_does_not_exist(gate, tmp_path):
+    """期望清单里写错路径时必须失败，不能悄悄少核对一项。"""
+    assert (
+        gate.main(["assets", "--repo", "o/r", "--release-id", "1", "--tag", "v9.9.9", "--expect", "a.bin=nope.bin"])
+        == 1
+    )
+
+
+def _manifest(tag="v9.9.9", data=b"installer-bytes", **override):
+    payload = {
+        "schemaVersion": 1,
+        "channel": "stable",
+        "version": tag[1:],
+        "tag": tag,
+        "publishedAt": "2026-12-13T00:00:00Z",
+        "releaseUrl": f"https://github.com/Aswellle/2image/releases/tag/{tag}",
+        "releaseNotesUrl": f"https://github.com/Aswellle/2image/releases/tag/{tag}",
+        "mandatory": False,
+        "minimumSupportedVersion": "0.0.0",
+        "assets": {
+            "windows-x64-installer": {
+                "fileName": f"2image-setup-{tag}.exe",
+                "downloadUrl": f"https://github.com/Aswellle/2image/releases/download/{tag}/2image-setup-{tag}.exe",
+                "size": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(),
+            }
+        },
+    }
+    for key, value in override.items():
+        payload["assets"]["windows-x64-installer"][key] = value
+    return payload
+
+
+def _channel(manifest, installer=b"installer-bytes", missing=0):
+    """假的发布通道：清单地址返回清单，安装包地址返回字节；missing = 前几次请求 404。"""
+    import requests
+
+    calls: list[tuple[str, str]] = []
+    waits: list[float] = []
+    state = {"left": missing}
+
+    def _http_error(code, url):
+        response = requests.Response()
+        response.status_code = code
+        response.url = url
+        return requests.exceptions.HTTPError(f"HTTP {code}", response=response)
+
+    def fetch(url, *, max_bytes):
+        calls.append(("manifest", url))
+        if state["left"] > 0:
+            state["left"] -= 1
+            raise _http_error(404, url)
+        return json.dumps(manifest).encode()
+
+    def download(url, *, max_bytes):
+        calls.append(("installer", url))
+        return hashlib.sha256(installer).hexdigest(), len(installer)
+
+    return calls, waits, fetch, download
+
+
+def _published(gate, tag, channel, local=None):
+    calls, waits, fetch, download = channel
+    problems = gate.verify_published(
+        tag,
+        local,
+        manifest_url=gate.MANIFEST_URL,
+        retries=3,
+        backoff=0.0,
+        fetch=fetch,
+        download=download,
+        sleep=waits.append,
+    )
+    return problems, calls, waits
+
+
+def test_published_gate_accepts_a_channel_that_serves_the_release_as_built(gate, tmp_path):
+    manifest = _manifest()
+    local = _file(tmp_path, "update.json", json.dumps(manifest).encode())
+
+    problems, calls, waits = _published(gate, "v9.9.9", _channel(manifest), local)
+
+    assert problems == [] and waits == []
+    # 清单取自应用更新器读的那个地址，安装包按清单里给出的地址下载
+    assert calls[0] == ("manifest", gate.MANIFEST_URL)
+    assert calls[1] == ("installer", manifest["assets"]["windows-x64-installer"]["downloadUrl"])
+
+
+def test_published_gate_reads_the_same_manifest_url_the_app_uses(gate):
+    from services.updater.manifest import MANIFEST_URL
+
+    assert gate.MANIFEST_URL == MANIFEST_URL
+
+
+def test_published_gate_detects_a_manifest_that_is_not_this_release(gate):
+    problems, calls, _waits = _published(gate, "v9.9.10", _channel(_manifest("v9.9.9")))
+
+    assert problems == ["published update.json describes v9.9.9, this release is v9.9.10"]
+    assert [kind for kind, _url in calls] == ["manifest"], "「latest」还没切过来时不必再下载安装包"
+
+
+def test_published_gate_detects_a_published_manifest_that_differs_from_the_built_one(gate, tmp_path):
+    built = _manifest()
+    served = _manifest(mandatory=True)
+    local = _file(tmp_path, "update.json", json.dumps(built).encode())
+
+    problems, _calls, _waits = _published(gate, "v9.9.9", _channel(served), local)
+
+    assert problems == ["published update.json differs from the built one"]
+
+
+def test_published_gate_detects_an_installer_that_does_not_match_the_manifest(gate):
+    problems, _calls, _waits = _published(
+        gate, "v9.9.9", _channel(_manifest(data=b"good-installer"), installer=b"evil-installer")
+    )
+
+    assert problems == [
+        f"installer sha256 is {hashlib.sha256(b'evil-installer').hexdigest()[:12]}…, "
+        f"update.json says {hashlib.sha256(b'good-installer').hexdigest()[:12]}…"
+    ]
+
+
+def test_published_gate_detects_a_truncated_installer(gate):
+    problems, _calls, _waits = _published(gate, "v9.9.9", _channel(_manifest(data=b"x" * 100), installer=b"x" * 40))
+
+    assert problems == [
+        "installer size is 40, update.json says 100",
+        f"installer sha256 is {hashlib.sha256(b'x' * 40).hexdigest()[:12]}…, "
+        f"update.json says {hashlib.sha256(b'x' * 100).hexdigest()[:12]}…",
+    ]
+
+
+def test_published_gate_rejects_a_manifest_the_app_itself_would_reject(gate):
+    """清单必须过客户端同一套校验：下载地址出了白名单，应用会拒绝，闸门也要拒绝。"""
+    manifest = _manifest(downloadUrl="https://evil.example/2image-setup-v9.9.9.exe")
+
+    problems, calls, _waits = _published(gate, "v9.9.9", _channel(manifest))
+
+    assert len(problems) == 1 and problems[0].startswith(
+        "published update.json is rejected by the client's own validation"
+    )
+    assert [kind for kind, _url in calls] == ["manifest"], "清单无效时不能去下载它指向的东西"
+
+
+def test_published_gate_waits_for_just_published_links_to_resolve(gate):
+    channel = _channel(_manifest(), missing=2)
+
+    problems, calls, waits = _published(gate, "v9.9.9", channel)
+
+    assert problems == []
+    assert [kind for kind, _url in calls] == ["manifest", "manifest", "manifest", "installer"]
+    assert len(waits) == 2
+
+
+def test_published_gate_gives_up_when_the_manifest_never_appears(gate):
+    problems, calls, waits = _published(gate, "v9.9.9", _channel(_manifest(), missing=99))
+
+    assert len(problems) == 1 and problems[0].startswith("HTTP 404 fetching ")
+    assert len(calls) == 4 and len(waits) == 3, "重试次数有上限"
+
+
+def test_published_gate_does_not_retry_errors_that_will_not_fix_themselves(gate):
+    import requests
+
+    def _forbidden(url, *, max_bytes):
+        response = requests.Response()
+        response.status_code = 403
+        response.url = url
+        raise requests.exceptions.HTTPError("HTTP 403", response=response)
+
+    problems = gate.verify_published(
+        "v9.9.9",
+        None,
+        retries=3,
+        backoff=0.0,
+        fetch=_forbidden,
+        download=None,
+        sleep=lambda _s: pytest.fail("不该等待重试"),
+    )
+
+    assert len(problems) == 1 and "HTTP 403" in problems[0]
+
+
+def test_published_gate_runs_without_a_built_manifest(gate):
+    """只带 tag 也能跑：核对通道自身的一致性（清单、安装包的摘要与大小）。"""
+    problems, _calls, _waits = _published(gate, "v9.9.9", _channel(_manifest()))
+
+    assert problems == []
+
+
+def _fake_session(routes, seen):
+    """假的 requests.Session：按 URL 返回状态码 / Location / 响应体。"""
+
+    class _Response:
+        def __init__(self, status, headers=None, body=b""):
+            self.status_code = status
+            self.headers = headers or {}
+            self.body = body
+            self.closed = False
+
+        def iter_content(self, _size):
+            yield self.body
+
+        def close(self):
+            self.closed = True
+
+    class _Session:
+        def get(self, url, **kwargs):
+            seen.append((url, kwargs))
+            return _Response(*routes[url])
+
+    return _Session
+
+
+def test_downloads_refuse_a_redirect_outside_the_updater_allowlist(gate, monkeypatch):
+    import requests
+
+    seen = []
+    routes = {
+        "https://github.com/Aswellle/2image/releases/start": (302, {"Location": "https://evil.example/payload.exe"})
+    }
+    monkeypatch.setattr(requests, "Session", _fake_session(routes, seen))
+
+    with pytest.raises(RuntimeError, match="refusing to download"):
+        gate.fetch_bytes("https://github.com/Aswellle/2image/releases/start", max_bytes=100)
+
+
+def test_downloads_follow_redirects_that_stay_in_the_allowlist(gate, monkeypatch):
+    """资产的实际地址在 release-assets.githubusercontent.com：逐跳校验后照常跟随。"""
+    import requests
+
+    seen = []
+    routes = {
+        "https://github.com/Aswellle/2image/releases/a": (
+            302,
+            {"Location": "https://release-assets.githubusercontent.com/a"},
+        ),
+        "https://release-assets.githubusercontent.com/a": (200, {}, b"payload"),
+    }
+    monkeypatch.setattr(requests, "Session", _fake_session(routes, seen))
+
+    assert gate.fetch_bytes("https://github.com/Aswellle/2image/releases/a", max_bytes=100) == b"payload"
+    assert [url for url, _kwargs in seen] == list(routes)
+    for _url, kwargs in seen:
+        assert kwargs["allow_redirects"] is False and kwargs["stream"] is True
+        assert kwargs["headers"]["User-Agent"], "GitHub 拒绝没有 User-Agent 的资产下载"
+
+
+def test_downloads_are_capped_in_size(gate, monkeypatch):
+    import requests
+
+    routes = {"https://github.com/Aswellle/2image/releases/big": (200, {}, b"x" * 64)}
+    monkeypatch.setattr(requests, "Session", _fake_session(routes, []))
+
+    with pytest.raises(RuntimeError, match="exceeds 32 bytes"):
+        gate.fetch_bytes("https://github.com/Aswellle/2image/releases/big", max_bytes=32)

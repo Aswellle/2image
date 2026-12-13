@@ -11,7 +11,7 @@ Desktop text-to-image generation tool (文字生图工具, app name: **2image**)
 - **Platform**: Windows-only (uses `ctypes.windll` for DPI awareness)
 - **Dependencies**: `requirements.txt` — runtime: `Pillow>=10,<11`, `requests>=2.31,<3`; dev: `pytest`, `pytest-cov`, `ruff`. Everything else is stdlib (`tkinter`, `sqlite3`, `threading`, `json`, `ctypes`, `pathlib`, `concurrent.futures`, …)
 - **Package management**: `requirements.txt` (pip) + `pyproject.toml` (ruff: target py311, line-length 120, isort/pyflakes rules; pytest `--tb=short`; coverage `fail_under = 68`). No poetry/uv/setup.py
-- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`) — ruff gates (F821/E9 → F401/F841/E402 → format check), non-blocking mypy + pip-audit, pytest matrix (3.11/3.12, `--cov-fail-under=68`) + tag-driven build & release with update.json/update 协议门禁
+- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`) — ruff gates (F821/E9 → F401/F841/E402 → format check), non-blocking mypy + pip-audit, pytest matrix (3.11/3.12, `--cov-fail-under=68`) + tag-driven build & release with update.json/update 协议门禁 and an explicit release order (draft upload → asset check → publish → published-channel check, `tools/release_gate.py`)
 
 ---
 
@@ -84,7 +84,7 @@ main.py  (entry: DPI → fonts → legacy-data migration → DB init → tk.Tk �
 |`services/`|Business logic — generation dispatch & orchestration, application controllers, AI assistants, updater, translation|
 |`services/providers/`|One file per API provider, each exporting a `try_xxx()` function; auto-discovered at import|
 |`ui/`|All Tkinter UI — App controller + panel/window modules + shared components (`components/`, `history/`) + Protocol interfaces|
-|`tools/`|Build/installer CLI scripts, release gates (`verify_release_version.py`, `generate_update_manifest.py`, `generate_sbom.py`), i18n baseline check (`check_i18n.py`), font fetcher + `tools/updater/`（独立更新器源与 spec，standalone, not imported by app）|
+|`tools/`|Build/installer CLI scripts, release gates (`verify_release_version.py`, `generate_update_manifest.py`, `generate_sbom.py`, `release_gate.py`), i18n baseline check (`check_i18n.py`), font fetcher + `tools/updater/`（独立更新器源与 spec，standalone, not imported by app）|
 |`installer/`|Inno Setup template + rendered ISS files + output `.exe`|
 |`tests/`|pytest test suite with fixtures for in-memory DB, mock app, and tk root|
 |`docs/`|Architecture analysis and code review documentation|

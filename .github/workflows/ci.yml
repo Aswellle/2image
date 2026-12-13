@@ -221,16 +221,25 @@ jobs:
           }
           Write-Host "Using release notes: $notes"
 
-      - name: Create GitHub Release
+      - name: Upload release assets to a draft
+        id: release_upload
         # 第三方 action 固定到具体提交（v2 标签当前指向的版本），避免标签
         # 被移动后指向未知代码；升级时把提交与注释里的版本一起更新
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ github.ref_name }}
           name: "v${{ steps.ver.outputs.version }}"
-          draft: false
+          # 发布顺序由下面三步显式固定：先以草稿传齐资产 → 核对 → 发布 →
+          # 按应用内更新器的通道复核。草稿对用户不可见，传到一半失败也不会
+          # 留下一个缺资产的公开版本。
+          draft: true
           prerelease: false
           body_path: release-notes/v${{ steps.ver.outputs.version }}.md
+          # 任何一项匹配不到文件都算失败，不能带着缺失的资产往下走
+          fail_on_unmatched_files: true
+          # 重跑已发布的 tag 时不就地替换资产：已发布的版本对用户保持原样，
+          # 也不会出现「update.json 已经换新、安装包还在重传」的窗口
+          overwrite_files: false
           files: |
             dist/2image-portable-v${{ steps.ver.outputs.version }}.exe
             installer/Output/*.exe
@@ -238,4 +247,40 @@ jobs:
             SHA256SUMS.txt
             dist/SBOM.spdx.json
             dist/build-metadata.json
+
+      - name: Check release assets before publishing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 资产没传齐、大小或摘要与本地文件不符，这一步就失败，版本保持草稿
+          $v = "${{ steps.ver.outputs.version }}"
+          $files = @(
+            "dist/2image-portable-v$v.exe",
+            "dist/update.json",
+            "SHA256SUMS.txt",
+            "dist/SBOM.spdx.json",
+            "dist/build-metadata.json"
+          ) + @(Get-ChildItem installer/Output/*.exe | ForEach-Object { $_.FullName })
+          $expect = @($files | ForEach-Object { "$([System.IO.Path]::GetFileName($_))=$_" })
+          python tools/release_gate.py assets --repo "${{ github.repository }}" --release-id "${{ steps.release_upload.outputs.id }}" --tag "${{ github.ref_name }}" --expect $expect
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/release_gate.py publish --repo "${{ github.repository }}" --release-id "${{ steps.release_upload.outputs.id }}" --tag "${{ github.ref_name }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify the published update channel
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          # 应用里「检查更新」读的就是 releases/latest/download/update.json：
+          # 取回来核对清单、再按清单下载安装包比对 SHA-256 与大小
+          python tools/release_gate.py published --tag "${{ github.ref_name }}" --manifest dist/update.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
