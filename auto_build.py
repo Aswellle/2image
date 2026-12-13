@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the portable executable and Windows installer."""
 
+import importlib.util
 import json
 import re
 import shutil
@@ -179,12 +180,42 @@ def inno_setup_build(version: str) -> Path:
     )
 
 
+def _load_codesign():
+    """按文件路径加载 tools/codesign.py：不依赖 sys.path 里有没有同名的包。"""
+    spec = importlib.util.spec_from_file_location("codesign", PROJECT_DIR / "tools" / "codesign.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def sign_artifacts(stage: str, files: list[Path]) -> bool:
+    """有签名凭据才签名，签名后由工具逐个核对签发者；返回这次有没有签。
+
+    签名失败必须中止构建：请求了签名却照样产出未签名的安装程序，比没有
+    签名功能更糟——发版的人会以为签过了。
+    """
+    codesign = _load_codesign()
+    if not codesign.is_configured():
+        print(f"[codesign] 未配置签名凭据，{stage}不带签名（设置 CODESIGN_PFX_BASE64 或 CODESIGN_PFX_FILE 后自动签名）")
+        return False
+    try:
+        infos = codesign.sign_files(files)
+    except codesign.CodeSignError as exc:
+        raise RuntimeError(f"{stage}代码签名失败：{exc}") from exc
+    for path, info in zip(files, infos):
+        print(f"[codesign] 已签名 {path.name}: {info.get('signer')}（SHA-1 指纹 {info.get('thumbprint')}）")
+    return True
+
+
 def main() -> None:
     check_build_env()
     version = get_version()
     portable_exe = pyinstaller_build()
     updater_exe = pyinstaller_updater_build()
+    # 安装程序把这两个可执行文件原样打包进去：先签好它们，再编译安装程序
+    sign_artifacts("便携版与独立更新器", [portable_exe, updater_exe])
     installer_exe = inno_setup_build(version)
+    sign_artifacts("安装程序", [installer_exe])
     print("全部打包流程完成！")
     print(f"便携版: {portable_exe}")
     print(f"独立更新器: {updater_exe}")

@@ -84,7 +84,7 @@ main.py  (entry: DPI → fonts → legacy-data migration → DB init → tk.Tk �
 |`services/`|Business logic — generation dispatch & orchestration, application controllers, AI assistants, updater, translation|
 |`services/providers/`|One file per API provider, each exporting a `try_xxx()` function; auto-discovered at import|
 |`ui/`|All Tkinter UI — App controller + panel/window modules + shared components (`components/`, `history/`) + Protocol interfaces|
-|`tools/`|Build/installer CLI scripts, release gates (`verify_release_version.py`, `generate_update_manifest.py`, `generate_sbom.py`, `release_gate.py`), i18n baseline check (`check_i18n.py`), font fetcher + `tools/updater/`（独立更新器源与 spec，standalone, not imported by app）|
+|`tools/`|Build/installer CLI scripts, release gates (`verify_release_version.py`, `generate_update_manifest.py`, `generate_sbom.py`, `release_gate.py`), optional code signing (`codesign.py` — inactive unless `CODESIGN_PFX_BASE64`/`CODESIGN_PFX_FILE` credentials are set), i18n baseline check (`check_i18n.py`), font fetcher + `tools/updater/`（独立更新器源与 spec，standalone, not imported by app）|
 |`installer/`|Inno Setup template + rendered ISS files + output `.exe`|
 |`tests/`|pytest test suite with fixtures for in-memory DB, mock app, and tk root|
 |`docs/`|Architecture analysis and code review documentation|
@@ -511,10 +511,12 @@ manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 python auto_build.py
 
 # Under the hood:
-# Step 1: get_version() reads version.json
+# Step 1: check_build_env() + get_version() (version.json is read, never written)
 # Step 2: pyinstaller_build() runs PyInstaller --onefile --icon=ICON_256x256.ico
-# Step 3: inno_setup_build() renders template.iss → writes auto_<ver>.iss → runs ISCC
-# Step 4: update_version() writes version.json
+# Step 3: pyinstaller_updater_build() builds 2image_updater.exe (tools/updater/updater.spec)
+# Step 4: sign_artifacts() signs both executables — only when CODESIGN_* credentials exist
+# Step 5: inno_setup_build() renders template.iss → writes auto_<ver>.iss → runs ISCC
+# Step 6: sign_artifacts() signs the installer (tools/codesign.py verifies each signer; failure aborts)
 
 # Custom build
 python tools/build_inno_installer.py \
