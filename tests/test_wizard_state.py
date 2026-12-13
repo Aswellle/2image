@@ -11,7 +11,7 @@ from __future__ import annotations
 import tkinter as tk
 from unittest.mock import patch
 
-from config.i18n import set_language
+from config.i18n import STRINGS, set_language
 from config.settings import DEFAULT_CONFIG
 
 
@@ -152,3 +152,15 @@ def test_llm_wizard_unknown_preset_falls_back_to_auto(app):
     finally:
         _destroy(w)
     assert saved["prompt_llm_preset"] == "siliconflow_auto"
+
+
+def test_free_wizard_subtitle_does_not_promise_autosave():
+    """免费配置向导要点「保存并开始使用」才落盘，标题不能写「自动保存」。
+
+    照着旧文案填完 Key 直接关窗口，会被「有未保存的更改」拦下；选了关闭，
+    刚填的 Key 全部丢弃。
+    """
+    for lang in ("zh-CN", "en"):
+        text = STRINGS["wz_hdr_subtitle"][lang]
+        assert "自动保存" not in text, text
+        assert "automatically" not in text.lower(), text

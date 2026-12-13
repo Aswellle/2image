@@ -3360,8 +3360,8 @@ STRINGS = {
         "en": "⚙  Configure API Keys",
     },
     "wz_hdr_subtitle": {
-        "zh-CN": "配置后将自动保存，下次启动无需重填",
-        "en": "Saved automatically — no need to re-enter on next launch",
+        "zh-CN": "保存一次即可，下次启动无需重填",
+        "en": "Save once — no need to re-enter on next launch",
     },
     "wz_sf_title": {
         "zh-CN": "硅基流动 SiliconFlow",
