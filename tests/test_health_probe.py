@@ -25,15 +25,21 @@ PID = "probe_provider"
 
 @pytest.fixture
 def half_open():
-    """全局注册表里把 PID 推到 HALF_OPEN；用例结束后清掉，不污染其他测试。"""
+    """全局注册表里把 PID 推到 HALF_OPEN；用例结束后清掉，不污染其他测试。
+
+    冷却期按熔断那一刻的 COOLDOWN_SECONDS 计算。先设 10ms 再断言 OPEN 会和
+    读状态赛跑（机器慢一点读到时已经转入 HALF_OPEN），所以用足够长的冷却
+    熔断、断言 OPEN，再把到期时刻拨到过去得到 HALF_OPEN——不靠 sleep 赌时序。
+    """
     reg = get_health_registry()
     reg.reset(PID)
     h = reg.get(PID)
-    h.COOLDOWN_SECONDS = 0.01
+    h.COOLDOWN_SECONDS = 60.0
     for _ in range(h.OPEN_THRESHOLD):
         h.record_failure("transient")
     assert h.state == HealthState.OPEN
-    time.sleep(0.03)
+    with h._lock:
+        h.cooldown_until = time.monotonic() - 1.0
     assert h.state == HealthState.HALF_OPEN
     yield h
     reg.reset(PID)
@@ -216,11 +222,20 @@ def _run_in_thread(target):
 
 
 def _trip(health):
-    """把接口推到 OPEN；冷却极短，随后进入 HALF_OPEN。"""
+    """把接口推到 OPEN，再让冷却到期进入 HALF_OPEN。
+
+    冷却期按熔断那一刻的 COOLDOWN_SECONDS 算：调用方常设 10ms，断言 OPEN
+    就会和读状态赛跑。这里熔断时用足够长的冷却，断言 OPEN 之后再把到期
+    时刻拨到过去，最后恢复调用方的冷却设置。
+    """
+    cooldown = health.COOLDOWN_SECONDS
+    health.COOLDOWN_SECONDS = 60.0
     for _ in range(health.OPEN_THRESHOLD):
         health.record_failure("transient")
     assert health.state == HealthState.OPEN
-    time.sleep(0.03)
+    health.COOLDOWN_SECONDS = cooldown
+    with health._lock:
+        health.cooldown_until = time.monotonic() - 1.0
     assert health.state == HealthState.HALF_OPEN
 
 
