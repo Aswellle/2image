@@ -104,7 +104,7 @@ DEFAULT_CONFIG: dict = {
     "together_key": "",  # Together AI FLUX.1-schnell（按量计费，新户可能有赠送额度）
     "gemini_key": "",  # Google Gemini API（图像模型按张计费，无免费层）
     "openrouter_key": "",  # OpenRouter（统一 Image API，免费可用性请自行核实）
-    "openrouter_model": "google/gemini-3.1-flash-image",  # OpenRouter 实测在册的图像模型（2026-11 模型表）
+    "openrouter_model": "google/gemini-nano-banana-3",  # OpenRouter 公开模型表在册的最新图像模型（2026-12-26 核对）
     # ── 付费接口 ──────────────────────────────────────────────
     "openai_key": "",
     "stability_key": "",

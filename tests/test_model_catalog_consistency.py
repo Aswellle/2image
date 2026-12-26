@@ -169,6 +169,7 @@ def test_retired_model_ids_absent_from_wizards():
         "wanx2.1-t2i-turbo",
         "wanx2.1-t2i-plus",
         "grok-imagine-image-quality",
+        "gemini-2.5-flash-image",
         "gemini-2.5-flash-image-preview",
     }
     ui_dir = Path(__file__).resolve().parent.parent / "ui"
@@ -208,6 +209,29 @@ def test_minimax_family_h3_pair():
     """MiniMax 官方 API 在册 H3-Image + Highspeed（2026-11-22 核实）。"""
     assert MINIMAX_IMAGE_MODELS == ["MiniMax-H3-Image", "MiniMax-H3-Image-Highspeed"]
     assert MINIMAX_IMAGE_DEFAULT == "MiniMax-H3-Image"
+
+
+def test_gemini_family_led_by_nano_banana_3():
+    """Gemini 图像目录钉死为官方弃用表在册的五款（2026-12-26 核对）：
+    2027-03-15 关停的 2.5-flash-image 与早已下线的 preview 已移除。"""
+    assert GEMINI_IMAGE_MODELS == [
+        "gemini-nano-banana-3",
+        "gemini-nano-banana-2.1",
+        "gemini-3.1-flash-image",
+        "gemini-3.1-flash-lite-image",
+        "gemini-3-pro-image",
+    ]
+    assert GEMINI_IMAGE_DEFAULT == "gemini-nano-banana-3"
+    assert not {"gemini-2.5-flash-image", "gemini-3.1-flash-image-preview"} & set(GEMINI_IMAGE_MODELS)
+
+
+def test_openrouter_default_is_listed_nano_banana_3():
+    """OpenRouter 默认模型随公开模型表的最新旗舰（2026-12-26 核对）；
+    NB3 不接受 seed，provider 不得对它下发该字段。"""
+    openrouter = _provider_mod("openrouter")
+    assert openrouter.DEFAULT_MODEL == "google/gemini-nano-banana-3"
+    assert DEFAULT_CONFIG["openrouter_model"] == openrouter.DEFAULT_MODEL
+    assert "google/gemini-nano-banana-3" in openrouter._SEED_UNSUPPORTED
 
 
 def test_llm_chain_display_pinned():

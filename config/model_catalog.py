@@ -16,11 +16,11 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
   · 快照型 ID（如 Ark 的 doubao-seedream-4-5-251128）由官方轮替，
     退役时需发版更新目录——这是接受已知维护成本的有意选择，不是遗漏。
 
-模型状态以 2026-11 各家官方文档/模型表核实为准：
+模型状态以各家官方文档/模型表核实为准（括注为最近一次核对时间）：
   · OpenAI deprecations 页（gpt-image-1 已于 2026-10-23 关停，
     1-mini / 1.5 将于 2026-12-01 移除，2.6 系 2026-11-04 发布）
-  · Gemini API deprecations 页（nano-banana-2.1 为官方推荐主力，
-    2.5-flash-image 存活至 2027-03-15）
+  · Gemini API 模型页与 deprecations 页（2026-12-26：nano-banana-3 为最新
+    旗舰，2.5-flash-image 2027-03-15 关停已移除）
   · 火山方舟模型表（Seedream 正式 ID 带日期快照，"-t2i" 后缀仅 3.0 时代有效）
   · docs.bfl.ml 索引（FLUX.2 [pro] 为官方推荐默认，单端点生成+编辑）
   · docs.x.ai 模型页（grok-imagine-image-quality 已不在册）
@@ -60,34 +60,40 @@ GPT_IMAGE_NAMES: dict[str, str] = {
 }
 
 # ── Google Gemini 图像家族（provider: services/providers/gemini.py）──────────
-# nano-banana-2.1 为官方推荐主力（2026-10-06 发布）；
-# 2.5-flash-image 为 legacy（官方公告 2027-03-15 关停）。
-GEMINI_NB_21 = "gemini-nano-banana-2.1"  # Nano Banana 2.1（推荐主力）
-GEMINI_NB_V2 = "gemini-3.1-flash-image"  # Nano Banana 2（上一代主力）
+# 2026-12-26 核对 Gemini API 官方模型页与弃用表：
+#   · nano-banana-3（2026-12-08 GA）为最新旗舰，generateContent 可直接
+#     调用，输出 1K/2K/4K/8K，设为默认
+#   · nano-banana-2.1 官方说明「remains available」；3.1-flash-image 已是
+#     上一代（官方建议新项目改用 NB3），两者都未公布关停日期，继续收录
+#   · 2.5-flash-image 为 legacy，官方公告 2027-03-15 关停——已从目录移除，
+#     存量配置值由 provider 归一化到默认
+GEMINI_NB_3 = "gemini-nano-banana-3"  # Nano Banana 3（最新旗舰）
+GEMINI_NB_21 = "gemini-nano-banana-2.1"  # Nano Banana 2.1
+GEMINI_NB_V2 = "gemini-3.1-flash-image"  # Nano Banana 2（上一代）
 GEMINI_NB_V2_LITE = "gemini-3.1-flash-lite-image"  # Nano Banana 2 Lite（轻量快速）
 GEMINI_NB_PRO = "gemini-3-pro-image"  # Nano Banana Pro（最强画质）
-GEMINI_NB_V1 = "gemini-2.5-flash-image"  # Nano Banana v1（legacy，2027-03-15 下线）
 
 GEMINI_IMAGE_MODELS = [
+    GEMINI_NB_3,
     GEMINI_NB_21,
     GEMINI_NB_V2,
     GEMINI_NB_V2_LITE,
     GEMINI_NB_PRO,
-    GEMINI_NB_V1,
 ]
-GEMINI_IMAGE_DEFAULT = GEMINI_NB_21
+GEMINI_IMAGE_DEFAULT = GEMINI_NB_3
 
 # 人类可读名称映射
 GEMINI_IMAGE_NAMES: dict[str, str] = {
-    GEMINI_NB_21: "Nano Banana 2.1 (推荐)",
+    GEMINI_NB_3: "Nano Banana 3 (推荐)",
+    GEMINI_NB_21: "Nano Banana 2.1",
     GEMINI_NB_V2: "Nano Banana 2 (上一代)",
     GEMINI_NB_V2_LITE: "Nano Banana 2 Lite (轻量)",
     GEMINI_NB_PRO: "Nano Banana Pro (最强)",
-    GEMINI_NB_V1: "Nano Banana v1 (2027-03 下线)",
 }
 
-# 标记为弃用/即将下线的模型（UI 显示旧版标签）
-GEMINI_IMAGE_DEPRECATED = {GEMINI_NB_V1}
+# 标记为弃用/即将下线的模型（UI 显示旧版标签）。已公布关停日期的模型
+# 直接移出目录，所以这里为空；官方给某款公布关停日期时先在此登记。
+GEMINI_IMAGE_DEPRECATED: set[str] = set()
 
 # ── MiniMax 图像家族（provider: services/providers/minimax_image.py）─────────
 # 2026-11-22 校准：H3-Image（2026-11-11 发布，文生图+编辑，最高

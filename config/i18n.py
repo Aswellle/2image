@@ -3455,12 +3455,12 @@ STRINGS = {
         "en": "💳 Pay per image · billing required · img2img supported",
     },
     "wz_gm_info1": {
-        "zh-CN": "• Google Nano Banana 系列图像模型（2.1 / 2 / 2 Lite / Pro / v1 可切换）；官方 API 的图像模型已无免费层",
-        "en": "• Google Nano Banana image models (2.1 / 2 / 2 Lite / Pro / v1 switchable); image models have no free tier in the official API",
+        "zh-CN": "• Google Nano Banana 系列图像模型（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换）；官方 API 的图像模型已无免费层",
+        "en": "• Google Nano Banana image models (Nano Banana 3 by default; 2.1 / 2 / 2 Lite / Pro switchable); image models have no free tier in the official API",
     },
     "wz_gm_info2": {
-        "zh-CN": "• 通过 Google AI Studio 获取 API Key；生成前需为项目开通结算（绑定付款方式），按张计费",
-        "en": "• Get the key from Google AI Studio; enable billing for the project (payment method required) before generating — billed per image",
+        "zh-CN": "• 通过 Google AI Studio 获取 API Key；生成前需为项目开通结算（绑定付款方式），按张计费；长边 1900 像素及以上的尺寸按 2K 档出图，单价高于默认的 1K 档",
+        "en": "• Get the key from Google AI Studio; enable billing for the project (payment method required) before generating — billed per image; sizes with a long side of 1900 px or more render at the 2K tier, which costs more than the default 1K tier",
     },
     "wz_gm_info3": {
         "zh-CN": "• 支持图生图（切到「图生图」模式后自动传入参考图）",
@@ -3567,8 +3567,8 @@ STRINGS = {
         "en": "• Endpoint: /api/v1/images, model specified as provider/model",
     },
     "wz_or_info2": {
-        "zh-CN": "• 默认 google/gemini-3.1-flash-image；可填 OpenRouter 在册的其他图像模型",
-        "en": "• Default google/gemini-3.1-flash-image; any listed OpenRouter image model works",
+        "zh-CN": "• 默认 google/gemini-nano-banana-3；可填 OpenRouter 在册的其他图像模型",
+        "en": "• Default google/gemini-nano-banana-3; any listed OpenRouter image model works",
     },
     "wz_or_info3": {
         "zh-CN": "• 是否真正免费取决于所选模型与账户余量，失败时调度器会自动跳过",

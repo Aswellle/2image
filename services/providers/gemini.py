@@ -2,15 +2,18 @@
 services/providers/gemini.py — Google Gemini 图像生成（文生图 + 图生图）
 
 支持 Nano Banana 系列模型（可选值与默认见 config.model_catalog）：
-  · gemini-nano-banana-2.1      → Nano Banana 2.1（官方推荐主力，默认）
+  · gemini-nano-banana-3        → Nano Banana 3（最新旗舰，默认）
+  · gemini-nano-banana-2.1      → Nano Banana 2.1
   · gemini-3.1-flash-image      → Nano Banana 2（上一代）
   · gemini-3.1-flash-lite-image → Nano Banana 2 Lite（轻量快速）
   · gemini-3-pro-image          → Nano Banana Pro（最强画质）
-  · gemini-2.5-flash-image      → Nano Banana v1（legacy，2027-03-15 下线）
 
 端点：POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
 认证：Header x-goog-api-key
 响应：candidates[0].content.parts[].inlineData.data（base64）
+
+请求体不带采样参数：Nano Banana 3 对 temperature / topP / topK / seed 直接
+返回 HTTP 400（官方模型卡）。思考等级也不传，沿用各模型默认值。
 """
 
 import base64
@@ -43,34 +46,68 @@ PROVIDER_INFO = {
     "name": "Gemini Nano Banana (按量计费)",
     "category": "free",
     "config_key": "gemini_key",
-    "description": "Nano Banana 系列：v1/v2/v2 Lite/Pro",
+    "description": "Nano Banana 系列：3/2.1/2/2 Lite/Pro",
     "supports_img2img": True,
 }
 # ── 串行锁（防批量变体并发触发速率限制）──────────────────────────────
 _LOCK = threading.Lock()
 _LAST_DONE = [0.0]
-_MIN_INTV = 2.0  # Gemini 免费层建议间隔
+_MIN_INTV = 2.0  # 官方图像接口按量计费，串行限速以免批量并发被 429 拒收
 
 _DEFAULT_MODEL = GEMINI_IMAGE_DEFAULT  # 默认图像模型（可选值见 config.model_catalog）
 _ENDPOINT_TPL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-_TIMEOUT = 90
+# 带思考的生成比上一代慢，2K 档还要再放大：留足余量，超时意味着已计费却拿不到图
+_TIMEOUT = 120
 _MAX_RETRIES = 3
 
 
 # 文生图宽高比：官方 generationConfig.imageConfig.aspectRatio 的通用取值
 _ASPECTS = ("1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16")
+# 长边达到这一像素就按 2K 档输出（界面尺寸预设里只有 1920x1080 会命中）
+_2K_LONG_SIDE = 1900
 
 
 def _image_config(w: int, h: int, ref_image) -> dict:
-    """文生图按所选尺寸传宽高比。
+    """文生图按所选尺寸传宽高比与分辨率档。
 
     此前请求体不带任何尺寸信息，用户选的 16:9 / 9:16 被静默忽略、出图
-    恒为方图。方图与图生图（沿用参考图比例）不传，保持与原请求一致。
+    恒为方图。方图与图生图（沿用参考图比例）不传比例，保持与原请求一致。
+
+    分辨率档（imageConfig.imageSize）省略时模型输出 1K，16:9 只有
+    1344x756——选 1920x1080 也一样。长边 ≥ 1900 时改请求 2K 档。不请求
+    4K/8K：响应体积与耗时很容易越过取图上限和超时，费用还高出一个量级。
     """
     if ref_image is not None:
         return {}
+    config: dict = {}
     aspect = nearest_aspect_ratio(w, h, _ASPECTS)
-    return {"aspectRatio": aspect} if aspect != "1:1" else {}
+    if aspect != "1:1":
+        config["aspectRatio"] = aspect
+    if max(w, h) >= _2K_LONG_SIDE:
+        config["imageSize"] = "2K"
+    return config
+
+
+def _drop_unsupported_image_config(payload: dict) -> bool:
+    """HTTP 400 时收缩 imageConfig，返回是否还有可重发的形态。
+
+    先只撤分辨率档位（个别旧模型不认 imageSize），保留宽高比；仍被拒才
+    连宽高比一起撤掉。两种 400 都发生在请求被受理之前，不涉及计费。
+    """
+    generation_config = payload["generationConfig"]
+    image_config = generation_config.get("imageConfig")
+    if not image_config:
+        return False
+    if image_config.get("imageSize"):
+        image_config.pop("imageSize")
+        if image_config:
+            return True  # 宽高比保留，只降回默认的 1K 档
+    elif "aspectRatio" in image_config:
+        image_config.pop("aspectRatio")
+    else:
+        return False
+    generation_config.pop("imageConfig")
+    return True
 
 
 def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -144,10 +181,10 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
                 reset_billed()  # 请求被拒收，没有计费
                 _wait(30, cfg)
                 continue
-            if resp.status_code == 400 and "imageConfig" in payload["generationConfig"]:
-                # 个别模型不接受宽高比配置：请求未被受理（未计费），去掉后重发一次
-                log("[Gemini] 模型未接受宽高比配置，按默认比例重试…")
-                payload["generationConfig"].pop("imageConfig", None)
+            if resp.status_code == 400 and _drop_unsupported_image_config(payload):
+                # 模型不接受分辨率档位或宽高比配置：请求未被受理（未计费），
+                # 收缩图像配置后重发
+                log("[Gemini] 模型未接受图像配置，收缩后重试…")
                 continue
             if resp.status_code != 200:
                 raise_for_response(resp, PROVIDER_INFO["name"])

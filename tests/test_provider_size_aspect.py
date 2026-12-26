@@ -107,7 +107,7 @@ def _gemini_payload(module_name, fn_name, w, h, cfg_extra=None):
 )
 @pytest.mark.parametrize(
     ("sizes", "expected"),
-    [((1920, 1080), "16:9"), ((720, 1280), "9:16"), ((768, 1024), "3:4"), ((1024, 576), "16:9")],
+    [((720, 1280), "9:16"), ((768, 1024), "3:4"), ((1024, 576), "16:9")],
 )
 def test_gemini_text_to_image_sends_aspect_ratio(module_name, fn_name, sizes, expected):
     w, h = sizes
@@ -118,7 +118,37 @@ def test_gemini_text_to_image_sends_aspect_ratio(module_name, fn_name, sizes, ex
 
 
 @pytest.mark.parametrize(
-    ("module_name", "fn_name"), [("gemini", "try_gemini"), ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro")]
+    ("module_name", "fn_name", "expected"),
+    [
+        # 标准档长边 ≥ 1900 时升到 2K 档；Pro 只传宽高比，保持原生 1K 档
+        ("gemini", "try_gemini", {"aspectRatio": "16:9", "imageSize": "2K"}),
+        ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro", {"aspectRatio": "16:9"}),
+    ],
+)
+def test_gemini_landscape_request_resolution_tier(module_name, fn_name, expected):
+    """省略 imageSize 时 16:9 只出 1344x756，选 1920x1080 也一样。"""
+    payload = _gemini_payload(module_name, fn_name, 1920, 1080)
+    assert payload["generationConfig"]["imageConfig"] == expected
+
+
+def test_gemini_large_square_requests_2k_without_aspect_ratio():
+    """方图不传宽高比，但大尺寸同样升到 2K 档。"""
+    payload = _gemini_payload("gemini", "try_gemini", 2048, 2048)
+    assert payload["generationConfig"]["imageConfig"] == {"imageSize": "2K"}
+
+
+def test_gemini_payload_carries_no_sampling_parameters():
+    """Nano Banana 3 对 temperature / topP / topK / seed 返回 HTTP 400，请求体不得携带。"""
+    payload = _gemini_payload("gemini", "try_gemini", 1920, 1080, {"gemini_model": "gemini-nano-banana-3"})
+    generation_config = payload["generationConfig"]
+    assert not {"temperature", "topP", "topK", "seed", "top_k", "maxOutputTokens"} & set(generation_config)
+    # 思考等级沿用模型默认值（NB3 为 medium），不显式下发
+    assert "thinkingConfig" not in generation_config
+
+
+@pytest.mark.parametrize(
+    ("module_name", "fn_name"),
+    [("gemini", "try_gemini"), ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro")],
 )
 def test_gemini_square_request_omits_image_config(module_name, fn_name):
     payload = _gemini_payload(module_name, fn_name, 1024, 1024)
@@ -126,7 +156,8 @@ def test_gemini_square_request_omits_image_config(module_name, fn_name):
 
 
 @pytest.mark.parametrize(
-    ("module_name", "fn_name"), [("gemini", "try_gemini"), ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro")]
+    ("module_name", "fn_name"),
+    [("gemini", "try_gemini"), ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro")],
 )
 def test_gemini_img2img_follows_reference_image_ratio(module_name, fn_name):
     """图生图输出沿用参考图比例，不叠加文生图的宽高比配置。"""
@@ -136,18 +167,36 @@ def test_gemini_img2img_follows_reference_image_ratio(module_name, fn_name):
     assert len(payload["contents"][0]["parts"]) == 2
 
 
-def test_gemini_falls_back_when_model_rejects_aspect_config():
+def _gemini_with_rejections(statuses):
+    """按给定状态码序列应答，返回 (图片字节, 会话 mock)。"""
     import services.providers.gemini as mod
 
-    rejected = MagicMock(status_code=400)
-    ok = MagicMock(status_code=200)
-    ok.json.return_value = GEMINI_OK
     sess = MagicMock()
-    sess.post.side_effect = [rejected, ok]
+    responses = []
+    for status in statuses:
+        resp = MagicMock(status_code=status)
+        if status == 200:
+            resp.json.return_value = GEMINI_OK
+        responses.append(resp)
+    sess.post.side_effect = responses
     with patch(f"{mod.__name__}._get_session", return_value=sess), patch("time.sleep"):
         data, _ = mod.try_gemini("a cat", 1920, 1080, 7, {"gemini_key": "gk"}, lambda _m: None)
+    return data, sess
+
+
+def test_gemini_drops_resolution_tier_before_aspect_ratio():
+    """模型不认 imageSize：只撤档位降回 1K，宽高比保留。"""
+    data, sess = _gemini_with_rejections([400, 200])
     assert data == PNG_BYTES
     assert sess.post.call_count == 2
+    assert sess.post.call_args.kwargs["json"]["generationConfig"]["imageConfig"] == {"aspectRatio": "16:9"}
+
+
+def test_gemini_falls_back_when_model_rejects_aspect_config():
+    """宽高比也被拒：撤掉整段图像配置后按模型默认比例出图。"""
+    data, sess = _gemini_with_rejections([400, 400, 200])
+    assert data == PNG_BYTES
+    assert sess.post.call_count == 3
     assert "imageConfig" not in sess.post.call_args.kwargs["json"]["generationConfig"]
 
 

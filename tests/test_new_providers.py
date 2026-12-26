@@ -28,8 +28,8 @@ from config.model_catalog import (
     GPT_IMAGE_26_SUNBURST,
     GEMINI_IMAGE_DEFAULT,
     GEMINI_IMAGE_MODELS,
+    GEMINI_NB_3,
     GEMINI_NB_21,
-    GEMINI_NB_V1,
     GEMINI_NB_V2,
     GEMINI_NB_V2_LITE,
     GEMINI_NB_PRO,
@@ -73,23 +73,33 @@ class TestModelCatalog:
         assert GPT_IMAGE_26_SUNBURST in GPT_IMAGE_MODELS
 
     def test_gemini_models_complete(self):
-        """Gemini Nano Banana 系列应包含 5 个型号（含官方推荐的 2.1）"""
+        """Gemini Nano Banana 系列应包含 5 个在册型号（含 2026-12-08 发布的 Nano Banana 3）"""
+        assert GEMINI_NB_3 in GEMINI_IMAGE_MODELS
         assert GEMINI_NB_21 in GEMINI_IMAGE_MODELS
-        assert GEMINI_NB_V1 in GEMINI_IMAGE_MODELS
         assert GEMINI_NB_V2 in GEMINI_IMAGE_MODELS
         assert GEMINI_NB_V2_LITE in GEMINI_IMAGE_MODELS
         assert GEMINI_NB_PRO in GEMINI_IMAGE_MODELS
         assert len(GEMINI_IMAGE_MODELS) == 5
 
-    def test_gemini_default_is_21(self):
-        """默认 Gemini 模型应为官方推荐的 Nano Banana 2.1"""
-        assert GEMINI_IMAGE_DEFAULT == GEMINI_NB_21
+    def test_gemini_retired_models_removed(self):
+        """官方公告 2027-03-15 关停的 2.5-flash-image 与早已下线的 preview 不得再出现在目录"""
+        retired = (
+            "gemini-2.5-flash-image",
+            "gemini-2.5-flash-image-preview",
+            "gemini-3.1-flash-image-preview",
+            "gemini-3-pro-image-preview",
+        )
+        assert not set(retired) & set(GEMINI_IMAGE_MODELS)
+
+    def test_gemini_default_is_nb3(self):
+        """默认 Gemini 模型应为最新旗舰 Nano Banana 3"""
+        assert GEMINI_IMAGE_DEFAULT == GEMINI_NB_3
 
     def test_gemini_deprecated_marked(self):
-        """v1 应标记为弃用"""
+        """在册型号官方均未公布关停日期，弃用标记应为空"""
         from config.model_catalog import GEMINI_IMAGE_DEPRECATED
 
-        assert GEMINI_NB_V1 in GEMINI_IMAGE_DEPRECATED
+        assert GEMINI_IMAGE_DEPRECATED == set()
         assert GEMINI_NB_V2 not in GEMINI_IMAGE_DEPRECATED
 
     def test_ark_models_complete(self):
@@ -286,43 +296,42 @@ class TestOpenAIGPTImage25:
 class TestGeminiNanoBanana:
     """测试 Gemini Nano Banana 版本选择"""
 
-    @patch("services.providers.gemini._get_session")
-    def test_default_model_is_21(self, mock_session):
-        """默认应使用官方推荐的 Nano Banana 2.1"""
-        from services.providers.gemini import try_gemini
-
+    @staticmethod
+    def _ok_response():
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = {
             "candidates": [{"content": {"parts": [{"inlineData": {"data": base64.b64encode(b"img").decode()}}]}}]
         }
-        mock_session.return_value.post.return_value = mock_resp
+        return mock_resp
 
-        cfg = {"gemini_key": "test-key"}
-        try_gemini("a cat", 64, 64, 42, cfg, lambda m: None)
-
-        call_args = mock_session.return_value.post.call_args
-        url = call_args[0][0]
-        assert "gemini-nano-banana-2.1" in url
-
-    @patch("services.providers.gemini._get_session")
-    def test_v1_model_selection(self, mock_session):
-        """应支持选择 v1 legacy 模型（官方存活至 2027-03）"""
+    def _posted_url(self, mock_session, cfg, logs=None):
         from services.providers.gemini import try_gemini
 
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        mock_resp.json.return_value = {
-            "candidates": [{"content": {"parts": [{"inlineData": {"data": base64.b64encode(b"img").decode()}}]}}]
-        }
-        mock_session.return_value.post.return_value = mock_resp
+        mock_session.return_value.post.return_value = self._ok_response()
+        try_gemini("a cat", 64, 64, 42, cfg, logs.append if logs is not None else lambda m: None)
+        return mock_session.return_value.post.call_args[0][0]
 
+    @patch("services.providers.gemini._get_session")
+    def test_default_model_is_nb3(self, mock_session):
+        """默认应使用最新旗舰 Nano Banana 3"""
+        assert "gemini-nano-banana-3" in self._posted_url(mock_session, {"gemini_key": "test-key"})
+
+    @patch("services.providers.gemini._get_session")
+    def test_nb3_model_selection(self, mock_session):
+        """应支持显式选择 Nano Banana 3"""
+        cfg = {"gemini_key": "test-key", "gemini_model": GEMINI_NB_3}
+        assert "gemini-nano-banana-3" in self._posted_url(mock_session, cfg)
+
+    @patch("services.providers.gemini._get_session")
+    def test_retired_v1_normalizes_to_default(self, mock_session):
+        """存量配置里的 v1（2027-03-15 关停）归一化到默认，并留日志说明"""
+        logs = []
         cfg = {"gemini_key": "test-key", "gemini_model": "gemini-2.5-flash-image"}
-        try_gemini("a cat", 64, 64, 42, cfg, lambda m: None)
-
-        call_args = mock_session.return_value.post.call_args
-        url = call_args[0][0]
-        assert "gemini-2.5-flash-image" in url
+        url = self._posted_url(mock_session, cfg, logs)
+        assert "gemini-nano-banana-3" in url
+        assert "gemini-2.5-flash-image" not in url
+        assert any("gemini-2.5-flash-image" in line and "归一化" in line for line in logs)
 
     @patch("services.providers.gemini._get_session")
     def test_pro_model_selection(self, mock_session):
@@ -418,6 +427,33 @@ class TestDashscopeHonor:
         try_dashscope_qwen("a cat", 1280, 1280, 42, cfg, lambda m: None)
         body = sess.post.call_args.kwargs["json"]
         assert body["model"] == DASHSCOPE_DEFAULT  # 默认 wan2.6，走同步端点
+
+
+class TestOpenRouterNanoBanana3:
+    """OpenRouter 默认模型为 Nano Banana 3，该模型不接受 seed"""
+
+    @staticmethod
+    def _posted_payload(cfg):
+        from services.providers.openrouter import try_openrouter
+
+        sess = MagicMock()
+        resp = MagicMock(status_code=200)
+        resp.json.return_value = {"data": [{"b64_json": base64.b64encode(b"img").decode()}]}
+        sess.post.return_value = resp
+        with patch("services.providers.openrouter._get_session", return_value=sess), patch("time.sleep"):
+            try_openrouter("a cat", 1024, 1024, 42, {"openrouter_key": "k", **cfg}, lambda _m: None)
+        return sess.post.call_args.kwargs["json"]
+
+    def test_default_model_is_nano_banana_3(self):
+        payload = self._posted_payload({})
+        assert payload["model"] == "google/gemini-nano-banana-3"
+
+    def test_seed_withheld_from_nano_banana_3(self):
+        assert "seed" not in self._posted_payload({})
+
+    def test_seed_still_sent_for_models_that_accept_it(self):
+        payload = self._posted_payload({"openrouter_model": "google/gemini-nano-banana-2.1"})
+        assert payload["seed"] == 42
 
 
 # ── Provider 注册表测试 ─────────────────────────────────────────────────────

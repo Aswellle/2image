@@ -124,7 +124,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 |---|---|---|---|
 | **Pollinations.AI** | FLUX · Turbo · SANA (verified anonymous list; GPTImage in HQ mode) | No fixed daily quota; anonymous calls rate-limited | ❌ No registration needed |
 | **SiliconFlow** ⭐ | FLUX.1 · SDXL · Kolors · SDXL-Lightning / Turbo | Free credits on signup | ✅ Free registration |
-| **Google Gemini** | Nano Banana family (2.1 default; 2 / 2 Lite / Pro switchable) | No free tier for image models in the official API: billing required, pay per image | ✅ Free registration |
+| **Google Gemini** | Nano Banana family (Nano Banana 3 by default; 2.1 / 2 / 2 Lite / Pro switchable) | No free tier for image models in the official API: billing required, pay per image | ✅ Free registration |
 | **Tongyi Wanxiang (DashScope)** | wan2.6-t2i (default, sync protocol) · wan2.5-t2i (legacy async) | Free tier for new Alibaba Cloud users | ✅ Free registration |
 | **Bria AI Fibo** | Fibo | 100 free calls on signup | ✅ Free registration |
 | **Cloudflare Workers AI** | FLUX.1-schnell · FLUX.2-dev (HQ mode) · SDXL | 10k Neurons/day (~10–20 high-res images) | ✅ Free registration |
@@ -132,7 +132,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 | **StableHorde** | DreamShaper XL · Stable Diffusion | Anonymous available | ❌ Optional registration |
 | **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | Paid plans only — no free tier or trial | ✅ Free registration |
 | **Together AI** | FLUX.1-schnell (pay-as-you-go; the official free endpoint was retired) | Trial credits, if any, per the Together console | ✅ Free registration |
-| **OpenRouter** | Unified Image API (default gemini-3.1-flash-image) | Per-model billing; see model page for free availability | ✅ Free registration |
+| **OpenRouter** | Unified Image API (default gemini-nano-banana-3) | Per-model billing; see model page for free availability | ✅ Free registration |
 | **Segmind** | FLUX Schnell · SDXL · SD3 Medium | Pay-as-you-go; signup credits per the official site | ✅ Free registration |
 
 ### Paid APIs

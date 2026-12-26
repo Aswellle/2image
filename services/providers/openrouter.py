@@ -49,14 +49,19 @@ _LAST_DONE = [0.0]
 _MIN_INTV = 3.0
 
 _ENDPOINT = "https://openrouter.ai/api/v1/images"
-# 默认模型取自 openrouter.ai 公开模型表实测（2026-11，GET /api/v1/models
-# 过滤 output_modalities 含 image 的 13 个在册模型）——图像阵容即
-# Gemini 系 + GPT-Image 系；旧默认 bytedance-seed/seedream-4.5 不在
-# 在册列表（请求会报模型不存在），且当前无 $0 价格的免费图像模型，
-# 保留 free 分类是延续现有归类，实际以账户余量为准，失败时会被
-# 调度器跳过。
-DEFAULT_MODEL = "google/gemini-3.1-flash-image"
+# 默认模型取自 OpenRouter 公开模型表（2026-12-26 核对，GET /api/v1/models
+# 过滤 output_modalities 含 image：Google Nano Banana 系 8 个 ID——含 2 个
+# 2026-12-28 到期的 preview——加 openai/gpt-5.4-image-2，另有 :batch 变体
+# 与 auto 路由）。最新旗舰是 google/gemini-nano-banana-3（2026-12-08 上架），
+# 端点含 /api/v1/images。
+# 表内没有 $0 价格的图像模型，保留 free 分类是延续现有归类，实际以账户
+# 余量为准，失败时会被调度器跳过。
+DEFAULT_MODEL = "google/gemini-nano-banana-3"
 _DEFAULT_MODEL = DEFAULT_MODEL  # 兼容旧引用
+# 不接受 seed 的模型：Google 官方模型卡注明 Nano Banana 3 设置 seed /
+# temperature / topP / topK 会返回 HTTP 400；OpenRouter 的 Google 端点参数表
+# 也不含 seed。命中时不下发该字段，可复现性让位于请求被受理。
+_SEED_UNSUPPORTED = frozenset({"google/gemini-nano-banana-3"})
 _TIMEOUT = 120
 _MAX_RETRIES = 3
 
@@ -79,7 +84,7 @@ def try_openrouter(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Calla
         "n": 1,
         "size": f"{w}x{h}",
     }
-    if seed and seed > 0:
+    if seed and seed > 0 and model not in _SEED_UNSUPPORTED:
         payload["seed"] = seed
 
     # ── 持锁范围仅限限速等待：预占时间槽后立即放锁 ──────────────────
