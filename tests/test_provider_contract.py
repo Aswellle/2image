@@ -203,7 +203,8 @@ class TestReplicate:
         submit = _resp(200, {"id": "pred12345678", "status": "starting"})
         poll = _resp(200, {"id": "pred12345678", "status": "succeeded", "output": [f"data:image/png;base64,{PNG_B64}"]})
         sess = _fake_session(post=submit, get=poll)
-        with patch(f"{self.MOD}._get_session", return_value=sess), patch.object(mod.time, "sleep"):
+        # 轮询间隔由 _net.wait_before_retry 等待：睡眠发生在 _net 的 time 上
+        with patch(f"{self.MOD}._get_session", return_value=sess), patch("time.sleep"):
             data, _ = mod.try_replicate("cat", 1024, 1024, 1, self.CFG, lambda s: None)
         assert data == PNG_BYTES
 
@@ -220,7 +221,7 @@ class TestReplicate:
         submit = _resp(200, {"id": "pred12345678", "status": "starting"})
         poll = _resp(200, {"status": "failed", "error": "NSFW"})
         sess = _fake_session(post=submit, get=poll)
-        with patch(f"{self.MOD}._get_session", return_value=sess), patch.object(mod.time, "sleep"):
+        with patch(f"{self.MOD}._get_session", return_value=sess), patch("time.sleep"):
             with pytest.raises(ValueError, match="任务失败"):
                 mod.try_replicate("cat", 1024, 1024, 1, self.CFG, lambda s: None)
 
