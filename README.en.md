@@ -129,7 +129,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 | **Bria AI Fibo** | Fibo | 100 free calls on signup | ✅ Free registration |
 | **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell; HQ mode: FLUX.2 [klein] 9B / FLUX.2 [dev] | 10k Neurons/day (~95 1024² images on Klein 4B) | ✅ Free registration |
 | **HuggingFace** | Stable Diffusion 3 Medium | Free inference API | ✅ Free registration |
-| **StableHorde** | DreamShaper XL · Stable Diffusion | Anonymous available | ❌ Optional registration |
+| **StableHorde** | Picks a model with online workers before each request: FLUX.1-Schnell · AlbedoBase XL 3.1 · Stable Diffusion | Anonymous available | ❌ Optional registration |
 | **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | Paid plans only — no free tier or trial | ✅ Free registration |
 | **Together AI** | FLUX.1-schnell (pay-as-you-go; the official free endpoint was retired) | Trial credits, if any, per the Together console | ✅ Free registration |
 | **OpenRouter** | Unified Image API (default gemini-nano-banana-3) | Per-model billing; see model page for free availability | ✅ Free registration |

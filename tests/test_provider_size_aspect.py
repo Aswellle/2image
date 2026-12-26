@@ -268,6 +268,8 @@ def test_stablehorde_keeps_landscape_ratio():
     sess = FakeSession()
     sess.enqueue_many(
         [
+            # 提交前先查 /status/models 挑在线模型
+            FakeResponse(status_code=200, content=b'[{"name":"stable_diffusion","count":5}]'),
             FakeResponse(status_code=202, content=b'{"id":"job-1"}'),
             FakeResponse(status_code=200, content=b'{"done":true,"wait_time":0}'),
             FakeResponse(
@@ -281,7 +283,8 @@ def test_stablehorde_keeps_landscape_ratio():
         patch("time.sleep"),
     ):
         mod.try_stablehorde("a cat", *LANDSCAPE, 7, {}, lambda _m: None)
-    fw, fh = _dims_from_payload("sh_params", sess.requests[0]["json"])
+    posts = [r for r in sess.requests if r["method"] == "POST"]
+    fw, fh = _dims_from_payload("sh_params", posts[0]["json"])
     assert 1.55 <= _ratio(fw, fh) <= 2.05, (fw, fh)
 
 

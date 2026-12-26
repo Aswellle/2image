@@ -9,6 +9,7 @@ import base64
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
 from services.generation.errors import ProviderQuotaError
 
@@ -286,29 +287,79 @@ class TestIdeogram46:
 class TestStableHorde:
     MOD = "services.providers.stablehorde"
 
-    def test_success_anonymous(self):
+    FLUX = "Flux.1-Schnell fp8 (Compact)"
+    SDXL = "AlbedoBase XL 3.1"
+    MODEL_STATUS = [
+        {"name": FLUX, "count": 6},
+        {"name": SDXL, "count": 6},
+        {"name": "stable_diffusion", "count": 5},
+    ]
+
+    @staticmethod
+    def _done():
+        return _resp(200, {"done": True, "wait_time": 0})  # check
+
+    @staticmethod
+    def _status(model):
+        return _resp(200, {"generations": [{"img": "https://r2.example.com/a.png", "model": model}]})
+
+    @staticmethod
+    def _sampler(params):
+        return params["steps"], params["cfg_scale"], params["karras"], params["sampler_name"]
+
+    def _run(self, sess):
         import services.providers.stablehorde as mod
 
-        sess = MagicMock()
-        sess.post.return_value = _resp(200, {"id": "job1234567890abcdef"})
-        sess.get.side_effect = [
-            _resp(200, {"done": True, "wait_time": 0}),  # check
-            _resp(
-                200,
-                {
-                    "generations": [  # status
-                        {"img": "https://r2.example.com/a.png", "model": "DreamShaper XL"}
-                    ]
-                },
-            ),
-        ]
         with (
             patch(f"{self.MOD}._get_session", return_value=sess),
             patch.object(mod.time, "sleep"),
             patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
         ):
-            data, used = mod.try_stablehorde("cat", 512, 512, 1, {}, lambda s: None)  # 空 key = 匿名
-        assert data == PNG_BYTES and "StableHorde" in used
+            return mod.try_stablehorde("cat", 512, 512, 1, {}, lambda s: None)  # 空 key = 匿名
+
+    def test_success_anonymous(self):
+        """提交前查 /status/models：首选有 worker 的 FLUX.1-Schnell，按蒸馏模型的参数送。"""
+        sess = MagicMock()
+        sess.post.return_value = _resp(200, {"id": "job1234567890abcdef"})
+        sess.get.side_effect = [
+            _resp(200, self.MODEL_STATUS),
+            self._done(),
+            self._status(self.FLUX),
+        ]
+        data, used = self._run(sess)
+        assert data == PNG_BYTES and used == f"StableHorde/{self.FLUX}"
+        assert sess.get.call_args_list[0].args[0].endswith("/status/models")
+        body = sess.post.call_args.kwargs["json"]
+        assert body["models"] == [self.FLUX]
+        params = body["params"]
+        assert self._sampler(params) == (4, 1.0, False, "k_euler")
+        assert params["width"] == 512 and params["height"] == 512 and params["n"] == 1
+
+    def test_falls_back_to_sdxl_when_flux_has_no_worker(self):
+        """FLUX 无人承接时退到下一个在线候选，采样参数跟着换回 SD 系。"""
+        sess = MagicMock()
+        sess.post.return_value = _resp(200, {"id": "job1234567890abcdef"})
+        sess.get.side_effect = [
+            _resp(200, [{"name": self.FLUX, "count": 0}] + self.MODEL_STATUS[1:]),
+            self._done(),
+            self._status(self.SDXL),
+        ]
+        _, used = self._run(sess)
+        assert used == f"StableHorde/{self.SDXL}"
+        assert self._sampler(sess.post.call_args.kwargs["json"]["params"]) == (20, 7.5, True, "k_dpmpp_2m")
+
+    def test_model_status_failure_uses_stable_diffusion(self):
+        """状态查询失败不能挡住生成：退回长期在线的 stable_diffusion。"""
+        sess = MagicMock()
+        sess.post.return_value = _resp(200, {"id": "job1234567890abcdef"})
+        sess.get.side_effect = [
+            requests.exceptions.ReadTimeout("status timed out"),
+            self._done(),
+            self._status("stable_diffusion"),
+        ]
+        _, used = self._run(sess)
+        assert used == "StableHorde/stable_diffusion"
+        assert sess.post.call_args.kwargs["json"]["models"] == ["stable_diffusion"]
 
     def test_401_rejected(self):
         import services.providers.stablehorde as mod
@@ -350,6 +401,7 @@ class TestStableHorde:
         sess = MagicMock()
         sess.post.return_value = _resp(200, {"id": "job1234567890abcdef"})
         sess.get.side_effect = [
+            _resp(200, []),
             _resp(200, {"done": True}),
             _resp(200, {"generations": []}),
         ]

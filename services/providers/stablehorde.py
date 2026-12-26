@@ -13,6 +13,11 @@ v2 修复：
   3. 轮询超时提升：最多等 120s 而不是 60s；wait>90s 判断延后到 i>=10
   4. 图片下载加重定向跟随 + 重试
   5. 动态调整轮询间隔（前期 3s，队列长时 5s）
+
+v3（2026-12-26）：模型不再写死。提交前查 GET /status/models，从候选里挑
+当前有 worker 的（Flux.1-Schnell fp8 (Compact) → AlbedoBase XL 3.1 →
+stable_diffusion），各带官方推荐的采样参数——此前写死的 DreamShaper XL
+在官方模型列表里已无 worker。
 """
 
 import threading
@@ -51,11 +56,46 @@ _SH_LOCK = threading.Lock()
 _LAST_DONE_TS = [0.0]
 _MIN_INTERVAL = 3.0  # StableHorde 提交间隔（官方无明确限制，3s 保守）
 
+# 候选模型按「新 → 旧」排列，各带官方推荐的采样参数；提交前查一次
+# GET /status/models，取第一个当前有 worker 在跑的。Horde 的模型随 worker
+# 上下线：此前的首选 Dreamshaper 8 已从列表消失，DreamShaper XL 现在也没有
+# worker，请求只会一直排队。状态查询失败时退回长期在线的 stable_diffusion。
+_SD_PARAMS = {"steps": 20, "cfg_scale": 7.5, "karras": True, "sampler_name": "k_dpmpp_2m"}
+# FLUX.1 [schnell] 是蒸馏模型：官方推荐 1~4 步、关闭 guidance
+_FLUX_PARAMS = {"steps": 4, "cfg_scale": 1.0, "karras": False, "sampler_name": "k_euler"}
+_CANDIDATES: tuple[tuple[str, dict], ...] = (
+    ("Flux.1-Schnell fp8 (Compact)", _FLUX_PARAMS),
+    ("AlbedoBase XL 3.1", _SD_PARAMS),
+    ("stable_diffusion", _SD_PARAMS),
+)
+
+
+def _pick_model(cfg: dict, log: Callable) -> Tuple[str, dict]:
+    """挑一个当前有 worker 在跑的候选模型及其采样参数。"""
+    online: dict[str, int] = {}
+    try:
+        resp = _get_session().get(f"{_BASE}/status/models", headers={"Client-Agent": _AGENT}, timeout=10)
+        if resp.status_code == 200:
+            online = {
+                str(item.get("name")): int(item.get("count") or 0)
+                for item in resp.json()
+                if isinstance(item, dict) and item.get("name")
+            }
+    except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+        log(f"  模型状态查询失败，按兜底模型提交: {exc}")
+    for name, params in _CANDIDATES:
+        if online.get(name, 0) > 0:
+            log(f"  模型: {name}（{online[name]} 个 worker 在线）")
+            return name, params
+    return _CANDIDATES[-1]
+
 
 def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
     api_key = cfg.get("stablehorde_key", "").strip() or "0000000000"
     anon = api_key == "0000000000"
     log(f"► StableHorde（{'匿名' if anon else '自定义Key'}）…")
+
+    model, gen_params = _pick_model(cfg, log)
 
     # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
     sw, sh = fit_size(w, h, 1024, 64, 64)
@@ -70,16 +110,11 @@ def try_stablehorde(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         "params": {
             "width": sw,
             "height": sh,
-            "steps": 20,
-            "cfg_scale": 7.5,
             "seed": str(seed % 2_147_483_647),
-            "karras": True,
-            "sampler_name": "k_dpmpp_2m",
             "n": 1,
+            **gen_params,
         },
-        # "Dreamshaper 8" 已从 horde 模型列表下线，改用仍在列表上的 DreamShaper XL；
-        # stable_diffusion 长期可用，作为兜底。
-        "models": ["DreamShaper XL", "stable_diffusion"],
+        "models": [model],
         "shared": True,
         "r2": True,
         "slow_workers": True,  # 允许慢速 worker，增加成功率

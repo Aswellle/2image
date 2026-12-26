@@ -128,7 +128,7 @@ python main.py
 | **Bria AI Fibo** | Fibo | 注册送 100 次调用 | ✅ 免费注册 |
 | **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell；高质量档 FLUX.2 [klein] 9B / FLUX.2 [dev] | 1 万 Neurons/天（Klein 4B 约 95 张 1024² 图） | ✅ 免费注册 |
 | **HuggingFace** | Stable Diffusion 3 Medium | 免费推理 API | ✅ 免费注册 |
-| **StableHorde** | DreamShaper XL · Stable Diffusion | 匿名可用 | ❌ 可选注册 |
+| **StableHorde** | 提交前按在线 worker 自动选模型：FLUX.1-Schnell · AlbedoBase XL 3.1 · Stable Diffusion | 匿名可用 | ❌ 可选注册 |
 | **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | 仅付费订阅，无免费层与试用 | ✅ 免费注册 |
 | **Together AI** | FLUX.1-schnell（按量计费，官方免费端点已下线） | 新户赠送额度以 Together 控制台为准 | ✅ 免费注册 |
 | **OpenRouter** | 统一 Image API（默认 gemini-nano-banana-3） | 按所选模型计费，免费可用性请以模型页为准 | ✅ 免费注册 |
