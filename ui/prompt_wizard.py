@@ -36,6 +36,7 @@ from services.prompt_assistant import (
     generate_prompt,
     get_templates_by_category,
     load_prompt_history,
+    missing_llm_key,
     prompt_budget_info,
     save_prompt_history,
 )
@@ -1571,9 +1572,13 @@ class PromptWizard(tk.Toplevel):
         LLMWizard(self, self.app.cfg, on_save=_on_save)
 
     def _update_key_status_btn(self):
-        """根据当前密钥配置状态更新标签栏右侧按钮的文字和颜色。"""
-        sf_ok = bool(self.app.cfg.get("sf_key", "").strip())
-        if sf_ok:
+        """Label and colour of the key button in the tab bar, judged by the selected preset.
+
+        Looking at the SiliconFlow key alone was not enough: with a DeepSeek
+        preset, generation only accepts the DeepSeek key, so the button read
+        "Model Configured" while every attempt failed.
+        """
+        if missing_llm_key(self.app.cfg) is None:
             text, bg, fg = _("wizard_model_configured"), C["chip_ok_bg"], C["chip_ok_fg"]
         else:
             text, bg, fg = _("wizard_configure_key"), C["dis_bg"], C["chip_bad_fg"]

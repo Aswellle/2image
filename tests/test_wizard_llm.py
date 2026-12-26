@@ -254,3 +254,34 @@ def test_siliconflow_candidate_list_is_taken_from_the_fallback_chain():
     assert [name for name, _desc in wz._SF_MODELS_INFO] == [_SF_MODEL_LABELS[m].rstrip(" 🥇") for m in _SF_MODELS]
     assert "🥇" not in "".join(name for name, _desc in wz._SF_MODELS_INFO)
     assert {key for key, _title, _desc in wz._DEEPSEEK_PRESETS_INFO} == set(_DEEPSEEK_PRESET_MODELS)
+
+
+# ── 提示词助手窗口右上角的密钥状态按钮 ────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("overrides", "configured"),
+    [
+        ({}, False),
+        ({"sf_key": "sk-sf"}, True),
+        ({"prompt_llm_preset": "deepseek_flash", "sf_key": "sk-sf"}, False),
+        ({"prompt_llm_preset": "deepseek_flash", "deepseek_key": "sk-ds"}, True),
+        ({"deepseek_key": "sk-ds"}, False),
+    ],
+)
+def test_prompt_wizard_key_button_follows_the_selected_preset(app, overrides, configured):
+    """按钮按「所选预设的 Key 是否就绪」显示，而不是只看硅基流动 Key。
+
+    预设是 DeepSeek、只填了硅基流动 Key 时，按钮此前写着「模型已配置」，
+    每次生成都失败；反过来只填了 DeepSeek Key 时又一直提示去配置。
+    """
+    real, _cfg_backup = app
+    real.cfg.update(overrides)
+    real._open_prompt_wizard()
+    pw = real._prompt_wizard
+    try:
+        expected = _("wizard_model_configured") if configured else _("wizard_configure_key")
+        assert str(pw._key_status_btn.cget("text")) == expected
+    finally:
+        _destroy(pw)
+        real._prompt_wizard = None
