@@ -25,7 +25,7 @@ from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
 from ui.components.key_field import key_field
-from ui.external_link import open_url
+from ui.components.link_button import link_button
 from ui.model_choice import model_choices, model_id_from_display
 
 
@@ -212,30 +212,8 @@ class ConfigWizard(tk.Toplevel):
         self.sf_var, self.sf_entry = key_field(inner, _("wz_sf_key_label"), self.cfg.get("sf_key", ""), padx=PX)
         sf_btns = tk.Frame(inner, bg=C["bg"])
         sf_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            sf_btns,
-            text=_("wz_sf_register"),
-            font=F["body"],
-            bg=C["ok"],
-            fg=C["ok_fg"],
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://cloud.siliconflow.cn/account/ak", self),
-        ).pack(side="left")
-        tk.Button(
-            sf_btns,
-            text=_("wz_sf_get_key"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://cloud.siliconflow.cn/account/ak", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(sf_btns, _("wz_sf_register"), "https://cloud.siliconflow.cn/", self)
+        link_button(sf_btns, _("wz_sf_get_key"), "https://cloud.siliconflow.cn/account/ak", self)
         self._hint(inner, _("wz_sf_hint"), PX)
 
         # ══════════════════════════════════════════════════════
@@ -273,18 +251,7 @@ class ConfigWizard(tk.Toplevel):
         )
         poll_btns = tk.Frame(inner, bg=C["bg"])
         poll_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            poll_btns,
-            text=_("wz_poll_website"),
-            font=F["body"],
-            bg=C["keep_bg"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://pollinations.ai", self),
-        ).pack(side="left")
+        link_button(poll_btns, _("wz_poll_website"), "https://pollinations.ai", self)
 
         # v7：Pollinations 新平台可能已要求鉴权，留一个可选 Key 输入框
         self.pk_var, self.pk_entry = key_field(
@@ -317,42 +284,9 @@ class ConfigWizard(tk.Toplevel):
 
         cf_btns = tk.Frame(inner, bg=C["bg"])
         cf_btns.pack(fill="x", padx=PX, pady=(10, 0))
-        tk.Button(
-            cf_btns,
-            text=_("wz_cf_register"),
-            font=F["body"],
-            bg=C["cmp_a"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://dash.cloudflare.com", self),
-        ).pack(side="left")
-        tk.Button(
-            cf_btns,
-            text=_("wz_cf_create_token"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://dash.cloudflare.com/profile/api-tokens", self),
-        ).pack(side="left", padx=(8, 0))
-        tk.Button(
-            cf_btns,
-            text=_("wz_cf_docs"),
-            font=F["body"],
-            bg=C["chip_info_bg"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://developers.cloudflare.com/workers-ai/models/", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(cf_btns, _("wz_cf_register"), "https://dash.cloudflare.com", self)
+        link_button(cf_btns, _("wz_cf_create_token"), "https://dash.cloudflare.com/profile/api-tokens", self)
+        link_button(cf_btns, _("wz_cf_docs"), "https://developers.cloudflare.com/workers-ai/models/", self)
         self._hint(inner, _("wz_cf_hint"), PX)
 
         # ══════════════════════════════════════════════════════
@@ -373,30 +307,8 @@ class ConfigWizard(tk.Toplevel):
         self.ml_var, self.ml_entry = key_field(inner, _("wz_ml_key_label"), self.cfg.get("modelslab_key", ""), padx=PX)
         ml_btns = tk.Frame(inner, bg=C["bg"])
         ml_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            ml_btns,
-            text=_("wz_ml_register"),
-            font=F["body"],
-            bg=C["purple"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://modelslab.com", self),
-        ).pack(side="left")
-        tk.Button(
-            ml_btns,
-            text=_("wz_ml_get_key"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://modelslab.com/dashboard/api-keys", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(ml_btns, _("wz_ml_register"), "https://modelslab.com", self)
+        link_button(ml_btns, _("wz_ml_get_key"), "https://modelslab.com/dashboard/api-keys", self)
         self._hint(inner, _("wz_ml_hint"), PX)
 
         # ══════════════════════════════════════════════════════
@@ -416,30 +328,8 @@ class ConfigWizard(tk.Toplevel):
         self.sg_var, self.sg_entry = key_field(inner, _("wz_sg_key_label"), self.cfg.get("segmind_key", ""), padx=PX)
         sg_btns = tk.Frame(inner, bg=C["bg"])
         sg_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            sg_btns,
-            text=_("wz_sg_register"),
-            font=F["body"],
-            bg="#d97706",
-            fg=C["warn_fg"],
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://www.segmind.com", self),
-        ).pack(side="left")
-        tk.Button(
-            sg_btns,
-            text=_("wz_sg_get_key"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://platform.segmind.com/api-keys", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(sg_btns, _("wz_sg_register"), "https://www.segmind.com", self)
+        link_button(sg_btns, _("wz_sg_get_key"), "https://platform.segmind.com/api-keys", self)
 
         # ══════════════════════════════════════════════════════
         #   6. HuggingFace
@@ -457,30 +347,8 @@ class ConfigWizard(tk.Toplevel):
         self.hf_var, self.hf_entry = key_field(inner, _("wz_hf_key_label"), self.cfg.get("hf_token", ""), padx=PX)
         hf_btns = tk.Frame(inner, bg=C["bg"])
         hf_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            hf_btns,
-            text=_("wz_hf_register"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://huggingface.co/join", self),
-        ).pack(side="left")
-        tk.Button(
-            hf_btns,
-            text=_("wz_hf_create_token"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://huggingface.co/settings/tokens/new?tokenType=read", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(hf_btns, _("wz_hf_register"), "https://huggingface.co/join", self)
+        link_button(hf_btns, _("wz_hf_create_token"), "https://huggingface.co/settings/tokens/new?tokenType=read", self)
 
         # ══════════════════════════════════════════════════════
         #   7. StableHorde（兜底）
@@ -500,18 +368,7 @@ class ConfigWizard(tk.Toplevel):
         )
         sh_btns = tk.Frame(inner, bg=C["bg"])
         sh_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            sh_btns,
-            text=_("wz_sh_register"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://stablehorde.net/register", self),
-        ).pack(side="left")
+        link_button(sh_btns, _("wz_sh_register"), "https://stablehorde.net/register", self)
 
         # ══════════════════════════════════════════════════════
         #   8. Together AI（v5 新增）
@@ -530,30 +387,8 @@ class ConfigWizard(tk.Toplevel):
         self.ta_var, self.ta_entry = key_field(inner, _("wz_ta_key_label"), self.cfg.get("together_key", ""), padx=PX)
         ta_btns = tk.Frame(inner, bg=C["bg"])
         ta_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            ta_btns,
-            text=_("wz_ta_register"),
-            font=F["body"],
-            bg=C["ok"],
-            fg=C["ok_fg"],
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://api.together.ai/", self),
-        ).pack(side="left")
-        tk.Button(
-            ta_btns,
-            text=_("wz_ta_get_key"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://api.together.ai/settings/api-keys", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(ta_btns, _("wz_ta_register"), "https://api.together.ai/", self)
+        link_button(ta_btns, _("wz_ta_get_key"), "https://api.together.ai/settings/api-keys", self)
         self._hint(inner, _("wz_ta_hint"), PX)
 
         # ══════════════════════════════════════════════════════
@@ -574,30 +409,8 @@ class ConfigWizard(tk.Toplevel):
         self.gm_var, self.gm_entry = key_field(inner, _("wz_gm_key_label"), self.cfg.get("gemini_key", ""), padx=PX)
         gm_btns = tk.Frame(inner, bg=C["bg"])
         gm_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            gm_btns,
-            text=_("wz_gm_register"),
-            font=F["body"],
-            bg=C["ok"],
-            fg=C["ok_fg"],
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://aistudio.google.com/app/apikey", self),
-        ).pack(side="left")
-        tk.Button(
-            gm_btns,
-            text=_("wz_gm_get_key"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://aistudio.google.com/app/apikey", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(gm_btns, _("wz_gm_register"), "https://aistudio.google.com/", self)
+        link_button(gm_btns, _("wz_gm_get_key"), "https://aistudio.google.com/app/apikey", self)
         self._hint(inner, _("wz_gm_hint"), PX)
         gm_mrow = tk.Frame(inner, bg=C["bg"])
         gm_mrow.pack(fill="x", padx=PX, pady=(8, 0))
@@ -634,30 +447,8 @@ class ConfigWizard(tk.Toplevel):
         self.ds_var, self.ds_entry = key_field(inner, _("wz_ds_key_label"), self.cfg.get("dashscope_key", ""), padx=PX)
         ds_btns = tk.Frame(inner, bg=C["bg"])
         ds_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            ds_btns,
-            text=_("wz_ds_register"),
-            font=F["body"],
-            bg="#ff6a00",
-            fg=C["warn_fg"],
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://dashscope.console.aliyun.com/", self),
-        ).pack(side="left")
-        tk.Button(
-            ds_btns,
-            text=_("wz_ds_get_key"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://dashscope.console.aliyun.com/apiKey", self),
-        ).pack(side="left", padx=(8, 0))
+        link_button(ds_btns, _("wz_ds_register"), "https://dashscope.console.aliyun.com/", self)
+        link_button(ds_btns, _("wz_ds_get_key"), "https://dashscope.console.aliyun.com/apiKey", self)
         # 模型下拉：此前本族只能手改 config.json 才能换模型
         ds_model_row = tk.Frame(inner, bg=C["bg"])
         ds_model_row.pack(fill="x", padx=PX, pady=(8, 0))
@@ -688,18 +479,7 @@ class ConfigWizard(tk.Toplevel):
         self.br_var, self.br_entry = key_field(inner, _("wz_br_key_label"), self.cfg.get("bria_key", ""), padx=PX)
         br_btns = tk.Frame(inner, bg=C["bg"])
         br_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            br_btns,
-            text=_("wz_br_register"),
-            font=F["body"],
-            bg=C["purple"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://platform.bria.ai/", self),
-        ).pack(side="left")
+        link_button(br_btns, _("wz_br_register"), "https://platform.bria.ai/", self)
 
         # ══════════════════════════════════════════════════════
         #   12. OpenRouter 统一 Image API
@@ -732,18 +512,7 @@ class ConfigWizard(tk.Toplevel):
         ).pack(side="left", fill="x", expand=True, padx=(6, 0), ipady=4)
         or_btns = tk.Frame(inner, bg=C["bg"])
         or_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Button(
-            or_btns,
-            text=_("wz_or_register"),
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=5,
-            cursor="hand2",
-            command=lambda: open_url("https://openrouter.ai/keys", self),
-        ).pack(side="left")
+        link_button(or_btns, _("wz_or_register"), "https://openrouter.ai/keys", self)
 
         # ══════════════════════════════════════════════════════
         #   变体质量模式

@@ -100,3 +100,36 @@ def test_menu_registration_links_agree_with_the_wizards():
 
     assert len(menu) >= 10, "没有解析到菜单里的链接"
     assert sorted(menu - wizards) == [], sorted(menu - wizards)
+
+
+def _wizard_link_rows() -> dict[str, list[str]]:
+    """向导源码里每个链接按钮所在的行容器 → 它打开的地址。"""
+    rows: dict[str, list[str]] = {}
+    pattern = re.compile(r'link_button\(\s*(\w+), _\("\w+"\), "([^"]+)", self\s*\)')
+    for name in ("wizard_free.py", "wizard_paid.py"):
+        for parent, url in pattern.findall((ROOT / "ui" / name).read_text(encoding="utf-8")):
+            rows.setdefault(f"{name}:{parent}", []).append(url)
+    return rows
+
+
+def test_wizard_link_buttons_open_distinct_pages():
+    """同一行里的链接按钮必须指向不同页面。
+
+    硅基流动的「注册」和「获取 API Key」曾指向同一个地址，Gemini 的
+    「打开 AI Studio」和「生成 API Key」也是——两个按钮其实是一个动作。
+    """
+    rows = _wizard_link_rows()
+    assert len(rows) >= 12, "没有解析到向导里的链接按钮"
+    dupes = {row: urls for row, urls in rows.items() if len(set(urls)) != len(urls)}
+    assert dupes == {}, dupes
+
+
+def test_wizards_open_links_only_through_the_shared_button():
+    """向导里的外链按钮只能来自 ui.components.link_button。
+
+    免费向导此前每个接口各配一种底色（绿 / 深绿 / 蓝 / 紫 / 橙），其中
+    绿色的「注册」和底部的主按钮「保存并开始使用」是同一种绿。
+    """
+    for name in ("wizard_free.py", "wizard_paid.py"):
+        src = (ROOT / "ui" / name).read_text(encoding="utf-8")
+        assert "open_url(" not in src, f"{name} 绕过共用链接按钮直接调 open_url"

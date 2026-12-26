@@ -2119,8 +2119,8 @@ STRINGS = {
         "en": "🌐 OpenAI Sign up / Top-up",
     },
     "wizard_paid_openai_key_btn": {
-        "zh-CN": "🔑 生成 API Key",
-        "en": "🔑 Generate API Key",
+        "zh-CN": "🔑 获取 API Key",
+        "en": "🔑 Get API Key",
     },
     "wizard_paid_stability_section_title": {
         "zh-CN": "Stability AI  (Stable Image)",
@@ -3193,8 +3193,8 @@ STRINGS = {
         "en": "🌐 Sign up for SiliconFlow (free)",
     },
     "wz_sf_get_key": {
-        "zh-CN": "🔑 登录后获取 API Key",
-        "en": "🔑 Get API Key (after sign-in)",
+        "zh-CN": "🔑 获取 API Key",
+        "en": "🔑 Get API Key",
     },
     "wz_sf_hint": {
         "zh-CN": "📋 步骤：打开链接 → 注册/登录 → 账户 → API密钥 → 新建 → 复制（格式: sk-xxxxx）",
@@ -3319,8 +3319,8 @@ STRINGS = {
         "en": "🌐 Sign up for ModelsLab",
     },
     "wz_ml_get_key": {
-        "zh-CN": "🔑 Dashboard → API Keys",
-        "en": "🔑 Dashboard → API Keys",
+        "zh-CN": "🔑 获取 API Key",
+        "en": "🔑 Get API Key",
     },
     "wz_ml_hint": {
         "zh-CN": "📋 步骤：注册 → Dashboard → API Keys → Copy Key",
@@ -3355,8 +3355,8 @@ STRINGS = {
         "en": "🌐 Sign up for Segmind",
     },
     "wz_sg_get_key": {
-        "zh-CN": "🔑 Dashboard → API Keys",
-        "en": "🔑 Dashboard → API Keys",
+        "zh-CN": "🔑 获取 API Key",
+        "en": "🔑 Get API Key",
     },
     "wz_hf_title": {
         "zh-CN": "HuggingFace Token",
@@ -3479,8 +3479,8 @@ STRINGS = {
         "en": "🌐 Open Google AI Studio",
     },
     "wz_gm_get_key": {
-        "zh-CN": "🔑 生成 API Key",
-        "en": "🔑 Generate API Key",
+        "zh-CN": "🔑 获取 API Key",
+        "en": "🔑 Get API Key",
     },
     "wz_gm_hint": {
         "zh-CN": "📋 步骤：用 Google 账号登录 AI Studio → Get API Key → Create API Key → 复制",

@@ -46,7 +46,7 @@ from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
 from config.ui_geometry import scaled
 from ui.components import bind_wraplength, wheel_steps
 from ui.components.key_field import key_field
-from ui.external_link import open_url
+from ui.components.link_button import link_button
 from ui.model_choice import model_choices, model_id_from_display
 
 
@@ -257,8 +257,8 @@ class PaidWizard(tk.Toplevel):
 
         btns1 = tk.Frame(inner, bg=C["bg"])
         btns1.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns1, _("wizard_paid_openai_register_btn"), "https://platform.openai.com/account/billing")
-        self._link_btn(btns1, _("wizard_paid_openai_key_btn"), "https://platform.openai.com/api-keys")
+        link_button(btns1, _("wizard_paid_openai_register_btn"), "https://platform.openai.com/account/billing", self)
+        link_button(btns1, _("wizard_paid_openai_key_btn"), "https://platform.openai.com/api-keys", self)
         self._divider(inner)
 
         # ══ 2. Stability AI ══
@@ -288,8 +288,8 @@ class PaidWizard(tk.Toplevel):
         )
         btns2 = tk.Frame(inner, bg=C["bg"])
         btns2.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns2, _("wizard_paid_stability_register_btn"), "https://platform.stability.ai/")
-        self._link_btn(btns2, _("wizard_paid_stability_key_btn"), "https://platform.stability.ai/account/keys")
+        link_button(btns2, _("wizard_paid_stability_register_btn"), "https://platform.stability.ai/", self)
+        link_button(btns2, _("wizard_paid_stability_key_btn"), "https://platform.stability.ai/account/keys", self)
         self._divider(inner)
 
         # ══ 3. Replicate ══
@@ -323,8 +323,8 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 0))
         btns3 = tk.Frame(inner, bg=C["bg"])
         btns3.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns3, _("wizard_paid_replicate_register_btn"), "https://replicate.com/")
-        self._link_btn(btns3, _("wizard_paid_replicate_token_btn"), "https://replicate.com/account/api-tokens")
+        link_button(btns3, _("wizard_paid_replicate_register_btn"), "https://replicate.com/", self)
+        link_button(btns3, _("wizard_paid_replicate_token_btn"), "https://replicate.com/account/api-tokens", self)
         self._divider(inner)
 
         # ══ 4. 火山引擎豆包 (v3 新增) ══
@@ -363,9 +363,12 @@ class PaidWizard(tk.Toplevel):
         )
         btns4 = tk.Frame(inner, bg=C["bg"])
         btns4.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns4, _("wizard_paid_ark_register_btn"), "https://www.volcengine.com/")
-        self._link_btn(
-            btns4, _("wizard_paid_ark_key_btn"), "https://console.volcengine.com/ark/region:ark+cn-beijing/overview"
+        link_button(btns4, _("wizard_paid_ark_register_btn"), "https://www.volcengine.com/", self)
+        link_button(
+            btns4,
+            _("wizard_paid_ark_key_btn"),
+            "https://console.volcengine.com/ark/region:ark+cn-beijing/overview",
+            self,
         )
         self._divider(inner)
 
@@ -400,8 +403,8 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 0))
         btns5 = tk.Frame(inner, bg=C["bg"])
         btns5.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns5, _("wizard_paid_bfl_register_btn"), "https://dashboard.bfl.ai")
-        self._link_btn(btns5, _("wizard_paid_bfl_key_btn"), "https://dashboard.bfl.ai/get-started")
+        link_button(btns5, _("wizard_paid_bfl_register_btn"), "https://dashboard.bfl.ai", self)
+        link_button(btns5, _("wizard_paid_bfl_key_btn"), "https://dashboard.bfl.ai/get-started", self)
         self._divider(inner)
 
         # ══ 6. xAI Grok Imagine ══
@@ -435,8 +438,8 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 0))
         btns6 = tk.Frame(inner, bg=C["bg"])
         btns6.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns6, _("wizard_paid_xai_register_btn"), "https://x.ai/api")
-        self._link_btn(btns6, _("wizard_paid_xai_key_btn"), "https://console.x.ai")
+        link_button(btns6, _("wizard_paid_xai_register_btn"), "https://x.ai/api", self)
+        link_button(btns6, _("wizard_paid_xai_key_btn"), "https://console.x.ai", self)
         self._divider(inner)
 
         # ══ 7. Ideogram 4.6（商业）══
@@ -468,8 +471,8 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 0))
         btns7 = tk.Frame(inner, bg=C["bg"])
         btns7.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns7, _("wizard_paid_ideogram_register_btn"), "https://ideogram.ai/")
-        self._link_btn(btns7, _("wizard_paid_ideogram_key_btn"), "https://ideogram.ai/manage-api")
+        link_button(btns7, _("wizard_paid_ideogram_register_btn"), "https://ideogram.ai/", self)
+        link_button(btns7, _("wizard_paid_ideogram_key_btn"), "https://ideogram.ai/manage-api", self)
         self._divider(inner)
 
         # ══ 8. fal.ai FLUX（商业）══
@@ -503,8 +506,8 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 0))
         btns8 = tk.Frame(inner, bg=C["bg"])
         btns8.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns8, _("wizard_paid_fal_register_btn"), "https://fal.ai/")
-        self._link_btn(btns8, _("wizard_paid_fal_key_btn"), "https://fal.ai/dashboard/keys")
+        link_button(btns8, _("wizard_paid_fal_register_btn"), "https://fal.ai/", self)
+        link_button(btns8, _("wizard_paid_fal_key_btn"), "https://fal.ai/dashboard/keys", self)
         self._divider(inner)
 
         # ══ 9. Recraft V4.1（商业）══
@@ -559,8 +562,8 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 0))
         btns9 = tk.Frame(inner, bg=C["bg"])
         btns9.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns9, _("wizard_paid_recraft_register_btn"), "https://www.recraft.ai/")
-        self._link_btn(btns9, _("wizard_paid_recraft_key_btn"), "https://www.recraft.ai/profile/api")
+        link_button(btns9, _("wizard_paid_recraft_register_btn"), "https://www.recraft.ai/", self)
+        link_button(btns9, _("wizard_paid_recraft_key_btn"), "https://www.recraft.ai/profile/api", self)
         self._divider(inner)
 
         # ══ 10. MiniMax H3 Image（商业）══
@@ -594,11 +597,12 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left", padx=(6, 0))
         btns10 = tk.Frame(inner, bg=C["bg"])
         btns10.pack(fill="x", padx=PX, pady=(8, 0))
-        self._link_btn(btns10, _("wizard_paid_minimax_register_btn"), "https://platform.minimax.io/")
-        self._link_btn(
+        link_button(btns10, _("wizard_paid_minimax_register_btn"), "https://platform.minimax.io/", self)
+        link_button(
             btns10,
             _("wizard_paid_minimax_key_btn"),
             "https://platform.minimax.io/user-center/basic-information/interface-key",
+            self,
         )
         self._divider(inner)
 
@@ -718,20 +722,6 @@ class PaidWizard(tk.Toplevel):
 
     def _divider(self, parent):
         tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)
-
-    def _link_btn(self, parent, text, url):
-        tk.Button(
-            parent,
-            text=text,
-            font=F["body"],
-            bg=C["acc"],
-            fg="white",
-            bd=0,
-            padx=12,
-            pady=6,
-            cursor="hand2",
-            command=lambda: open_url(url, self),
-        ).pack(side="left", padx=(0, 8), pady=4)
 
     def _save(self):
         budget = parse_budget_input(self.budget_var.get())
