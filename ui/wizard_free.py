@@ -24,9 +24,8 @@ from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.components.key_field import key_field
 from ui.external_link import open_url
-from ui.tooltip import attach_tooltip
-from ui.icons import glyph, icon_font
 from ui.model_choice import model_choices, model_id_from_display
 
 
@@ -210,25 +209,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        sf_row = tk.Frame(inner, bg=C["bg"])
-        sf_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(sf_row, text=_("wz_sf_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef0 = tk.Frame(sf_row, bg=C["entry"])
-        ef0.pack(fill="x", pady=(4, 0))
-        self.sf_var = tk.StringVar(value=self.cfg.get("sf_key", ""))
-        self.sf_entry = tk.Entry(
-            ef0,
-            textvariable=self.sf_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.sf_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef0, self.sf_entry)
+        self.sf_var, self.sf_entry = key_field(inner, _("wz_sf_key_label"), self.cfg.get("sf_key", ""), padx=PX)
         sf_btns = tk.Frame(inner, bg=C["bg"])
         sf_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -306,25 +287,9 @@ class ConfigWizard(tk.Toplevel):
         ).pack(side="left")
 
         # v7：Pollinations 新平台可能已要求鉴权，留一个可选 Key 输入框
-        poll_key_row = tk.Frame(inner, bg=C["bg"])
-        poll_key_row.pack(fill="x", padx=PX, pady=(10, 0))
-        tk.Label(poll_key_row, text=_("wz_poll_key_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(anchor="w")
-        ef_pk = tk.Frame(poll_key_row, bg=C["entry"])
-        ef_pk.pack(fill="x", pady=(4, 0))
-        self.pk_var = tk.StringVar(value=self.cfg.get("pollinations_key", ""))
-        self.pk_entry = tk.Entry(
-            ef_pk,
-            textvariable=self.pk_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
+        self.pk_var, self.pk_entry = key_field(
+            inner, _("wz_poll_key_label"), self.cfg.get("pollinations_key", ""), padx=PX
         )
-        self.pk_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_pk, self.pk_entry)
 
         # ══════════════════════════════════════════════════════
         #   3. Cloudflare Workers AI
@@ -342,44 +307,13 @@ class ConfigWizard(tk.Toplevel):
             PX,
         )
 
-        cf_row = tk.Frame(inner, bg=C["bg"])
-        cf_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(cf_row, text=_("wz_cf_account_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_cfid = tk.Frame(cf_row, bg=C["entry"])
-        ef_cfid.pack(fill="x", pady=(4, 0))
-        self.cf_id_var = tk.StringVar(value=self.cfg.get("cf_account_id", ""))
-        cf_id_entry = tk.Entry(
-            ef_cfid,
-            textvariable=self.cf_id_var,
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
+        self.cf_id_var, self.cf_id_entry = key_field(
+            inner, _("wz_cf_account_label"), self.cfg.get("cf_account_id", ""), padx=PX, secret=False
         )
-        cf_id_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._gb(ef_cfid, cf_id_entry)
 
-        cf_tok_row = tk.Frame(inner, bg=C["bg"])
-        cf_tok_row.pack(fill="x", padx=PX, pady=(10, 0))
-        tk.Label(cf_tok_row, text=_("wz_cf_token_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_cftok = tk.Frame(cf_tok_row, bg=C["entry"])
-        ef_cftok.pack(fill="x", pady=(4, 0))
-        self.cf_tok_var = tk.StringVar(value=self.cfg.get("cf_api_token", ""))
-        cf_tok_entry = tk.Entry(
-            ef_cftok,
-            textvariable=self.cf_tok_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
+        self.cf_tok_var, self.cf_tok_entry = key_field(
+            inner, _("wz_cf_token_label"), self.cfg.get("cf_api_token", ""), padx=PX
         )
-        cf_tok_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_cftok, cf_tok_entry)
 
         cf_btns = tk.Frame(inner, bg=C["bg"])
         cf_btns.pack(fill="x", padx=PX, pady=(10, 0))
@@ -436,25 +370,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        ml_row = tk.Frame(inner, bg=C["bg"])
-        ml_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(ml_row, text=_("wz_ml_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_ml = tk.Frame(ml_row, bg=C["entry"])
-        ef_ml.pack(fill="x", pady=(4, 0))
-        self.ml_var = tk.StringVar(value=self.cfg.get("modelslab_key", ""))
-        self.ml_entry = tk.Entry(
-            ef_ml,
-            textvariable=self.ml_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.ml_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_ml, self.ml_entry)
+        self.ml_var, self.ml_entry = key_field(inner, _("wz_ml_key_label"), self.cfg.get("modelslab_key", ""), padx=PX)
         ml_btns = tk.Frame(inner, bg=C["bg"])
         ml_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -497,25 +413,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        sg_row = tk.Frame(inner, bg=C["bg"])
-        sg_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(sg_row, text=_("wz_sg_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_sg = tk.Frame(sg_row, bg=C["entry"])
-        ef_sg.pack(fill="x", pady=(4, 0))
-        self.sg_var = tk.StringVar(value=self.cfg.get("segmind_key", ""))
-        self.sg_entry = tk.Entry(
-            ef_sg,
-            textvariable=self.sg_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.sg_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_sg, self.sg_entry)
+        self.sg_var, self.sg_entry = key_field(inner, _("wz_sg_key_label"), self.cfg.get("segmind_key", ""), padx=PX)
         sg_btns = tk.Frame(inner, bg=C["bg"])
         sg_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -556,25 +454,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        hf_row = tk.Frame(inner, bg=C["bg"])
-        hf_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(hf_row, text=_("wz_hf_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef1 = tk.Frame(hf_row, bg=C["entry"])
-        ef1.pack(fill="x", pady=(4, 0))
-        self.hf_var = tk.StringVar(value=self.cfg.get("hf_token", ""))
-        self.hf_entry = tk.Entry(
-            ef1,
-            textvariable=self.hf_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.hf_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef1, self.hf_entry)
+        self.hf_var, self.hf_entry = key_field(inner, _("wz_hf_key_label"), self.cfg.get("hf_token", ""), padx=PX)
         hf_btns = tk.Frame(inner, bg=C["bg"])
         hf_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -615,25 +495,9 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        sh_row = tk.Frame(inner, bg=C["bg"])
-        sh_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(sh_row, text=_("wz_sh_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef2 = tk.Frame(sh_row, bg=C["entry"])
-        ef2.pack(fill="x", pady=(4, 0))
-        self.sh_var = tk.StringVar(value=self.cfg.get("stablehorde_key", ""))
-        self.sh_entry = tk.Entry(
-            ef2,
-            textvariable=self.sh_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
+        self.sh_var, self.sh_entry = key_field(
+            inner, _("wz_sh_key_label"), self.cfg.get("stablehorde_key", ""), padx=PX
         )
-        self.sh_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef2, self.sh_entry)
         sh_btns = tk.Frame(inner, bg=C["bg"])
         sh_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -663,25 +527,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        ta_row = tk.Frame(inner, bg=C["bg"])
-        ta_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(ta_row, text=_("wz_ta_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_ta = tk.Frame(ta_row, bg=C["entry"])
-        ef_ta.pack(fill="x", pady=(4, 0))
-        self.ta_var = tk.StringVar(value=self.cfg.get("together_key", ""))
-        self.ta_entry = tk.Entry(
-            ef_ta,
-            textvariable=self.ta_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.ta_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_ta, self.ta_entry)
+        self.ta_var, self.ta_entry = key_field(inner, _("wz_ta_key_label"), self.cfg.get("together_key", ""), padx=PX)
         ta_btns = tk.Frame(inner, bg=C["bg"])
         ta_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -725,25 +571,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        gm_row = tk.Frame(inner, bg=C["bg"])
-        gm_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(gm_row, text=_("wz_gm_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_gm = tk.Frame(gm_row, bg=C["entry"])
-        ef_gm.pack(fill="x", pady=(4, 0))
-        self.gm_var = tk.StringVar(value=self.cfg.get("gemini_key", ""))
-        self.gm_entry = tk.Entry(
-            ef_gm,
-            textvariable=self.gm_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.gm_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_gm, self.gm_entry)
+        self.gm_var, self.gm_entry = key_field(inner, _("wz_gm_key_label"), self.cfg.get("gemini_key", ""), padx=PX)
         gm_btns = tk.Frame(inner, bg=C["bg"])
         gm_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -803,25 +631,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        ds_row = tk.Frame(inner, bg=C["bg"])
-        ds_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(ds_row, text=_("wz_ds_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_ds = tk.Frame(ds_row, bg=C["entry"])
-        ef_ds.pack(fill="x", pady=(4, 0))
-        self.ds_var = tk.StringVar(value=self.cfg.get("dashscope_key", ""))
-        self.ds_entry = tk.Entry(
-            ef_ds,
-            textvariable=self.ds_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.ds_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_ds, self.ds_entry)
+        self.ds_var, self.ds_entry = key_field(inner, _("wz_ds_key_label"), self.cfg.get("dashscope_key", ""), padx=PX)
         ds_btns = tk.Frame(inner, bg=C["bg"])
         ds_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -875,25 +685,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        br_row = tk.Frame(inner, bg=C["bg"])
-        br_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(br_row, text=_("wz_br_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_br = tk.Frame(br_row, bg=C["entry"])
-        ef_br.pack(fill="x", pady=(4, 0))
-        self.br_var = tk.StringVar(value=self.cfg.get("bria_key", ""))
-        self.br_entry = tk.Entry(
-            ef_br,
-            textvariable=self.br_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.br_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_br, self.br_entry)
+        self.br_var, self.br_entry = key_field(inner, _("wz_br_key_label"), self.cfg.get("bria_key", ""), padx=PX)
         br_btns = tk.Frame(inner, bg=C["bg"])
         br_btns.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Button(
@@ -923,25 +715,7 @@ class ConfigWizard(tk.Toplevel):
             ],
             PX,
         )
-        or_row = tk.Frame(inner, bg=C["bg"])
-        or_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(or_row, text=_("wz_or_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef_or = tk.Frame(or_row, bg=C["entry"])
-        ef_or.pack(fill="x", pady=(4, 0))
-        self.or_var = tk.StringVar(value=self.cfg.get("openrouter_key", ""))
-        or_entry = tk.Entry(
-            ef_or,
-            textvariable=self.or_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        or_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_or, or_entry)
+        self.or_var, self.or_entry = key_field(inner, _("wz_or_key_label"), self.cfg.get("openrouter_key", ""), padx=PX)
         or_model_row = tk.Frame(inner, bg=C["bg"])
         or_model_row.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(or_model_row, text=_("wz_or_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
@@ -1068,36 +842,6 @@ class ConfigWizard(tk.Toplevel):
 
     def _divider(self, parent):
         tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)
-
-    @staticmethod
-    def _gb(frame: tk.Frame, entry) -> None:
-        """绿边 idle，获焦后变隐形。"""
-        frame.config(highlightbackground=C["ok"], highlightthickness=1)
-        entry.bind("<FocusIn>", lambda _: frame.config(highlightbackground=C["entry"]), add="+")
-        entry.bind("<FocusOut>", lambda _: frame.config(highlightbackground=C["ok"]), add="+")
-
-    def _eye_btn(self, parent, entry):
-        showing = [False]
-
-        def toggle():
-            showing[0] = not showing[0]
-            entry.config(show="" if showing[0] else "*")
-            btn.config(text=glyph("eye_off") if showing[0] else glyph("eye"))
-
-        btn = tk.Button(
-            parent,
-            text=glyph("eye"),
-            font=icon_font(11),
-            bg=C["entry"],
-            fg=C["sub"],
-            bd=0,
-            padx=8,
-            cursor="hand2",
-            command=toggle,
-        )
-        btn.pack(side="right", padx=4)
-        attach_tooltip(btn, "tip_toggle_key")
-        self._gb(parent, entry)  # 绿边：idle 显示，获焦后隐藏
 
     def _save(self):
         self.cfg["sf_key"] = self.sf_var.get().strip()

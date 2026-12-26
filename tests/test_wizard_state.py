@@ -200,3 +200,64 @@ def test_wizards_only_write_keys_that_have_defaults():
     assert len(written) > 20, "没有解析到向导保存的键"
     missing = sorted(written - set(DEFAULT_CONFIG))
     assert missing == [], missing
+
+
+# ── 密钥输入行：三个向导共用同一个组件 ──────────────────────────────
+
+
+def _masked_entries(widget):
+    for child in widget.winfo_children():
+        if isinstance(child, tk.Entry) and str(child.cget("show")) == "*":
+            yield child
+        yield from _masked_entries(child)
+
+
+def test_every_key_field_toggles_and_shares_the_idle_outline(app):
+    """三个向导的密钥输入行必须来自同一个组件。
+
+    付费向导此前自己抄了一份：点眼睛只去掉掩码、图标不换成「已显示」，
+    空闲时的绿边还比另外两个向导粗一倍，看上去像两个产品。
+    """
+    from ui.icons import glyph
+    from ui.wizard_free import ConfigWizard
+    from ui.wizard_llm import LLMWizard
+    from ui.wizard_paid import PaidWizard
+
+    a, _saved_cfg = app
+    problems = []
+    for cls in (ConfigWizard, PaidWizard, LLMWizard):
+        w = cls(a.root, dict(DEFAULT_CONFIG), lambda _c: None)
+        try:
+            fields = list(_masked_entries(w))
+            if not fields:
+                problems.append(f"{cls.__name__} 没有密钥输入框")
+            for entry in fields:
+                well = entry.master
+                if int(well.cget("highlightthickness")) != 1:
+                    problems.append(f"{cls.__name__}: 空闲绿边粗细 {well.cget('highlightthickness')} ≠ 1")
+                eye = next((c for c in well.winfo_children() if isinstance(c, tk.Button)), None)
+                if eye is None:
+                    problems.append(f"{cls.__name__}: {entry} 没有显示 / 隐藏按钮")
+                    continue
+                eye.invoke()
+                if str(entry.cget("show")) != "" or str(eye.cget("text")) != glyph("eye_off"):
+                    problems.append(
+                        f"{cls.__name__}: 点一次眼睛后 show={entry.cget('show')!r} 图标={eye.cget('text')!r}"
+                    )
+                eye.invoke()
+                if str(entry.cget("show")) != "*" or str(eye.cget("text")) != glyph("eye"):
+                    problems.append(
+                        f"{cls.__name__}: 点两次眼睛后 show={entry.cget('show')!r} 图标={eye.cget('text')!r}"
+                    )
+        finally:
+            _destroy(w)
+    assert problems == [], problems
+
+
+def test_wizards_do_not_hand_roll_key_rows():
+    """密钥输入行只许来自 ui.components.key_field，向导里不要再各写一份。"""
+    for name in ("wizard_free.py", "wizard_paid.py", "wizard_llm.py"):
+        src = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "def _eye_btn" not in src, f"{name} 又内联了眼睛按钮"
+        assert "def _gb" not in src, f"{name} 又内联了绿边逻辑"
+        assert "key_field(" in src, f"{name} 没有使用共用密钥输入行"

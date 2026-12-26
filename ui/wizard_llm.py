@@ -25,9 +25,8 @@ from config.theme import DARK_THEME as C
 from config.ui_geometry import fit_to_workarea, scaled
 from services.prompt_assistant import normalize_preset
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.components.key_field import key_field
 from ui.external_link import open_url
-from ui.tooltip import attach_tooltip
-from ui.icons import glyph, icon_font
 
 # ── 每个模型通道的展示信息 ────────────────────────────────────────
 # 说明文案存键名，渲染时经 _() 按当前语言解析（勿在模块级求值）
@@ -296,27 +295,9 @@ class LLMWizard(tk.Toplevel):
         self._refresh_preset_cards()
         tk.Label(preset_card, text="", bg=C["panel"]).pack(pady=4)
 
-        deepseek_row = tk.Frame(inner, bg=C["bg"])
-        deepseek_row.pack(fill="x", padx=PX, pady=(10, 0))
-        tk.Label(deepseek_row, text=_("wizard_llm_deepseek_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(
-            anchor="w"
+        self.deepseek_var, self.deepseek_entry = key_field(
+            inner, _("wizard_llm_deepseek_key_label"), self.cfg.get("deepseek_key", ""), padx=PX
         )
-        ef_ds = tk.Frame(deepseek_row, bg=C["entry"])
-        ef_ds.pack(fill="x", pady=(4, 0))
-        self.deepseek_var = tk.StringVar(value=self.cfg.get("deepseek_key", ""))
-        self.deepseek_entry = tk.Entry(
-            ef_ds,
-            textvariable=self.deepseek_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.deepseek_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef_ds, self.deepseek_entry)
 
         ds_btns = tk.Frame(inner, bg=C["bg"])
         ds_btns.pack(fill="x", padx=PX, pady=(8, 0))
@@ -370,25 +351,7 @@ class LLMWizard(tk.Toplevel):
         tk.Label(model_f, text="", bg=model_f.cget("bg")).pack(pady=2)
 
         # Key 输入
-        key_row = tk.Frame(inner, bg=C["bg"])
-        key_row.pack(fill="x", padx=PX, pady=(10, 0))
-        tk.Label(key_row, text=_("wizard_llm_sf_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef0 = tk.Frame(key_row, bg=C["entry"])
-        ef0.pack(fill="x", pady=(4, 0))
-        self.sf_var = tk.StringVar(value=self.cfg.get("sf_key", ""))
-        self.sf_entry = tk.Entry(
-            ef0,
-            textvariable=self.sf_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.sf_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef0, self.sf_entry)
+        self.sf_var, self.sf_entry = key_field(inner, _("wizard_llm_sf_key_label"), self.cfg.get("sf_key", ""), padx=PX)
 
         # 按钮
         sf_btns = tk.Frame(inner, bg=C["bg"])
@@ -531,32 +494,6 @@ class LLMWizard(tk.Toplevel):
 
     def _divider(self, parent):
         tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)
-
-    def _eye_btn(self, parent, entry):
-        showing = [False]
-
-        def toggle():
-            showing[0] = not showing[0]
-            entry.config(show="" if showing[0] else "*")
-            btn.config(text=glyph("eye_off") if showing[0] else glyph("eye"))
-
-        btn = tk.Button(
-            parent,
-            text=glyph("eye"),
-            font=icon_font(11),
-            bg=C["entry"],
-            fg=C["sub"],
-            bd=0,
-            padx=8,
-            cursor="hand2",
-            command=toggle,
-        )
-        btn.pack(side="right", padx=4)
-        attach_tooltip(btn, "tip_toggle_key")
-        # 绿边：idle 显示，获焦后隐藏
-        parent.config(highlightbackground=C["ok"], highlightthickness=1)
-        entry.bind("<FocusIn>", lambda _: parent.config(highlightbackground=C["entry"]), add="+")
-        entry.bind("<FocusOut>", lambda _: parent.config(highlightbackground=C["ok"]), add="+")
 
     # ──────────────────────────────────────────────────────────────
     #   保存

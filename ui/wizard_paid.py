@@ -45,10 +45,9 @@ from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORD
 from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
 from config.ui_geometry import scaled
 from ui.components import bind_wraplength, wheel_steps
+from ui.components.key_field import key_field
 from ui.external_link import open_url
 from ui.model_choice import model_choices, model_id_from_display
-from ui.tooltip import attach_tooltip
-from ui.icons import glyph, icon_font
 
 
 class PaidWizard(tk.Toplevel):
@@ -227,25 +226,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        row1 = tk.Frame(inner, bg=C["bg"])
-        row1.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(row1, text=_("wizard_paid_openai_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef1 = tk.Frame(row1, bg=C["entry"])
-        ef1.pack(fill="x", pady=(4, 0))
-        self.oai_var = tk.StringVar(value=self.cfg.get("openai_key", ""))
-        self.oai_ent = tk.Entry(
-            ef1,
-            textvariable=self.oai_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
+        self.oai_var, self.oai_ent = key_field(
+            inner, _("wizard_paid_openai_key_label"), self.cfg.get("openai_key", ""), padx=PX
         )
-        self.oai_ent.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef1, self.oai_ent)
 
         opt1 = tk.Frame(inner, bg=C["bg"])
         opt1.pack(fill="x", padx=PX, pady=(8, 0))
@@ -288,27 +271,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        row2 = tk.Frame(inner, bg=C["bg"])
-        row2.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(row2, text=_("wizard_paid_stability_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(
-            anchor="w"
+        self.stab_var, self.stab_ent = key_field(
+            inner, _("wizard_paid_stability_key_label"), self.cfg.get("stability_key", ""), padx=PX
         )
-        ef2 = tk.Frame(row2, bg=C["entry"])
-        ef2.pack(fill="x", pady=(4, 0))
-        self.stab_var = tk.StringVar(value=self.cfg.get("stability_key", ""))
-        self.stab_ent = tk.Entry(
-            ef2,
-            textvariable=self.stab_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.stab_ent.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef2, self.stab_ent)
         opt2 = tk.Frame(inner, bg=C["bg"])
         opt2.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt2, text=_("wizard_paid_stability_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
@@ -338,27 +303,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        row3 = tk.Frame(inner, bg=C["bg"])
-        row3.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(row3, text=_("wizard_paid_replicate_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(
-            anchor="w"
+        self.repl_var, self.repl_ent = key_field(
+            inner, _("wizard_paid_replicate_key_label"), self.cfg.get("replicate_key", ""), padx=PX
         )
-        ef3 = tk.Frame(row3, bg=C["entry"])
-        ef3.pack(fill="x", pady=(4, 0))
-        self.repl_var = tk.StringVar(value=self.cfg.get("replicate_key", ""))
-        self.repl_ent = tk.Entry(
-            ef3,
-            textvariable=self.repl_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        self.repl_ent.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef3, self.repl_ent)
         opt3 = tk.Frame(inner, bg=C["bg"])
         opt3.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt3, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
@@ -393,25 +340,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        row4 = tk.Frame(inner, bg=C["bg"])
-        row4.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(row4, text=_("wizard_paid_ark_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef4 = tk.Frame(row4, bg=C["entry"])
-        ef4.pack(fill="x", pady=(4, 0))
-        self.ark_var = tk.StringVar(value=self.cfg.get("volcengine_key", ""))
-        self.ark_ent = tk.Entry(
-            ef4,
-            textvariable=self.ark_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
+        self.ark_var, self.ark_ent = key_field(
+            inner, _("wizard_paid_ark_key_label"), self.cfg.get("volcengine_key", ""), padx=PX
         )
-        self.ark_ent.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef4, self.ark_ent)
         opt4 = tk.Frame(inner, bg=C["bg"])
         opt4.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt4, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
@@ -449,25 +380,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        row5 = tk.Frame(inner, bg=C["bg"])
-        row5.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(row5, text=_("wizard_paid_bfl_key_label"), font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef5 = tk.Frame(row5, bg=C["entry"])
-        ef5.pack(fill="x", pady=(4, 0))
-        self.bfl_var = tk.StringVar(value=self.cfg.get("bfl_key", ""))
-        self.bfl_ent = tk.Entry(
-            ef5,
-            textvariable=self.bfl_var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
+        self.bfl_var, self.bfl_ent = key_field(
+            inner, _("wizard_paid_bfl_key_label"), self.cfg.get("bfl_key", ""), padx=PX
         )
-        self.bfl_ent.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef5, self.bfl_ent)
         opt5 = tk.Frame(inner, bg=C["bg"])
         opt5.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt5, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
@@ -500,7 +415,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        self.xai_var = self._key_field(inner, _("wizard_paid_xai_key_label"), self.cfg.get("xai_key", ""), PX)
+        self.xai_var, self.xai_ent = key_field(
+            inner, _("wizard_paid_xai_key_label"), self.cfg.get("xai_key", ""), padx=PX
+        )
         opt6 = tk.Frame(inner, bg=C["bg"])
         opt6.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt6, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
@@ -533,8 +450,8 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        self.ideo_var = self._key_field(
-            inner, _("wizard_paid_ideogram_key_label"), self.cfg.get("ideogram_key", ""), PX
+        self.ideo_var, self.ideo_ent = key_field(
+            inner, _("wizard_paid_ideogram_key_label"), self.cfg.get("ideogram_key", ""), padx=PX
         )
         opt7 = tk.Frame(inner, bg=C["bg"])
         opt7.pack(fill="x", padx=PX, pady=(8, 0))
@@ -566,7 +483,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        self.fal_var = self._key_field(inner, _("wizard_paid_fal_key_label"), self.cfg.get("fal_key", ""), PX)
+        self.fal_var, self.fal_ent = key_field(
+            inner, _("wizard_paid_fal_key_label"), self.cfg.get("fal_key", ""), padx=PX
+        )
         opt8 = tk.Frame(inner, bg=C["bg"])
         opt8.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt8, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
@@ -599,8 +518,8 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        self.recraft_var = self._key_field(
-            inner, _("wizard_paid_recraft_key_label"), self.cfg.get("recraft_key", ""), PX
+        self.recraft_var, self.recraft_ent = key_field(
+            inner, _("wizard_paid_recraft_key_label"), self.cfg.get("recraft_key", ""), padx=PX
         )
         opt9 = tk.Frame(inner, bg=C["bg"])
         opt9.pack(fill="x", padx=PX, pady=(8, 0))
@@ -655,7 +574,9 @@ class PaidWizard(tk.Toplevel):
             ],
             PX,
         )
-        self.mm_var = self._key_field(inner, _("wizard_paid_minimax_key_label"), self.cfg.get("minimax_key", ""), PX)
+        self.mm_var, self.mm_ent = key_field(
+            inner, _("wizard_paid_minimax_key_label"), self.cfg.get("minimax_key", ""), padx=PX
+        )
         opt10 = tk.Frame(inner, bg=C["bg"])
         opt10.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(opt10, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
@@ -775,29 +696,6 @@ class PaidWizard(tk.Toplevel):
         overage_hint.pack(fill="x", anchor="w", pady=(2, 0))
         bind_wraplength(route_card, [opt_hint, budget_hint, overage_hint], padx_total=32, floor=200)
 
-    def _key_field(self, parent, label, initial, px=24):
-        """密钥输入行（标签 + 输入框 + 显示切换），返回绑定变量。"""
-        row = tk.Frame(parent, bg=C["bg"])
-        row.pack(fill="x", padx=px, pady=(8, 0))
-        tk.Label(row, text=label, font=F["btn"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        ef = tk.Frame(row, bg=C["entry"])
-        ef.pack(fill="x", pady=(4, 0))
-        var = tk.StringVar(value=initial)
-        ent = tk.Entry(
-            ef,
-            textvariable=var,
-            show="*",
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        )
-        ent.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
-        self._eye_btn(ef, ent)
-        return var
-
     def _section(self, parent, icon, title, sub, px=24):
         f = tk.Frame(parent, bg=C["bg"])
         f.pack(fill="x", padx=px, pady=(16, 4))
@@ -834,34 +732,6 @@ class PaidWizard(tk.Toplevel):
             cursor="hand2",
             command=lambda: open_url(url, self),
         ).pack(side="left", padx=(0, 8), pady=4)
-
-    @staticmethod
-    def _gb(frame, entry):
-        frame.config(highlightbackground=C["ok"], highlightthickness=2)
-        entry.bind("<FocusIn>", lambda _: frame.config(highlightbackground=C["entry"]), add="+")
-        entry.bind("<FocusOut>", lambda _: frame.config(highlightbackground=C["ok"]), add="+")
-
-    def _eye_btn(self, parent, entry):
-        showing = [False]
-
-        def _toggle():
-            showing[0] = not showing[0]
-            entry.config(show="" if showing[0] else "*")
-
-        eye = tk.Button(
-            parent,
-            text=glyph("eye"),
-            font=icon_font(10),
-            bg=C["entry"],
-            fg=C["sub"],
-            bd=0,
-            padx=6,
-            cursor="hand2",
-            command=_toggle,
-        )
-        eye.pack(side="right", padx=4)
-        attach_tooltip(eye, "tip_toggle_key")
-        self._gb(parent, entry)
 
     def _save(self):
         budget = parse_budget_input(self.budget_var.get())
