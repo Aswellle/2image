@@ -78,6 +78,7 @@ def test_readme_provider_tables_no_longer_promises_retired_quotas():
 # 不支持的额度与赠送
 PROVIDER_STALE_CLAIMS = (
     "每天 100 次",  # ModelsLab 早已没有免费层
+    "免费 100次/天",
     "免费额度已用尽，请等明天重置",
     "新用户赠送 $25",  # xAI 赠送额度与数据共享计划
     "$150/月",

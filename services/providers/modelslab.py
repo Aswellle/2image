@@ -58,7 +58,7 @@ _MIN_INTERVAL = 2.0  # ModelsLab 限速相对宽松，2s 间隔足够
 _API_URL = "https://modelslab.com/api/v6/images/text2img"
 _FETCH_URL = "https://modelslab.com/api/v6/images/fetch"
 _TIMEOUT = 90
-_MAX_POLL = 36  # 36 × 10s = 360s（6分钟），适应免费 tier 长队列
+_MAX_POLL = 36  # 36 × 10s = 360s（6分钟），高峰期队列很长
 _POLL_INTERVAL = 10
 
 # 模型列表：(model_id, steps, guidance_scale_str, has_neg)
@@ -109,7 +109,7 @@ def try_modelslab(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callab
     hq_mode = bool(cfg.get("variant_hq", False))
     mode_tag = "HQ变体" if hq_mode else "标准"
     model_list = _ML_HQ_MODELS if hq_mode else _ML_MODELS
-    log(f"► ModelsLab（免费 100次/天）[{mode_tag}]…")
+    log(f"► ModelsLab（付费订阅）[{mode_tag}]…")
 
     # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
     sw, sh = fit_size(w, h, 1024, 64, 256)
