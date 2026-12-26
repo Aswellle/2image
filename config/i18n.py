@@ -3435,12 +3435,12 @@ STRINGS = {
         "en": "Together AI",
     },
     "wz_ta_tag": {
-        "zh-CN": "⚠ 官方弃用表：FLUX.1-schnell 已于 2026-08-19 弃用，其余图像模型 2027-01-04 弃用",
-        "en": "⚠ Official deprecations: FLUX.1-schnell deprecated 2026-08-19, remaining image models follow on 2027-01-04",
+        "zh-CN": "⚠ 按量计费 · 官方弃用表：图像模型 2027-01-04 全部弃用",
+        "en": "⚠ Now pay-as-you-go · official deprecations: all image models deprecated 2027-01-04",
     },
     "wz_ta_info1": {
-        "zh-CN": "• 本接口只调用 FLUX.1-schnell：官方弃用表显示它已于 2026-08-19 弃用，站内其余图像模型统一在 2027-01-04 弃用——届时该接口不再有可调用的模型",
-        "en": "• This provider only calls FLUX.1-schnell, which the official deprecation table lists as deprecated on 2026-08-19; every remaining image model follows on 2027-01-04, after which the provider has nothing left to call",
+        "zh-CN": "• 本接口只调用 FLUX.1-schnell：官方免费端点（FLUX.1-schnell-Free）已于 2025 年 12 月下线，现为按量计费；官方弃用表显示 FLUX.1-schnell 已于 2026-08-19 弃用，站内其余图像模型统一在 2027-01-04 弃用——届时该接口不再有可调用的模型",
+        "en": "• This provider only calls FLUX.1-schnell: the free FLUX.1-schnell-Free endpoint was retired in December 2025 and the model is now pay-as-you-go; the official deprecation table lists FLUX.1-schnell as deprecated on 2026-08-19 and every remaining image model on 2027-01-04, after which the provider has nothing left to call",
     },
     "wz_ta_info2": {
         "zh-CN": "• 新账户可能附带赠送额度，以官网账单页为准；额度用尽后每次生成都会产生费用",
