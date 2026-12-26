@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
+from config.i18n import _
 from ui import external_link
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,24 +85,68 @@ def test_links_are_only_opened_through_the_shared_helper():
     assert callers == ["ui/external_link.py"], callers
 
 
-def _link_targets(path: Path) -> set[str]:
-    """一个源文件里出现的全部网址（去掉末尾斜杠后比较）。"""
-    return {url.rstrip("/") for url in re.findall(r'"(https?://[^"]+)"', path.read_text(encoding="utf-8"))}
+def _wizard_sections(path: Path) -> dict[str, set[str]]:
+    """向导源码里的编号分区 → 该分区（到下一个分区头为止）里出现的网址。"""
+    src = path.read_text(encoding="utf-8")
+    # section_header( 可能被格式化折成多行
+    heads = list(re.finditer(r'section_header\(\s*inner, "\d+", _\("(\w+)"\)', src))
+    found: dict[str, set[str]] = {}
+    for index, head in enumerate(heads):
+        end = heads[index + 1].start() if index + 1 < len(heads) else len(src)
+        found[head.group(1)] = {url.rstrip("/") for url in re.findall(r'"(https?://[^"]+)"', src[head.end() : end])}
+    return found
 
 
 def test_menu_registration_links_agree_with_the_wizards():
-    """菜单里的注册链接与向导里的按钮指向同一页面。
+    """菜单里的注册 / 取 Key 链接：标签沿用向导的分区标题，地址取自该分区里的按钮。
 
     两处各写一份地址，曾经一处更新、另一处还是旧路径：菜单与向导给用户
     的是两个不同的 Gemini 密钥页，菜单里的 ModelsLab 链接则已经 404。
     """
-    menu = _link_targets(ROOT / "services/application/menu_controller.py")
-    wizards = set()
-    for name in WIZARD_FILES:
-        wizards |= _link_targets(ROOT / "ui" / name)
+    from services.application.menu_controller import API_LINKS
 
-    assert len(menu) >= 10, "没有解析到菜单里的链接"
-    assert sorted(menu - wizards) == [], sorted(menu - wizards)
+    sections: dict[str, set[str]] = {}
+    for name in ("wizard_free.py", "wizard_paid.py"):
+        sections.update(_wizard_sections(ROOT / "ui" / name))
+
+    listed = {title: url.rstrip("/") for _group, links in API_LINKS for title, url in links}
+    assert len(listed) >= 20, "没有解析到菜单里的链接"
+    # 每个菜单项都指向向导同一分区里的某个按钮地址
+    wrong = {title: url for title, url in listed.items() if url not in sections.get(title, set())}
+    assert wrong == {}, wrong
+    # 向导里每个带链接的编号分区都在菜单里（已停服的 Stability 除外）
+    missing = sorted(title for title, urls in sections.items() if urls and title not in listed)
+    assert missing == ["wizard_paid_stability_section_title"], missing
+
+
+def _cascades(menu) -> list[tuple[str, object]]:
+    """菜单里的级联子菜单：(父项标签, 子菜单)。"""
+    return [
+        (str(menu.entrycget(i, "label")), menu.nametowidget(menu.entrycget(i, "menu")))
+        for i in range(menu.index("end") + 1)
+        if menu.type(i) == "cascade"
+    ]
+
+
+def test_api_menu_lists_every_link_under_its_wizard_title(app):
+    """运行时的接口菜单：两个链接子菜单逐项列出 API_LINKS，标签就是向导的分区标题。
+
+    之前付费链接子菜单里「OpenAI GPT-Image」「Replicate FLUX」是写死的英文，
+    切到中文界面也不变；免费链接子菜单只列了 12 个接口里的 7 个。
+    """
+    from services.application.menu_controller import API_LINKS
+
+    real, _cfg_backup = app
+    menubar = real.root.nametowidget(real.root.cget("menu"))
+    api = next(sub for label, sub in _cascades(menubar) if _("menu_api") in label)
+    listed = [
+        [str(group.entrycget(i, "label")).strip() for i in range(group.index("end") + 1)]
+        for _label, group in _cascades(api)
+    ]
+
+    # 每项是「·  」项目符号 + 向导分区标题
+    assert listed == [[f"·  {_(key).strip()}" for key, _url in links] for _group, links in API_LINKS]
+    assert all(len(labels) >= 10 for labels in listed), listed
 
 
 def _wizard_link_rows() -> dict[str, list[str]]:

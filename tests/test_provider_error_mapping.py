@@ -217,7 +217,8 @@ def test_cloudflare_copy_does_not_promise_a_fixed_image_count():
     text = _text("wz_cf_info2")
     assert "neurons" in text and "共享" in text
     assert "10~20" not in text and "张全分辨率" not in text
-    assert "1万次" not in _text("link_cloudflare") and "10k" not in _text("link_cloudflare", "en")
+    # 接口菜单的链接项直接沿用向导分区标题，不再另存一份带额度说法的文案
+    assert [key for key in STRINGS if key.startswith("link_") and key != "link_open_failed"] == []
 
 
 def test_xai_estimate_uses_the_default_model_tier():

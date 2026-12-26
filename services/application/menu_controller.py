@@ -10,10 +10,51 @@ from __future__ import annotations
 import os
 from tkinter import Menu, messagebox
 
-
+from config.i18n import _
 from config.settings import APP_DIR, LOG_FILE
 from config.theme import DARK_THEME as C
-from config.i18n import _
+
+# 接口菜单里的「注册 / 取 Key」链接。标签直接沿用向导的分区标题，地址取自该分区
+# 里的链接按钮——菜单此前只列了一部分接口，还有两条硬编码的英文标签，另外
+# 单抄的一份文案里带着额度说法。顺序与向导一致；已停服的 Stability 不再列出。
+# tests/test_external_link.py 守着这里与向导不漂移。
+API_LINKS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
+    (
+        "menu_free_links",
+        (
+            ("wz_sf_title", "https://cloud.siliconflow.cn/account/ak"),
+            ("wz_poll_title", "https://pollinations.ai"),
+            ("wz_cf_title", "https://dash.cloudflare.com/profile/api-tokens"),
+            ("wz_ml_title", "https://modelslab.com/dashboard/api-keys"),
+            ("wz_sg_title", "https://platform.segmind.com/api-keys"),
+            ("wz_hf_title", "https://huggingface.co/settings/tokens/new?tokenType=read"),
+            ("wz_sh_title", "https://stablehorde.net/register"),
+            ("wz_ta_title", "https://api.together.ai/settings/api-keys"),
+            ("wz_gm_title", "https://aistudio.google.com/app/apikey"),
+            ("wz_ds_title", "https://dashscope.console.aliyun.com/apiKey"),
+            ("wz_br_title", "https://platform.bria.ai/"),
+            ("wz_or_title", "https://openrouter.ai/keys"),
+        ),
+    ),
+    (
+        "menu_paid_links",
+        (
+            ("wizard_paid_openai_section_title", "https://platform.openai.com/api-keys"),
+            ("wizard_paid_replicate_section_title", "https://replicate.com/account/api-tokens"),
+            ("wizard_paid_ark_section_title", "https://console.volcengine.com/ark/region:ark+cn-beijing/overview"),
+            ("wizard_paid_bfl_section_title", "https://dashboard.bfl.ai/get-started"),
+            ("wizard_paid_xai_section_title", "https://console.x.ai"),
+            ("wizard_paid_nb_section_title", "https://aistudio.google.com/app/apikey"),
+            ("wizard_paid_ideogram_section_title", "https://ideogram.ai/manage-api"),
+            ("wizard_paid_fal_section_title", "https://fal.ai/dashboard/keys"),
+            ("wizard_paid_recraft_section_title", "https://www.recraft.ai/profile/api"),
+            (
+                "wizard_paid_minimax_section_title",
+                "https://platform.minimax.io/user-center/basic-information/interface-key",
+            ),
+        ),
+    ),
+)
 
 
 class MenuController:
@@ -97,41 +138,11 @@ class MenuController:
         m_api.add_command(label="  " + _("menu_paid_config"), command=self.app._open_paid_wizard)
         m_api.add_separator()
 
-        # Free provider registration links
-        m_free_links = self._menu(m_api)
-        m_api.add_cascade(label="  " + _("menu_free_links"), menu=m_free_links)
-        m_free_links.add_command(
-            label="  " + _("link_siliconflow"), command=self._open_url("https://cloud.siliconflow.cn/account/ak")
-        )
-        m_free_links.add_command(
-            label="  ·  " + _("link_gemini"), command=self._open_url("https://aistudio.google.com/app/apikey")
-        )
-        m_free_links.add_command(
-            label="  ·  " + _("link_cloudflare"),
-            command=self._open_url("https://dash.cloudflare.com/profile/api-tokens"),
-        )
-        m_free_links.add_command(
-            label="  ·  " + _("link_openrouter"), command=self._open_url("https://openrouter.ai/keys")
-        )
-        m_free_links.add_command(
-            label="  ·  " + _("link_modelslab"), command=self._open_url("https://modelslab.com/dashboard/api-keys")
-        )
-        m_free_links.add_command(label="  ·  " + _("link_segmind"), command=self._open_url("https://www.segmind.com/"))
-        m_free_links.add_command(
-            label="  ·  " + _("link_huggingface"),
-            command=self._open_url("https://huggingface.co/settings/tokens/new?tokenType=read"),
-        )
-
-        # Paid provider registration links
-        m_paid_links = self._menu(m_api)
-        m_api.add_cascade(label="  " + _("menu_paid_links"), menu=m_paid_links)
-        m_paid_links.add_command(
-            label="  ·  OpenAI GPT-Image", command=self._open_url("https://platform.openai.com/api-keys")
-        )
-        m_paid_links.add_command(
-            label="  ·  Replicate FLUX", command=self._open_url("https://replicate.com/account/api-tokens")
-        )
-        m_paid_links.add_command(label="  ·  " + _("link_xai"), command=self._open_url("https://console.x.ai/"))
+        for group_key, links in API_LINKS:
+            group = self._menu(m_api)
+            m_api.add_cascade(label="  " + _(group_key), menu=group)
+            for title_key, url in links:
+                group.add_command(label="  ·  " + _(title_key), command=self._open_url(url))
 
     def _build_data_menu(self, menubar: Menu) -> None:
         m_data = self._menu(menubar)

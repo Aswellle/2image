@@ -972,38 +972,6 @@ STRINGS = {
         "en": "Clear Debug Log",
     },
     # ── API 注册链接 ────────────────────────────────────────
-    "link_siliconflow": {
-        "zh-CN": "★ 硅基流动（推荐，免费赠额）",
-        "en": "★ SiliconFlow (recommended, free credits)",
-    },
-    "link_gemini": {
-        "zh-CN": "Google Gemini（按张计费）",
-        "en": "Google Gemini (pay per image)",
-    },
-    "link_cloudflare": {
-        "zh-CN": "Cloudflare AI（每日免费额度）",
-        "en": "Cloudflare AI (daily free tier)",
-    },
-    "link_openrouter": {
-        "zh-CN": "OpenRouter（部分模型免费）",
-        "en": "OpenRouter (some models free)",
-    },
-    "link_modelslab": {
-        "zh-CN": "ModelsLab（付费订阅）",
-        "en": "ModelsLab (paid plans)",
-    },
-    "link_segmind": {
-        "zh-CN": "Segmind（按量计费）",
-        "en": "Segmind (pay-as-you-go)",
-    },
-    "link_huggingface": {
-        "zh-CN": "HuggingFace Token",
-        "en": "HuggingFace Token",
-    },
-    "link_xai": {
-        "zh-CN": "xAI Grok（按张计费）",
-        "en": "xAI Grok (pay per image)",
-    },
     # ── 数据菜单 ────────────────────────────────────────────
     "menu_stats": {
         "zh-CN": "📊 统计看板…",
