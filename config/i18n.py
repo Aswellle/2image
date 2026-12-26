@@ -1901,10 +1901,6 @@ STRINGS = {
         "zh-CN": "稍后配置",
         "en": "Configure Later",
     },
-    "wizard_llm_header_title": {
-        "zh-CN": "🤖  AI 提示词助手 · 模型密钥配置",
-        "en": "🤖  AI Prompt Wizard · Model Key Setup",
-    },
     "wizard_llm_header_subtitle": {
         "zh-CN": "配置后即可使用 AI 自动生成高质量生图提示词",
         "en": "Configure to auto-generate high-quality prompts with AI",
@@ -1917,21 +1913,9 @@ STRINGS = {
         "zh-CN": "选择质量优先或速度优先的调用路径",
         "en": "Choose quality-first or speed-first route",
     },
-    "wizard_llm_preset_header": {
-        "zh-CN": "单选模型预设",
-        "en": "Select Model Preset",
-    },
-    "wizard_llm_preset_hint": {
-        "zh-CN": "请选择 1 个模型作为 AI 提示词助手的调用路径",
-        "en": "Select 1 model as the AI prompt wizard route",
-    },
-    "wizard_llm_current_badge": {
-        "zh-CN": "◉ 当前使用",
-        "en": "◉ Active",
-    },
     "wizard_llm_preset_flash_title": {
-        "zh-CN": "DeepSeek Flash（推荐）",
-        "en": "DeepSeek Flash (Recommended)",
+        "zh-CN": "DeepSeek Flash",
+        "en": "DeepSeek Flash",
     },
     "wizard_llm_preset_pro_title": {
         "zh-CN": "DeepSeek Pro",
@@ -1942,8 +1926,8 @@ STRINGS = {
         "en": "SiliconFlow Auto (Recommended)",
     },
     "wizard_llm_preset_auto_desc": {
-        "zh-CN": "按 DeepSeek-V3.2 → V3.1-Terminus → Qwen3 自动降级；复用 sf_key 免费额度",
-        "en": "Auto-fallback DeepSeek-V3.2 → V3.1-Terminus → Qwen3; reuses sf_key free credits",
+        "zh-CN": "按 DeepSeek-V3.2 → V3.1-Terminus → Qwen3 的顺序自动降级；与生图共用硅基流动的 Key 和免费额度",
+        "en": "Tries DeepSeek-V3.2 → V3.1-Terminus → Qwen3 in order with automatic fallback; shares the SiliconFlow key and free credits with image generation",
     },
     "wizard_llm_click_select": {
         "zh-CN": "点击选择",
@@ -1954,16 +1938,20 @@ STRINGS = {
         "en": "✓ Selected",
     },
     "wizard_llm_deepseek_key_label": {
-        "zh-CN": "DeepSeek 官方 API Key（Flash / Pro 预设专用）:",
-        "en": "DeepSeek Official API Key (Flash / Pro preset only):",
+        "zh-CN": "DeepSeek 官方 API Key:",
+        "en": "DeepSeek Official API Key:",
     },
     "wizard_llm_deepseek_platform_btn": {
         "zh-CN": "🌐 DeepSeek 官方平台",
         "en": "🌐 DeepSeek Official Platform",
     },
+    "wizard_llm_ds_get_key_btn": {
+        "zh-CN": "🔑 获取 API Key",
+        "en": "🔑 Get API Key",
+    },
     "wizard_llm_deepseek_hint": {
-        "zh-CN": "提示：DeepSeek 预设使用官方 API（api.deepseek.com）按量计费，不能复用硅基流动 sf_key；未填 Key 时请选「硅基流动自动」。",
-        "en": "Note: DeepSeek presets use the official API (api.deepseek.com) pay-as-you-go, cannot reuse SiliconFlow sf_key; select 'SiliconFlow Auto' if no key filled.",
+        "zh-CN": "• Pro / Flash 预设走 DeepSeek 官方 API（api.deepseek.com），按量计费，不能复用硅基流动的 Key；没有官方 Key 时请选「硅基流动自动」",
+        "en": "• The Pro / Flash presets call the official DeepSeek API (api.deepseek.com) on a pay-as-you-go basis and cannot reuse the SiliconFlow key; pick SiliconFlow Auto if you have no official key",
     },
     "wizard_llm_sf_section_title": {
         "zh-CN": "硅基流动 SiliconFlow",
@@ -1978,8 +1966,8 @@ STRINGS = {
         "en": "• Free credits on signup; DeepSeek-V3.2 / Qwen3 and more available",
     },
     "wizard_llm_sf_info_2": {
-        "zh-CN": "• 同一个 sf_key 同时用于生图和提示词生成，已在「免费配置」中填写则此处自动预填",
-        "en": "• Same sf_key used for image & prompt generation; auto-filled if set in Free Config",
+        "zh-CN": "• 同一个 Key 同时用于生图和提示词生成；在「免费接口配置」里填过的话，这里会自动带出",
+        "en": "• The same key is used for image and prompt generation; if you already entered it in Free API Keys, it is filled in here automatically",
     },
     "wizard_llm_sf_info_3": {
         "zh-CN": "• 提示词生成约消耗 200~400 token/次，免费额度通常够用数百次",
@@ -1989,29 +1977,25 @@ STRINGS = {
         "zh-CN": "  模型调用优先级（自动降级，无需手动选择）",
         "en": "  Model priority (auto-fallback, no manual selection)",
     },
-    "wizard_llm_sf_key_label": {
-        "zh-CN": "硅基流动 API Key（sf_key）:",
-        "en": "SiliconFlow API Key (sf_key):",
-    },
-    "wizard_llm_sf_register_btn": {
-        "zh-CN": "🌐 注册硅基流动（免费）",
-        "en": "🌐 Sign up SiliconFlow (Free)",
-    },
-    "wizard_llm_sf_get_key_btn": {
-        "zh-CN": "🔑 获取 API Key",
-        "en": "🔑 Get API Key",
-    },
     "wizard_llm_sf_steps": {
         "zh-CN": "📋 步骤：注册/登录 → 控制台 → API 密钥 → 新建密钥 → 复制（格式：sk-xxxxx）",
         "en": "📋 Steps: Sign up → Console → API Keys → Create → Copy (format: sk-xxxxx)",
     },
+    "wizard_llm_ds_section_title": {
+        "zh-CN": "DeepSeek 官方 API",
+        "en": "DeepSeek Official API",
+    },
+    "wizard_llm_ds_section_sub": {
+        "zh-CN": "Flash / Pro 预设专用 · 按量计费",
+        "en": "For the Flash / Pro presets · Pay-as-you-go",
+    },
     "wizard_llm_privacy_1": {
-        "zh-CN": "• 密钥仅保存在本机 ~/2image/config.json，不上传至任何服务器",
-        "en": "• Keys stored only locally in ~/2image/config.json, never uploaded",
+        "zh-CN": "• 密钥只保存在本机的 ~/2image/config.json；除调用你选定的模型接口外不会发送到别处",
+        "en": "• Keys are saved only in ~/2image/config.json on this computer and are sent nowhere except the model API you chose",
     },
     "wizard_llm_privacy_2": {
-        "zh-CN": "• 开发版本的 .gitignore 已排除 config.json，密钥不会随代码提交到仓库",
-        "en": "• .gitignore excludes config.json; keys never committed to repo",
+        "zh-CN": "• 密钥以明文保存在这个文件里，请不要分享该文件或带 Key 的截图",
+        "en": "• Keys sit in that file in plain text — do not share it, or screenshots that show a key",
     },
     "wizard_llm_privacy_3": {
         "zh-CN": "• 提示词生成请求直接从你的电脑发往 SiliconFlow / DeepSeek，不经过中间服务器",
@@ -3855,6 +3839,10 @@ STRINGS = {
     "llm_info_sf_3": {
         "zh-CN": "轻量兜底，保证最低可用性",
         "en": "Lightweight fallback guaranteeing baseline availability",
+    },
+    "llm_info_sf_other": {
+        "zh-CN": "候选模型",
+        "en": "Candidate model",
     },
     "llm_info_ds_pro": {
         "zh-CN": "质量优先 · deepseek-v4-pro · 官方 API 按量计费",

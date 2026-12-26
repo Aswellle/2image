@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import ast
 import re
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-import tkinter as tk
 
 from ui import external_link
 
 ROOT = Path(__file__).resolve().parents[1]
+# 三个密钥配置向导：免费 / 付费 / 提示词模型
+WIZARD_FILES = ("wizard_free.py", "wizard_paid.py", "wizard_llm.py")
 
 
 def test_open_url_reports_a_missing_browser(tk_root):
@@ -95,7 +97,7 @@ def test_menu_registration_links_agree_with_the_wizards():
     """
     menu = _link_targets(ROOT / "services/application/menu_controller.py")
     wizards = set()
-    for name in ("wizard_free.py", "wizard_paid.py"):
+    for name in WIZARD_FILES:
         wizards |= _link_targets(ROOT / "ui" / name)
 
     assert len(menu) >= 10, "没有解析到菜单里的链接"
@@ -106,7 +108,7 @@ def _wizard_link_rows() -> dict[str, list[str]]:
     """向导源码里每个链接按钮所在的行容器 → 它打开的地址。"""
     rows: dict[str, list[str]] = {}
     pattern = re.compile(r'link_button\(\s*(\w+), _\("\w+"\), "([^"]+)", self\s*\)')
-    for name in ("wizard_free.py", "wizard_paid.py"):
+    for name in WIZARD_FILES:
         for parent, url in pattern.findall((ROOT / "ui" / name).read_text(encoding="utf-8")):
             rows.setdefault(f"{name}:{parent}", []).append(url)
     return rows
@@ -128,8 +130,9 @@ def test_wizards_open_links_only_through_the_shared_button():
     """向导里的外链按钮只能来自 ui.components.link_button。
 
     免费向导此前每个接口各配一种底色（绿 / 深绿 / 蓝 / 紫 / 橙），其中
-    绿色的「注册」和底部的主按钮「保存并开始使用」是同一种绿。
+    绿色的「注册」和底部的主按钮「保存并开始使用」是同一种绿；提示词模型
+    向导的三个按钮则三种底色。
     """
-    for name in ("wizard_free.py", "wizard_paid.py"):
+    for name in WIZARD_FILES:
         src = (ROOT / "ui" / name).read_text(encoding="utf-8")
         assert "open_url(" not in src, f"{name} 绕过共用链接按钮直接调 open_url"

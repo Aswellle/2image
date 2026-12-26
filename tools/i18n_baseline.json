@@ -901,42 +901,32 @@
  },
  {
   "file": "ui/wizard_free.py",
-  "line": 38,
+  "line": 48,
   "text": "免费接口配置向导（v5）。"
  },
  {
   "file": "ui/wizard_llm.py",
-  "line": 1,
-  "text": "ui/wizard_llm.py\nAI 提示词助手 · 推理模型密钥配置向导\n\n独立于生图密钥向导（wizard_fre"
- },
- {
-  "file": "ui/wizard_llm.py",
-  "line": 46,
-  "text": "AI 提示词助手模型密钥配置向导（模态对话框）。"
- },
- {
-  "file": "ui/wizard_llm.py",
-  "line": 458,
+  "line": 326,
   "text": "把当前 preset_var 的值投射为整行卡片的明确选中态。"
  },
  {
   "file": "ui/wizard_paid.py",
-  "line": 63,
+  "line": 76,
   "text": "画质档位的内部取值 → 界面文案（随界面语言变化，调用时求值）。"
  },
  {
   "file": "ui/wizard_paid.py",
-  "line": 76,
+  "line": 89,
   "text": "Stability 模型档位的内部取值 → 界面文案。"
  },
  {
   "file": "ui/wizard_paid.py",
-  "line": 85,
+  "line": 98,
   "text": "界面文案 → 内部取值，供 model_id_from_display 把下拉选项写回配置。"
  },
  {
   "file": "ui/wizard_paid.py",
-  "line": 649,
+  "line": 565,
   "text": "风格下拉只对 Recraft V3 生效：其余模型下禁用，不留可调但无效的控件。\n\n        选中的风格照常保存—"
  },
  {

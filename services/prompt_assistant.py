@@ -141,6 +141,19 @@ def normalize_preset(value) -> str:
     return LLM_PRESET_AUTO
 
 
+def missing_llm_key(cfg: dict) -> str | None:
+    """当前预设还缺哪把 Key：返回配置键名（sf_key / deepseek_key），不缺返回 None。
+
+    生成时按预设路由：DeepSeek 预设只认 DeepSeek 官方 Key，存了硅基流动
+    Key 也用不了。所以「配没配好」必须按所选预设判断，而不是「随便有一把
+    Key 就算」。配置向导的状态横幅、保存校验与提示词助手的密钥状态按钮
+    共用这一个判断。
+    """
+    preset = normalize_preset(cfg.get("prompt_llm_preset"))
+    key = "deepseek_key" if preset in _DEEPSEEK_PRESET_MODELS else "sf_key"
+    return None if str(cfg.get(key, "") or "").strip() else key
+
+
 # ── 模型展示名（用于日志和 UI 提示，更易读）────────────────────
 _SF_MODEL_LABELS = {
     "deepseek-ai/DeepSeek-V3.2": "DeepSeek-V3.2 🥇",

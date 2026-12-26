@@ -252,17 +252,15 @@ def test_llm_chain_display_pinned():
     """
     import services.prompt_assistant as pa
     import ui.wizard_llm as wz
+    from config.i18n import STRINGS
 
-    # SF 展示清单的模型名必须逐一出现在运行时降级链或其展示名映射中
+    # 向导里的候选清单直接取自降级链：顺序与展示名逐项一致（去掉日志用的奖牌后缀），
+    # 每条都有说明文案
     chain = set(pa._SF_MODELS)
     labels = set(pa._SF_MODEL_LABELS)
     assert chain == set(labels), "SF 降级链与展示名映射不一致"
-    for name, _desc in wz._SF_MODELS_INFO:
-        # 展示名带缩进/奖牌前缀，比对前剥离非模型字符
-        bare = name.strip().lstrip("🥇").strip()
-        assert any(label in bare or bare in label for label in pa._SF_MODEL_LABELS.values()), (
-            f"向导展示名 {name!r} 不对应链上任何模型"
-        )
+    assert [name for name, _desc in wz._SF_MODELS_INFO] == [pa._SF_MODEL_LABELS[m].rstrip(" 🥇") for m in pa._SF_MODELS]
+    assert all(desc in STRINGS for _name, desc in wz._SF_MODELS_INFO)
 
     # DeepSeek 预设：向导键集与运行时预设完全一致
     wizard_keys = {key for key, _title, _desc in wz._DEEPSEEK_PRESETS_INFO}
