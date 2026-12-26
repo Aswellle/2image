@@ -22,11 +22,13 @@ def idle_outline(well: tk.Frame, entry: tk.Entry) -> None:
     entry.bind("<FocusOut>", lambda _e: well.config(highlightbackground=C["ok"]), add="+")
 
 
-def _entry(well: tk.Frame, var: tk.StringVar, *, show: str, ipady: int) -> tk.Entry:
+def _entry(well: tk.Frame, var: tk.StringVar, *, show: str, ipady: int, width: int | None = None) -> tk.Entry:
+    stretch = width is None
     entry = tk.Entry(
         well,
         textvariable=var,
         show=show,
+        width=width or 0,
         bg=C["entry"],
         fg=C["text"],
         insertbackground="white",
@@ -34,7 +36,7 @@ def _entry(well: tk.Frame, var: tk.StringVar, *, show: str, ipady: int) -> tk.En
         bd=0,
         relief="flat",
     )
-    entry.pack(side="left", fill="x", expand=True, ipady=ipady, padx=10)
+    entry.pack(side="left", fill="x" if stretch else "none", expand=stretch, ipady=ipady, padx=10)
     idle_outline(well, entry)
     return entry
 
@@ -78,12 +80,15 @@ def key_field(
     return var, entry
 
 
-def inline_entry(parent: tk.Misc, var: tk.StringVar) -> tk.Entry:
+def inline_entry(parent: tk.Misc, var: tk.StringVar, *, width: int | None = None) -> tk.Entry:
     """A free-text field for a row whose label sits to its left.
 
     Same well and outline as a key field, one step shorter so it lines up with
-    the dropdowns used by the model rows next to it.
+    the dropdowns used by the model rows next to it. Without ``width`` the field
+    takes the rest of the row; with it the field is that many characters wide
+    (a number, say).
     """
+    stretch = width is None
     well = tk.Frame(parent, bg=C["entry"])
-    well.pack(side="left", fill="x", expand=True, padx=(6, 0))
-    return _entry(well, var, show="", ipady=4)
+    well.pack(side="left", fill="x" if stretch else "none", expand=stretch, padx=(6, 0))
+    return _entry(well, var, show="", ipady=4, width=width)

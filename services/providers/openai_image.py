@@ -128,6 +128,11 @@ def _normalize_quality(q: str) -> str:
     return {"standard": "medium", "hd": "high"}.get(q, q)
 
 
+# 官方画质档位，按价格从低到高排列；auto = 交给模型按提示词选档。
+# 配置向导的画质下拉从这里取可选值与顺序。
+GPT_IMAGE_QUALITIES = ("auto", "low", "medium", "high", "xhigh", "max")
+
+
 def try_openai_image(prompt, w, h, seed, cfg, log):
     key = cfg.get("openai_key", "").strip()
     if not key:
@@ -143,7 +148,7 @@ def try_openai_image(prompt, w, h, seed, cfg, log):
         model = GPT_IMAGE_DEFAULT
     quality = _normalize_quality(str(cfg.get("gpt_image_quality", "auto") or "auto"))
     # 2.5 / 2.6 的 Flare·Sunburst 支持 xhigh 与 max；目录里已没有只到 high 的旧型号
-    if quality not in {"auto", "low", "medium", "high", "xhigh", "max"}:
+    if quality not in GPT_IMAGE_QUALITIES:
         # 手改配置/旧值（standard/hd 已归一化）之外的脏值回落 auto，
         # 避免把非法枚举发给 API 换来一次 400。
         quality = "auto"

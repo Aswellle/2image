@@ -31,7 +31,7 @@ from services.providers import (
 )
 from config.ui_geometry import fit_to_workarea, scaled
 from ui.components import mapped_children_width, wheel_steps
-from ui.components.dropdown import install_dropdown_style
+from ui.components.dropdown import install_dropdown_style, widen_popdown
 from ui.batch_panel import BatchPanel
 from ui.queue_panel import QueuePanel
 from ui.app_protocol import MainContentProtocol
@@ -1425,25 +1425,8 @@ class MainContent:
         )
 
     def _expand_provider_popup(self):
-        """postcommand：把弹出 Listbox 撑到最长条目的实际像素宽。
-
-        ttk.Combobox 的 width 只控制输入框字符数，弹出框（内部 tk.Listbox）
-        的列宽由 Tk 固定为 20，与 values 无关。旧实现试图通过重排 values
-        让 Tk 重算列宽——实测无效，Listbox 的 -width 恒为 20，长名称仍被
-        截断。唯一有效途径是直接配置 popdown 里那个 Listbox 的 -width。
-        """
-        try:
-            cb = self._provider_cb
-            vals = cb.cget("values") or []
-            if not vals:
-                return
-            # 终端列宽：CJK 与 emoji 占 2 列，其余占 1 列
-            widest = max(vals, key=lambda v: sum(2 if ord(ch) > 0x2E80 else 1 for ch in v))
-            cols = sum(2 if ord(ch) > 0x2E80 else 1 for ch in widest) + 2
-            popdown = cb.tk.call("ttk::combobox::PopdownWindow", cb._w)
-            cb.tk.call(popdown + ".f.l", "configure", "-width", str(cols))
-        except Exception:
-            pass  # 弹出框尚未创建或平台实现不同：退回 Tk 默认宽度
+        """postcommand：把弹出 Listbox 撑到最长条目的实际像素宽（见 widen_popdown）。"""
+        widen_popdown(self._provider_cb)
 
     def _switch_mode(self, mode: str):
         """切换文生图/图生图。

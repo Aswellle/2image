@@ -28,6 +28,7 @@ from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.components.choice_row import dropdown_row
 from ui.components.key_field import inline_entry, key_field
 from ui.components.link_button import link_button
 from ui.model_choice import model_choices, model_id_from_display
@@ -418,21 +419,11 @@ class ConfigWizard(tk.Toplevel):
         link_button(gm_btns, _("wz_gm_register"), "https://aistudio.google.com/", self)
         link_button(gm_btns, _("wz_gm_get_key"), "https://aistudio.google.com/app/apikey", self)
         self._hint(inner, _("wz_gm_hint"), PX)
-        gm_mrow = tk.Frame(inner, bg=C["bg"])
-        gm_mrow.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(gm_mrow, text=_("wz_gm_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._gemini_name_to_id = {v: k for k, v in GEMINI_IMAGE_NAMES.items()}
         gm_values, gm_current = model_choices(
             GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES, self.cfg.get("gemini_model", GEMINI_IMAGE_DEFAULT)
         )
-        self.gm_model_var = tk.StringVar(value=gm_current)
-        ttk.Combobox(
-            gm_mrow,
-            textvariable=self.gm_model_var,
-            width=26,
-            state="readonly",
-            values=gm_values,
-        ).pack(side="left", padx=(6, 20))
+        self.gm_model_var, _box = dropdown_row(inner, _("wz_gm_model_label"), gm_values, gm_current)
 
         # ══════════════════════════════════════════════════════
         #   10. 阿里云 DashScope 通义万相（v7 新增）
@@ -456,17 +447,11 @@ class ConfigWizard(tk.Toplevel):
         link_button(ds_btns, _("wz_ds_register"), "https://dashscope.console.aliyun.com/", self)
         link_button(ds_btns, _("wz_ds_get_key"), "https://dashscope.console.aliyun.com/apiKey", self)
         # 模型下拉：此前本族只能手改 config.json 才能换模型
-        ds_model_row = tk.Frame(inner, bg=C["bg"])
-        ds_model_row.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(ds_model_row, text=_("wz_ds_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._ds_name_to_id = {v: k for k, v in DASHSCOPE_NAMES.items()}
         ds_values, ds_current = model_choices(
             DASHSCOPE_MODELS, DASHSCOPE_NAMES, self.cfg.get("dashscope_model", DASHSCOPE_DEFAULT)
         )
-        self.ds_model_var = tk.StringVar(value=ds_current)
-        ttk.Combobox(ds_model_row, textvariable=self.ds_model_var, width=26, state="readonly", values=ds_values).pack(
-            side="left", padx=(6, 0)
-        )
+        self.ds_model_var, _box = dropdown_row(inner, _("wz_ds_model_label"), ds_values, ds_current)
 
         # ══════════════════════════════════════════════════════
         #   11. Bria AI（v7 新增）

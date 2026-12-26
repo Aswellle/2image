@@ -2146,10 +2146,6 @@ STRINGS = {
         "zh-CN": "模型档位:",
         "en": "Model Tier:",
     },
-    "wizard_paid_stability_model_hint": {
-        "zh-CN": "  core=最快  ultra=最佳  sd3.5=文字强",
-        "en": "  core=fastest  ultra=best  sd3.5=text",
-    },
     "wizard_paid_stability_notes_btn": {
         "zh-CN": "📄 查看官方发布说明",
         "en": "📄 Official release notes",
@@ -2483,6 +2479,46 @@ STRINGS = {
     "wizard_paid_overage_budget_invalid": {
         "zh-CN": "免费档超额预算必须是 ≥ 0 的数字（0 表示不启用）",
         "en": "The free-tier overage budget must be a number ≥ 0 (0 = disabled)",
+    },
+    "wizard_choice_auto": {
+        "zh-CN": "自动",
+        "en": "Auto",
+    },
+    "wizard_choice_very_low": {
+        "zh-CN": "极低",
+        "en": "Very low",
+    },
+    "wizard_choice_low": {
+        "zh-CN": "低",
+        "en": "Low",
+    },
+    "wizard_choice_medium": {
+        "zh-CN": "中",
+        "en": "Medium",
+    },
+    "wizard_choice_high": {
+        "zh-CN": "高",
+        "en": "High",
+    },
+    "wizard_choice_xhigh": {
+        "zh-CN": "超高",
+        "en": "Extra high",
+    },
+    "wizard_choice_max": {
+        "zh-CN": "最高",
+        "en": "Max",
+    },
+    "wizard_tier_core": {
+        "zh-CN": "Core（最快）",
+        "en": "Core (fastest)",
+    },
+    "wizard_tier_ultra": {
+        "zh-CN": "Ultra（最佳画质）",
+        "en": "Ultra (best quality)",
+    },
+    "wizard_tier_sd35": {
+        "zh-CN": "SD3.5 Large（文字渲染强）",
+        "en": "SD3.5 Large (strong text rendering)",
     },
     "wizard_save_failed": {
         "zh-CN": "保存配置失败：{err}",

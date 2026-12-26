@@ -52,8 +52,8 @@ _MIN_INTV = 2.0  # Ideogram 免费层建议间隔
 
 _ENDPOINT = "https://api.ideogram.ai/v2/image/generate/ideogram-4-6"
 
-# 官方 quality 枚举；默认 medium
-_QUALITIES = ("very_low", "low", "medium", "high")
+# 官方 quality 枚举（由低到高）；默认 medium。配置向导的画质下拉从这里取值
+IDEOGRAM_QUALITIES = ("very_low", "low", "medium", "high")
 # 旧配置键 ideogram_rendering_speed（v4 时代的取值）→ 4.6 的 quality
 _LEGACY_SPEED_TO_QUALITY = {"TURBO": "low", "DEFAULT": "medium", "QUALITY": "high"}
 
@@ -84,7 +84,7 @@ def _quality(cfg: dict, log: Callable) -> str:
     quality = str(cfg.get("ideogram_quality", "") or "").strip().lower()
     if not quality:
         quality = _LEGACY_SPEED_TO_QUALITY.get(str(cfg.get("ideogram_rendering_speed", "")).upper(), "medium")
-    if quality not in _QUALITIES:
+    if quality not in IDEOGRAM_QUALITIES:
         log(f"[Ideogram] 未知画质 {quality!r}，回落 medium")
         quality = "medium"
     return quality

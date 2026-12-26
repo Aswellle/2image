@@ -90,3 +90,26 @@ def install_dropdown_style(root: tk.Tk | tk.Toplevel) -> None:
     root.option_add("*TCombobox*Listbox.font", F["body"])
     root.option_add("*TCombobox*Listbox.spacing1", 3)
     root.option_add("*TCombobox*Listbox.spacing3", 3)
+
+
+def widen_popdown(combobox: ttk.Combobox) -> None:
+    """postcommand：把弹出列表撑到最长条目的实际宽度。
+
+    ttk.Combobox 的 width 只管输入框；弹出列表（内部的 tk.Listbox）列宽被 Tk
+    固定为 20 个字符，更长的条目在列表里被截断。唯一有效的办法是直接配置那个
+    Listbox 的 -width（CJK 与 emoji 按两列计）。挂在 postcommand 上，每次展开前
+    重算，values 变化（如图生图模式收窄接口列表）后依然成立。
+    """
+    try:
+        values = combobox.cget("values") or []
+        if not values:
+            return
+
+        def cols(text: str) -> int:
+            return sum(2 if ord(ch) > 0x2E80 else 1 for ch in text)
+
+        widest = cols(max(values, key=cols)) + 2
+        popdown = combobox.tk.call("ttk::combobox::PopdownWindow", str(combobox))
+        combobox.tk.call(popdown + ".f.l", "configure", "-width", str(widest))
+    except Exception:
+        pass  # 弹出框尚未创建或平台实现不同：退回 Tk 默认宽度

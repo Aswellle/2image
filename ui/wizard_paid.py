@@ -34,20 +34,56 @@ from config.model_catalog import (
     RECRAFT_DEFAULT,
     RECRAFT_IMAGE_NAMES,
     RECRAFT_MODELS,
+    RECRAFT_V3,
     XAI_IMAGE_DEFAULT,
     XAI_IMAGE_MODELS,
     XAI_IMAGE_NAMES,
 )
 from config.theme import DARK_THEME as C
 from services.generation.budget import parse_budget_input
+from services.providers.ideogram import IDEOGRAM_QUALITIES
+from services.providers.openai_image import GPT_IMAGE_QUALITIES
 from services.providers.replicate_flux import MODEL_DEFAULT as REPLICATE_MODEL_DEFAULT
 from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORDER
 from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
 from config.ui_geometry import scaled
 from ui.components import bind_wraplength, wheel_steps
-from ui.components.key_field import key_field
+from ui.components.choice_row import CHOICE_WIDTH, dropdown_row
+from ui.components.key_field import inline_entry, key_field
 from ui.components.link_button import link_button
 from ui.model_choice import model_choices, model_id_from_display
+
+
+# Stability 的模型档位，与 services.providers.stability_ai._EP 的键一致。接口已停服，
+# 保留下来是为了存量配置还能照常显示与保存
+STABILITY_TIERS = ("core", "ultra", "sd3.5-large")
+
+
+def _quality_names() -> dict[str, str]:
+    """画质档位的内部取值 → 界面文案（随界面语言变化，调用时求值）。"""
+    return {
+        "auto": _("wizard_choice_auto"),
+        "very_low": _("wizard_choice_very_low"),
+        "low": _("wizard_choice_low"),
+        "medium": _("wizard_choice_medium"),
+        "high": _("wizard_choice_high"),
+        "xhigh": _("wizard_choice_xhigh"),
+        "max": _("wizard_choice_max"),
+    }
+
+
+def _stability_tier_names() -> dict[str, str]:
+    """Stability 模型档位的内部取值 → 界面文案。"""
+    return {
+        "core": _("wizard_tier_core"),
+        "ultra": _("wizard_tier_ultra"),
+        "sd3.5-large": _("wizard_tier_sd35"),
+    }
+
+
+def _inverted(names: dict[str, str]) -> dict[str, str]:
+    """界面文案 → 内部取值，供 model_id_from_display 把下拉选项写回配置。"""
+    return {label: value for value, label in names.items()}
 
 
 class PaidWizard(tk.Toplevel):
@@ -230,30 +266,18 @@ class PaidWizard(tk.Toplevel):
             inner, _("wizard_paid_openai_key_label"), self.cfg.get("openai_key", ""), padx=PX
         )
 
-        opt1 = tk.Frame(inner, bg=C["bg"])
-        opt1.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt1, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._gpt_image_name_to_id = {v: k for k, v in GPT_IMAGE_NAMES.items()}
         gpt_values, gpt_current = model_choices(
             GPT_IMAGE_MODELS, GPT_IMAGE_NAMES, self.cfg.get("gpt_image_model", GPT_IMAGE_DEFAULT)
         )
-        self.gpt_image_model_var = tk.StringVar(value=gpt_current)
-        ttk.Combobox(
-            opt1,
-            textvariable=self.gpt_image_model_var,
-            width=30,
-            state="readonly",
-            values=gpt_values,
-        ).pack(side="left", padx=(6, 20))
-        tk.Label(opt1, text=_("wizard_paid_quality_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
-        self.gpt_image_quality_var = tk.StringVar(value=self.cfg.get("gpt_image_quality", "auto"))
-        ttk.Combobox(
-            opt1,
-            textvariable=self.gpt_image_quality_var,
-            width=12,
-            state="readonly",
-            values=["auto", "low", "medium", "high", "xhigh", "max"],
-        ).pack(side="left", padx=(6, 20))
+        self.gpt_image_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), gpt_values, gpt_current)
+        quality_names = _quality_names()
+        gpt_quality_values, gpt_quality_current = model_choices(
+            GPT_IMAGE_QUALITIES, quality_names, self.cfg.get("gpt_image_quality", "auto")
+        )
+        self.gpt_image_quality_var, _box = dropdown_row(
+            inner, _("wizard_paid_quality_label"), gpt_quality_values, gpt_quality_current, width=CHOICE_WIDTH
+        )
 
         btns1 = tk.Frame(inner, bg=C["bg"])
         btns1.pack(fill="x", padx=PX, pady=(8, 0))
@@ -274,17 +298,11 @@ class PaidWizard(tk.Toplevel):
         self.stab_var, self.stab_ent = key_field(
             inner, _("wizard_paid_stability_key_label"), self.cfg.get("stability_key", ""), padx=PX
         )
-        opt2 = tk.Frame(inner, bg=C["bg"])
-        opt2.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt2, text=_("wizard_paid_stability_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
-            side="left"
+        stab_values, stab_current = model_choices(
+            STABILITY_TIERS, _stability_tier_names(), self.cfg.get("stability_model", "core")
         )
-        self.stab_model_var = tk.StringVar(value=self.cfg.get("stability_model", "core"))
-        ttk.Combobox(
-            opt2, textvariable=self.stab_model_var, width=18, state="readonly", values=["core", "ultra", "sd3.5-large"]
-        ).pack(side="left", padx=(6, 0))
-        tk.Label(opt2, text=_("wizard_paid_stability_model_hint"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
-            side="left", padx=8
+        self.stab_model_var, _box = dropdown_row(
+            inner, _("wizard_paid_stability_model_label"), stab_values, stab_current, width=26
         )
         btns2 = tk.Frame(inner, bg=C["bg"])
         btns2.pack(fill="x", padx=PX, pady=(8, 0))
@@ -307,21 +325,11 @@ class PaidWizard(tk.Toplevel):
         self.repl_var, self.repl_ent = key_field(
             inner, _("wizard_paid_replicate_key_label"), self.cfg.get("replicate_key", ""), padx=PX
         )
-        opt3 = tk.Frame(inner, bg=C["bg"])
-        opt3.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt3, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._replicate_name_to_id = {v: k for k, v in REPLICATE_IMAGE_NAMES.items()}
         repl_values, repl_current = model_choices(
             REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, self.cfg.get("replicate_model", REPLICATE_MODEL_DEFAULT)
         )
-        self.repl_model_var = tk.StringVar(value=repl_current)
-        ttk.Combobox(
-            opt3,
-            textvariable=self.repl_model_var,
-            width=26,
-            state="readonly",
-            values=repl_values,
-        ).pack(side="left", padx=(6, 0))
+        self.repl_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), repl_values, repl_current)
         btns3 = tk.Frame(inner, bg=C["bg"])
         btns3.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns3, _("wizard_paid_replicate_register_btn"), "https://replicate.com/", self)
@@ -344,22 +352,12 @@ class PaidWizard(tk.Toplevel):
         self.ark_var, self.ark_ent = key_field(
             inner, _("wizard_paid_ark_key_label"), self.cfg.get("volcengine_key", ""), padx=PX
         )
-        opt4 = tk.Frame(inner, bg=C["bg"])
-        opt4.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt4, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._ark_name_to_id = {v: k for k, v in ARK_IMAGE_NAMES.items()}
         ark_values, ark_current = model_choices(
             ARK_IMAGE_MODELS, ARK_IMAGE_NAMES, self.cfg.get("ark_model", ARK_IMAGE_DEFAULT)
         )
-        self.ark_model_var = tk.StringVar(value=ark_current)
-        ttk.Combobox(
-            opt4,
-            textvariable=self.ark_model_var,
-            width=28,
-            state="readonly",
-            values=ark_values,
-        ).pack(side="left", padx=(6, 0))
-        tk.Label(opt4, text=_("wizard_paid_ark_model_hint"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
+        self.ark_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), ark_values, ark_current)
+        tk.Label(_box.master, text=_("wizard_paid_ark_model_hint"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
             side="left", padx=8
         )
         btns4 = tk.Frame(inner, bg=C["bg"])
@@ -387,21 +385,11 @@ class PaidWizard(tk.Toplevel):
         self.bfl_var, self.bfl_ent = key_field(
             inner, _("wizard_paid_bfl_key_label"), self.cfg.get("bfl_key", ""), padx=PX
         )
-        opt5 = tk.Frame(inner, bg=C["bg"])
-        opt5.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt5, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._bfl_name_to_id = {v: k for k, v in BFL_IMAGE_NAMES.items()}
         bfl_values, bfl_current = model_choices(
             BFL_TXT2IMG_MODELS, BFL_IMAGE_NAMES, self.cfg.get("bfl_model", BFL_TXT2IMG_DEFAULT)
         )
-        self.bfl_model_var = tk.StringVar(value=bfl_current)
-        ttk.Combobox(
-            opt5,
-            textvariable=self.bfl_model_var,
-            width=24,
-            state="readonly",
-            values=bfl_values,
-        ).pack(side="left", padx=(6, 0))
+        self.bfl_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), bfl_values, bfl_current)
         btns5 = tk.Frame(inner, bg=C["bg"])
         btns5.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns5, _("wizard_paid_bfl_register_btn"), "https://dashboard.bfl.ai", self)
@@ -422,21 +410,11 @@ class PaidWizard(tk.Toplevel):
         self.xai_var, self.xai_ent = key_field(
             inner, _("wizard_paid_xai_key_label"), self.cfg.get("xai_key", ""), padx=PX
         )
-        opt6 = tk.Frame(inner, bg=C["bg"])
-        opt6.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt6, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._xai_name_to_id = {v: k for k, v in XAI_IMAGE_NAMES.items()}
         xai_values, xai_current = model_choices(
             XAI_IMAGE_MODELS, XAI_IMAGE_NAMES, self.cfg.get("xai_model", XAI_IMAGE_DEFAULT)
         )
-        self.xai_model_var = tk.StringVar(value=xai_current)
-        ttk.Combobox(
-            opt6,
-            textvariable=self.xai_model_var,
-            width=26,
-            state="readonly",
-            values=xai_values,
-        ).pack(side="left", padx=(6, 0))
+        self.xai_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), xai_values, xai_current)
         btns6 = tk.Frame(inner, bg=C["bg"])
         btns6.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns6, _("wizard_paid_xai_register_btn"), "https://x.ai/api", self)
@@ -457,19 +435,16 @@ class PaidWizard(tk.Toplevel):
         self.ideo_var, self.ideo_ent = key_field(
             inner, _("wizard_paid_ideogram_key_label"), self.cfg.get("ideogram_key", ""), padx=PX
         )
-        opt7 = tk.Frame(inner, bg=C["bg"])
-        opt7.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt7, text=_("wizard_paid_ideogram_quality_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
-            side="left"
+        ideo_quality_values, ideo_quality_current = model_choices(
+            IDEOGRAM_QUALITIES, _quality_names(), self.cfg.get("ideogram_quality", "medium")
         )
-        self.ideo_quality_var = tk.StringVar(value=self.cfg.get("ideogram_quality", "medium"))
-        ttk.Combobox(
-            opt7,
-            textvariable=self.ideo_quality_var,
-            width=10,
-            state="readonly",
-            values=["very_low", "low", "medium", "high"],
-        ).pack(side="left", padx=(6, 0))
+        self.ideo_quality_var, _box = dropdown_row(
+            inner,
+            _("wizard_paid_ideogram_quality_label"),
+            ideo_quality_values,
+            ideo_quality_current,
+            width=CHOICE_WIDTH,
+        )
         btns7 = tk.Frame(inner, bg=C["bg"])
         btns7.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns7, _("wizard_paid_ideogram_register_btn"), "https://ideogram.ai/", self)
@@ -490,21 +465,11 @@ class PaidWizard(tk.Toplevel):
         self.fal_var, self.fal_ent = key_field(
             inner, _("wizard_paid_fal_key_label"), self.cfg.get("fal_key", ""), padx=PX
         )
-        opt8 = tk.Frame(inner, bg=C["bg"])
-        opt8.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt8, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._fal_name_to_id = {v: k for k, v in FAL_IMAGE_NAMES.items()}
         fal_values, fal_current = model_choices(
             FAL_IMAGE_MODELS, FAL_IMAGE_NAMES, self.cfg.get("fal_model", FAL_IMAGE_DEFAULT)
         )
-        self.fal_model_var = tk.StringVar(value=fal_current)
-        ttk.Combobox(
-            opt8,
-            textvariable=self.fal_model_var,
-            width=30,
-            state="readonly",
-            values=fal_values,
-        ).pack(side="left", padx=(6, 0))
+        self.fal_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), fal_values, fal_current)
         btns8 = tk.Frame(inner, bg=C["bg"])
         btns8.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns8, _("wizard_paid_fal_register_btn"), "https://fal.ai/", self)
@@ -525,23 +490,12 @@ class PaidWizard(tk.Toplevel):
         self.recraft_var, self.recraft_ent = key_field(
             inner, _("wizard_paid_recraft_key_label"), self.cfg.get("recraft_key", ""), padx=PX
         )
-        opt9 = tk.Frame(inner, bg=C["bg"])
-        opt9.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt9, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._recraft_name_to_id = {v: k for k, v in RECRAFT_IMAGE_NAMES.items()}
         recraft_values, recraft_current = model_choices(
             RECRAFT_MODELS, RECRAFT_IMAGE_NAMES, self.cfg.get("recraft_model", RECRAFT_DEFAULT)
         )
-        self.recraft_model_var = tk.StringVar(value=recraft_current)
-        ttk.Combobox(
-            opt9,
-            textvariable=self.recraft_model_var,
-            width=22,
-            state="readonly",
-            values=recraft_values,
-        ).pack(side="left", padx=(6, 18))
-        tk.Label(opt9, text=_("wizard_paid_recraft_style_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
-            side="left"
+        self.recraft_model_var, _box = dropdown_row(
+            inner, _("wizard_paid_model_label"), recraft_values, recraft_current
         )
         self._recraft_style_labels = [
             ("realistic_image", _("wizard_paid_recraft_style_realistic")),
@@ -553,14 +507,14 @@ class PaidWizard(tk.Toplevel):
             (label for code, label in self._recraft_style_labels if code == current_style),
             self._recraft_style_labels[0][1],
         )
-        self.recraft_style_var = tk.StringVar(value=current_style_label)
-        ttk.Combobox(
-            opt9,
-            textvariable=self.recraft_style_var,
-            width=16,
-            state="readonly",
-            values=[label for _, label in self._recraft_style_labels],
-        ).pack(side="left", padx=(6, 0))
+        self.recraft_style_var, self.recraft_style_box = dropdown_row(
+            inner,
+            _("wizard_paid_recraft_style_label"),
+            [label for _, label in self._recraft_style_labels],
+            current_style_label,
+        )
+        self.recraft_model_var.trace("w", lambda *_: self._sync_recraft_style())
+        self._sync_recraft_style()
         btns9 = tk.Frame(inner, bg=C["bg"])
         btns9.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns9, _("wizard_paid_recraft_register_btn"), "https://www.recraft.ai/", self)
@@ -581,21 +535,11 @@ class PaidWizard(tk.Toplevel):
         self.mm_var, self.mm_ent = key_field(
             inner, _("wizard_paid_minimax_key_label"), self.cfg.get("minimax_key", ""), padx=PX
         )
-        opt10 = tk.Frame(inner, bg=C["bg"])
-        opt10.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt10, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._mm_name_to_id = {v: k for k, v in MINIMAX_IMAGE_NAMES.items()}
         mm_values, mm_current = model_choices(
             MINIMAX_IMAGE_MODELS, MINIMAX_IMAGE_NAMES, self.cfg.get("minimax_model", MINIMAX_IMAGE_DEFAULT)
         )
-        self.mm_model_var = tk.StringVar(value=mm_current)
-        ttk.Combobox(
-            opt10,
-            textvariable=self.mm_model_var,
-            width=28,
-            state="readonly",
-            values=mm_values,
-        ).pack(side="left", padx=(6, 0))
+        self.mm_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), mm_values, mm_current)
         btns10 = tk.Frame(inner, bg=C["bg"])
         btns10.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns10, _("wizard_paid_minimax_register_btn"), "https://platform.minimax.io/", self)
@@ -643,17 +587,7 @@ class PaidWizard(tk.Toplevel):
         )
         budget_initial = parse_budget_input(self.cfg.get("paid_daily_budget_usd", 2.0), default=2.0)
         self.budget_var = tk.StringVar(value=f"{budget_initial:g}")
-        tk.Entry(
-            budget_row,
-            textvariable=self.budget_var,
-            width=8,
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        ).pack(side="left", padx=(6, 12), ipady=3)
+        inline_entry(budget_row, self.budget_var, width=8)
         # 说明另起一行：与输入框同行时分不到足够宽度，长文案（英文尤甚）的后半截
         # 会被右侧裁掉
         budget_hint = tk.Label(
@@ -678,17 +612,7 @@ class PaidWizard(tk.Toplevel):
         ).pack(side="left")
         overage_initial = parse_budget_input(self.cfg.get("free_overage_daily_budget_usd", 0.0), default=0.0)
         self.overage_budget_var = tk.StringVar(value=f"{overage_initial:g}")
-        tk.Entry(
-            overage_row,
-            textvariable=self.overage_budget_var,
-            width=8,
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        ).pack(side="left", padx=(6, 12), ipady=3)
+        inline_entry(overage_row, self.overage_budget_var, width=8)
         overage_hint = tk.Label(
             route_inner,
             text=_("wizard_paid_overage_budget_hint"),
@@ -721,6 +645,14 @@ class PaidWizard(tk.Toplevel):
         # 底部留白占位：必须显式用卡片底色，否则按系统默认色渲染成白色竖条
         tk.Label(card, text="", bg=card.cget("bg")).pack(pady=2)
 
+    def _sync_recraft_style(self):
+        """风格下拉只对 Recraft V3 生效：其余模型下禁用，不留可调但无效的控件。
+
+        选中的风格照常保存——切回 V3 时还在。
+        """
+        is_v3 = self.recraft_model_var.get() == RECRAFT_IMAGE_NAMES.get(RECRAFT_V3, RECRAFT_V3)
+        self.recraft_style_box.configure(state="readonly" if is_v3 else "disabled")
+
     def _divider(self, parent):
         tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)
 
@@ -737,9 +669,13 @@ class PaidWizard(tk.Toplevel):
         self.cfg["gpt_image_model"] = model_id_from_display(
             self.gpt_image_model_var.get(), self._gpt_image_name_to_id, GPT_IMAGE_DEFAULT
         )
-        self.cfg["gpt_image_quality"] = self.gpt_image_quality_var.get()
+        self.cfg["gpt_image_quality"] = model_id_from_display(
+            self.gpt_image_quality_var.get(), _inverted(_quality_names()), "auto"
+        )
         self.cfg["stability_key"] = self.stab_var.get().strip()
-        self.cfg["stability_model"] = self.stab_model_var.get()
+        self.cfg["stability_model"] = model_id_from_display(
+            self.stab_model_var.get(), _inverted(_stability_tier_names()), "core"
+        )
         self.cfg["replicate_key"] = self.repl_var.get().strip()
         self.cfg["replicate_model"] = model_id_from_display(
             self.repl_model_var.get(), self._replicate_name_to_id, REPLICATE_MODEL_DEFAULT
@@ -753,7 +689,9 @@ class PaidWizard(tk.Toplevel):
         self.cfg["xai_key"] = self.xai_var.get().strip()
         self.cfg["xai_model"] = model_id_from_display(self.xai_model_var.get(), self._xai_name_to_id, XAI_IMAGE_DEFAULT)
         self.cfg["ideogram_key"] = self.ideo_var.get().strip()
-        self.cfg["ideogram_quality"] = self.ideo_quality_var.get()
+        self.cfg["ideogram_quality"] = model_id_from_display(
+            self.ideo_quality_var.get(), _inverted(_quality_names()), "medium"
+        )
         self.cfg["fal_key"] = self.fal_var.get().strip()
         self.cfg["fal_model"] = model_id_from_display(self.fal_model_var.get(), self._fal_name_to_id, FAL_IMAGE_DEFAULT)
         self.cfg["recraft_key"] = self.recraft_var.get().strip()
