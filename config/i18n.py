@@ -2739,7 +2739,7 @@ STRINGS = {
         "en": "{year}  Year Total: {count} images",
     },
     "stats_best_month": {
-        "zh-CN": "最活跃月份: {month}月 ({count}张)",
+        "zh-CN": "最活跃月份: {month} ({count}张)",
         "en": "Most active month: {month} ({count} images)",
     },
     "stats_best_day": {

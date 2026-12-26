@@ -11,7 +11,10 @@ import time
 import tkinter as tk
 from datetime import datetime
 
+import pytest
+
 import ui.stats_dashboard as sd
+from config.i18n import _, set_language
 
 
 def _open(app):
@@ -369,6 +372,29 @@ def test_heatmap_shrinks_to_stay_inside_a_narrow_window(app, monkeypatch):
     finally:
         dash.win.destroy()
         real._stats_win = None
+
+
+@pytest.mark.parametrize("lang", ["zh-CN", "en"])
+def test_heatmap_names_the_most_active_month(app, monkeypatch, lang):
+    """信息行的最活跃月份用月份名；英文此前把月份当数字传进文案，显示成「month: 12」。"""
+    _fake_data(monkeypatch)
+    monkeypatch.setattr(
+        sd,
+        "get_year_stats",
+        lambda y: {"year": y, "total": 7, "best_month": {"m": f"{y}-03", "cnt": 7}, "best_day": None},
+    )
+    set_language(lang)
+    real, _saved = app
+    real._show_stats()
+    dash = real._stats_win
+    try:
+        assert _pump(dash.win, lambda: _heatmap_canvas(dash.win) is not None)
+        text = str(dash._hmap_stat_lbl.cget("text"))
+        assert _("stats_best_month", month=_("stats_month_3"), count=7) in text
+    finally:
+        dash.win.destroy()
+        real._stats_win = None
+        set_language("zh-CN")
 
 
 def test_rank_colors_are_readable_on_the_panel():

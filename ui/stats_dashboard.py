@@ -391,9 +391,9 @@ class StatsDashboard:
             bm = ystats.get("best_month")
             bd = ystats.get("best_day")
             stat_parts = []
+            # 月份用界面上同一套月份名（12月 / Dec）；英文文案里给裸数字会读成「month: 12」
             if bm:
-                m_num = int(bm["m"][5:7])
-                stat_parts.append(_("stats_best_month", month=m_num, count=bm["cnt"]))
+                stat_parts.append(_("stats_best_month", month=CN_MONTHS[int(bm["m"][5:7]) - 1], count=bm["cnt"]))
             if bd:
                 stat_parts.append(_("stats_best_day", date=bd["d"][5:], count=bd["cnt"]))
             self._hmap_stat_lbl.config(text="  ·  ".join(stat_parts))
