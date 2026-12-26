@@ -43,7 +43,16 @@ STALE_CLAIMS = (
     "$5 free",
     "注册即送 $5",
     "SiliconFlow / HuggingFace",  # 提示词助手的 HF 通道已移除
+    "新用户赠送 25 Credits",  # Stability AI 图像 API 已于 2026-12-10 关停
+    "25 free Credits",
 )
+
+# 官方已公布弃用 / 关停日期的接口：向导标签必须带日期的提示，直到该接口被移除
+# （2026-12-26 对照官方页面：Together AI 弃用表、Stability AI 发布说明）
+RETIREMENT_NOTICES = {
+    "wz_ta_tag": "2027-01-04",
+    "wizard_paid_stability_section_sub": "2026-12-10",
+}
 
 
 def _offenders(text: str) -> list[str]:
@@ -58,6 +67,12 @@ def test_wizard_copy_no_longer_promises_retired_quotas():
         for lang, text in locales.items():
             found += [f"{key}[{lang}]: {claim}" for claim in _offenders(text)]
     assert found == [], found
+
+
+def test_wizard_tags_name_the_announced_retirement_dates():
+    for key, date in RETIREMENT_NOTICES.items():
+        for lang, text in STRINGS[key].items():
+            assert date in text, f"{key}[{lang}] 没有写出官方公布的日期 {date}"
 
 
 def test_readme_provider_tables_no_longer_promises_retired_quotas():

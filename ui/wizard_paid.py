@@ -288,8 +288,9 @@ class PaidWizard(tk.Toplevel):
         )
         btns2 = tk.Frame(inner, bg=C["bg"])
         btns2.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(btns2, _("wizard_paid_stability_register_btn"), "https://platform.stability.ai/", self)
-        link_button(btns2, _("wizard_paid_stability_key_btn"), "https://platform.stability.ai/account/keys", self)
+        link_button(
+            btns2, _("wizard_paid_stability_notes_btn"), "https://platform.stability.ai/docs/start/release-notes", self
+        )
         self._divider(inner)
 
         # ══ 3. Replicate ══

@@ -2127,16 +2127,16 @@ STRINGS = {
         "en": "Stability AI  (Stable Image)",
     },
     "wizard_paid_stability_section_sub": {
-        "zh-CN": "Core 3 credits  |  Ultra 8 credits  |  SD3.5-Large 6.5 credits（1 credit = $0.01）",
-        "en": "Core 3 credits  |  Ultra 8 credits  |  SD3.5-Large 6.5 credits (1 credit = $0.01)",
+        "zh-CN": "⚠ 官方已于 2026-12-10 关停图像 API，请求不再成功",
+        "en": "⚠ The image APIs were retired on 2026-12-10; requests no longer succeed",
     },
     "wizard_paid_stability_info_1": {
-        "zh-CN": "• 支持 Core / Ultra / SD3.5-Large 三档，新用户赠送 25 Credits 试用",
-        "en": "• Core / Ultra / SD3.5-Large tiers; 25 free Credits for new users",
+        "zh-CN": "• 官方发布说明：图像、3D 与旧版 API 已于 2026-12-10（美东时间 23:59）整体关停",
+        "en": "• Per the official release notes, the image, 3D and legacy APIs were retired on December 10, 2026 at 11:59 PM EST",
     },
     "wizard_paid_stability_info_2": {
-        "zh-CN": "• Core：速度最快；Ultra：最高画质；SD3.5：文字渲染能力强",
-        "en": "• Core: fastest; Ultra: best quality; SD3.5: strong text rendering",
+        "zh-CN": "• 已保存的 Key 与模型档位会原样保留，但配置后也无法出图",
+        "en": "• A saved key and model tier are left in place, but they can no longer produce images",
     },
     "wizard_paid_stability_key_label": {
         "zh-CN": "Stability AI API Key:",
@@ -2150,13 +2150,9 @@ STRINGS = {
         "zh-CN": "  core=最快  ultra=最佳  sd3.5=文字强",
         "en": "  core=fastest  ultra=best  sd3.5=text",
     },
-    "wizard_paid_stability_register_btn": {
-        "zh-CN": "🌐 注册 Stability AI",
-        "en": "🌐 Sign up Stability AI",
-    },
-    "wizard_paid_stability_key_btn": {
-        "zh-CN": "🔑 获取 API Key",
-        "en": "🔑 Get API Key",
+    "wizard_paid_stability_notes_btn": {
+        "zh-CN": "📄 查看官方发布说明",
+        "en": "📄 Official release notes",
     },
     "wizard_paid_replicate_section_title": {
         "zh-CN": "Replicate  (FLUX)",
@@ -3415,12 +3411,12 @@ STRINGS = {
         "en": "Together AI",
     },
     "wz_ta_tag": {
-        "zh-CN": "💳 FLUX.1-schnell · 按量计费 · 质量高",
-        "en": "💳 FLUX.1-schnell · pay-as-you-go · high quality",
+        "zh-CN": "⚠ 官方弃用表：FLUX.1-schnell 已于 2026-08-19 弃用，其余图像模型 2027-01-04 弃用",
+        "en": "⚠ Official deprecations: FLUX.1-schnell deprecated 2026-08-19, remaining image models follow on 2027-01-04",
     },
     "wz_ta_info1": {
-        "zh-CN": "• 调用 FLUX.1-schnell，按量计费；官方免费端点（FLUX.1-schnell-Free）已于 2025 年 12 月下线",
-        "en": "• Runs FLUX.1-schnell on a pay-as-you-go basis; the free FLUX.1-schnell-Free endpoint was retired in December 2025",
+        "zh-CN": "• 本接口只调用 FLUX.1-schnell：官方弃用表显示它已于 2026-08-19 弃用，站内其余图像模型统一在 2027-01-04 弃用——届时该接口不再有可调用的模型",
+        "en": "• This provider only calls FLUX.1-schnell, which the official deprecation table lists as deprecated on 2026-08-19; every remaining image model follows on 2027-01-04, after which the provider has nothing left to call",
     },
     "wz_ta_info2": {
         "zh-CN": "• 新账户可能附带赠送额度，以官网账单页为准；额度用尽后每次生成都会产生费用",

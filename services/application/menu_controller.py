@@ -128,7 +128,6 @@ class MenuController:
         m_paid_links.add_command(
             label="  ·  OpenAI GPT-Image", command=self._open_url("https://platform.openai.com/api-keys")
         )
-        m_paid_links.add_command(label="  ·  Stability AI", command=self._open_url("https://platform.stability.ai/"))
         m_paid_links.add_command(
             label="  ·  Replicate FLUX", command=self._open_url("https://replicate.com/account/api-tokens")
         )

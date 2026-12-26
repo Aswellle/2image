@@ -379,7 +379,8 @@ class ConfigWizard(tk.Toplevel):
         #   8. Together AI（v5 新增）
         # ══════════════════════════════════════════════════════
         self._divider(inner)
-        self._section(inner, "8", _("wz_ta_title"), _("wz_ta_tag"), "#4ecca3", PX)
+        # 弃用提示用警示色：这一档的标签写的是官方弃用日期，不是卖点
+        self._section(inner, "8", _("wz_ta_title"), _("wz_ta_tag"), C["warn"], PX)
         self._info_card(
             inner,
             [
