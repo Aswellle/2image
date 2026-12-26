@@ -443,6 +443,57 @@ def test_heatmap_labels_are_never_cut_off(app, monkeypatch, emulate_ui_scale, la
         set_language("zh-CN")
 
 
+def _date_labels(cv):
+    """画布上含「-」的文字项（近 7 天趋势图的 MM-DD 日期标签）：(外框, 文字)，按横坐标排序。"""
+    return sorted(
+        (cv.bbox(item), cv.itemcget(item, "text"))
+        for item in cv.find_all()
+        if cv.type(item) == "text" and "-" in cv.itemcget(item, "text")
+    )
+
+
+def _daily_canvas(win):
+    """近 7 天趋势图画布：按它画着的 7 个日期标签来找。
+
+    不能按「没有格子项的画布」找：热力图画布在首绘之前同样没有格子项，会先被匹配到。
+    """
+    return _find(win.winfo_children(), lambda w: isinstance(w, tk.Canvas) and len(_date_labels(w)) == 7)
+
+
+@pytest.mark.parametrize("lang", ["zh-CN", "en"])
+@pytest.mark.parametrize("ui_scale_factor", [1.0, 1.5])
+def test_daily_chart_date_labels_keep_their_spacing(app, monkeypatch, emulate_ui_scale, lang, ui_scale_factor):
+    """近 7 天趋势图的日期标签彼此留有空隙，文字不越出画布。
+
+    画布与柱距原先写死 96dpi 像素值而字体随缩放变大：150% 下 7 个「MM-DD」标签
+    各约 44px 宽、柱距只有 46px，首尾相接连成一串。
+    """
+    days = 7
+    _fake_data(monkeypatch)
+    monkeypatch.setattr(
+        sd, "get_stats", lambda: dict(_EMPTY_STATS, daily=[(f"12-{20 + i}", i % 4) for i in range(days)])
+    )
+    set_language(lang)
+    emulate_ui_scale(ui_scale_factor)
+    real, _saved = app
+    real._show_stats()
+    dash = real._stats_win
+    try:
+        assert _pump(dash.win, lambda: _daily_canvas(dash.win) is not None), "近 7 天趋势图未绘制"
+        cv = _daily_canvas(dash.win)
+        assert _canvas_text_problems(cv) == []
+        labels = _date_labels(cv)
+        assert len(labels) == days, labels
+        min_gap = round(8 * ui_scale_factor)
+        for (left, text), (right, next_text) in zip(labels, labels[1:]):
+            gap = right[0] - left[2]
+            assert gap >= min_gap, f"日期标签 {text!r} 与 {next_text!r} 只隔 {gap}px（应不少于 {min_gap}px）"
+    finally:
+        dash.win.destroy()
+        real._stats_win = None
+        set_language("zh-CN")
+
+
 def test_rank_colors_are_readable_on_the_panel():
     """标签热度排名数字：第 3 名与之后的名次原先对比度只有 3.2:1 / 2.1:1。"""
     import re

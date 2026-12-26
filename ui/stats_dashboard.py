@@ -569,7 +569,10 @@ class StatsDashboard:
         daily_sub_lbl = _sec_title("📊", _("stats_daily_title"), "")
         daily_host = tk.Frame(inner, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
         daily_host.pack(fill="x", padx=PX, pady=(8, 0))
-        DAILY_W, DAILY_H = 342, 122
+        # 画布与柱子的几何是 96dpi 基准值，随窗口缩放系数放大，与字体同一比例：
+        # 只放大字体时，150% 下 7 个「MM-DD」日期标签各约 44px 宽，超过 46px 的
+        # 柱距，首尾相接连成一串
+        DAILY_W, DAILY_H = scaled(win, 342), scaled(win, 122)
         daily_cv = tk.Canvas(daily_host, bg=PANEL, bd=0, highlightthickness=0, width=DAILY_W, height=DAILY_H)
         daily_cv.pack(anchor="center", pady=(4, 6))
 
@@ -580,14 +583,15 @@ class StatsDashboard:
             if not daily:
                 return
             max_c = max((c for _, c in daily), default=0) or 1
-            baseline = DAILY_H - 26
-            area = baseline - 26  # 柱区可用高度
+            baseline = DAILY_H - scaled(win, 26)
+            area = baseline - scaled(win, 26)  # 柱区可用高度
+            pitch, bw = scaled(win, 46), scaled(win, 34)
+            label_y = DAILY_H - scaled(win, 10)
             for i, (day, cnt) in enumerate(daily):
-                x = 10 + i * 46
-                bw = 34
+                x = scaled(win, 10) + i * pitch
                 is_today = i == len(daily) - 1
                 if cnt:
-                    bar_h = max(4, int(area * cnt / max_c))
+                    bar_h = max(scaled(win, 4), int(area * cnt / max_c))
                     daily_cv.create_rectangle(
                         x,
                         baseline - bar_h,
@@ -595,18 +599,19 @@ class StatsDashboard:
                         baseline,
                         fill=C["ok"],
                         outline=C["purple"] if is_today else "",
-                        width=1.5 if is_today else 0,
+                        width=RING_W if is_today else 0,
                     )
                     daily_cv.create_text(
                         x + bw // 2,
-                        baseline - bar_h - 7,
+                        baseline - bar_h - scaled(win, 7),
                         text=str(cnt),
                         fill=TXT,
                         font=F["tiny_b"],
                     )
                 else:
-                    daily_cv.create_rectangle(x, baseline - 2, x + bw, baseline, fill=C["sep"], outline="")
-                daily_cv.create_text(x + bw // 2, DAILY_H - 10, text=day, fill=SUB, font=F["tiny"])
+                    stub = scaled(win, 2)
+                    daily_cv.create_rectangle(x, baseline - stub, x + bw, baseline, fill=C["sep"], outline="")
+                daily_cv.create_text(x + bw // 2, label_y, text=day, fill=SUB, font=F["tiny"])
 
         # ════════════════════════════════════════════════════════
         #   ③ 接口使用分布（容器 + 可重绘函数）
