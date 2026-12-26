@@ -14,8 +14,6 @@ from datetime import datetime
 import pytest
 
 import ui.stats_dashboard as sd
-from config import ui_geometry as geometry
-from config.fonts import F
 from config.i18n import _, set_language
 from config.ui_geometry import scaled
 
@@ -421,23 +419,9 @@ def _canvas_text_problems(cv) -> list[str]:
     return problems
 
 
-def _emulate_ui_scale(monkeypatch, factor: float) -> None:
-    """字体点数与界面缩放系数同比放大，模拟高 DPI。
-
-    不能靠改 tk scaling：Tk 按字体描述串缓存字体对象，会话里更早的用例已经把
-    「微软雅黑 8」这类串对应的字体定在原始缩放上，之后新建的控件拿到的仍是旧字体。
-    """
-    for key, spec in list(F.items()):
-        if isinstance(spec, tuple):
-            family, size, *style = spec
-            monkeypatch.setitem(F, key, (family, round(size * factor), *style))
-    monkeypatch.setattr(geometry, "ui_scale", lambda _root: factor)
-    monkeypatch.setattr(sd, "ui_scale", lambda _root: factor, raising=False)
-
-
 @pytest.mark.parametrize("lang", ["zh-CN", "en"])
 @pytest.mark.parametrize("ui_scale_factor", [1.0, 1.5])
-def test_heatmap_labels_are_never_cut_off(app, monkeypatch, lang, ui_scale_factor):
+def test_heatmap_labels_are_never_cut_off(app, monkeypatch, emulate_ui_scale, lang, ui_scale_factor):
     """月份 / 星期 / 图例文字不被画布边缘裁切、不互相重叠。
 
     画布几何原先写死 96dpi 像素值而字体随缩放变大：150% 下 12 个月份标签的
@@ -446,7 +430,7 @@ def test_heatmap_labels_are_never_cut_off(app, monkeypatch, lang, ui_scale_facto
     """
     _fake_data(monkeypatch)
     set_language(lang)
-    _emulate_ui_scale(monkeypatch, ui_scale_factor)
+    emulate_ui_scale(ui_scale_factor)
     real, _saved = app
     real._show_stats()
     dash = real._stats_win

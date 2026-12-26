@@ -1,6 +1,7 @@
 """Pytest configuration and fixtures."""
 
 import logging
+import sys
 import time
 
 import pytest
@@ -77,6 +78,43 @@ def tk_session_root():
 def tk_root(tk_session_root):
     """共享 Tk root（函数级别名；勿在测试中 destroy）。"""
     return tk_session_root
+
+
+@pytest.fixture
+def emulate_ui_scale(monkeypatch):
+    """模拟高 DPI：调用返回的函数并给出系数，如 ``emulate_ui_scale(1.5)``。
+
+    把 ``config.fonts.F`` 里的字体点数与界面缩放系数同比放大，只影响调用之后
+    新建的控件。不能靠改 ``tk scaling``：Tk 按字体描述串缓存字体对象，只要有
+    控件在用就一直留着，而 ``tk scaling`` 只影响之后新建的字体。别的用例留下的
+    控件（或夹具里还活着的 App）占着同一字体串时，之后新建的控件拿到的仍是
+    原尺寸字体。
+    """
+    from config import ui_geometry
+    from config.fonts import F
+
+    real_ui_scale = ui_geometry.ui_scale
+
+    def _apply(factor: float) -> None:
+        for key, spec in list(F.items()):
+            if isinstance(spec, tuple):
+                family, size, *style = spec
+                monkeypatch.setitem(F, key, (family, round(size * factor), *style))
+
+        def fake_ui_scale(_root) -> float:
+            return factor
+
+        # 逐个替换所有持有原 ui_scale 的模块：config.ui_geometry 自身（scaled()
+        # 内部按全局名取它）以及按名导入它的模块
+        for mod in list(sys.modules.values()):
+            try:
+                holds_reference = getattr(mod, "ui_scale", None) is real_ui_scale
+            except Exception:  # noqa: BLE001 - 惰性加载的模块在 getattr 时可能抛错
+                continue
+            if holds_reference:
+                monkeypatch.setattr(mod, "ui_scale", fake_ui_scale)
+
+    return _apply
 
 
 @pytest.fixture

@@ -85,12 +85,18 @@ def _close(widget):
             pass
 
 
-def test_fixed_bars_grow_with_the_font_scale(tk_root, monkeypatch):
-    """150% 缩放：各窗口固定高度的栏里，文字控件不得比自身需要的高度矮。"""
+def test_fixed_bars_grow_with_the_font_scale(tk_root, monkeypatch, emulate_ui_scale):
+    """150% 缩放：各窗口固定高度的栏里，文字控件不得比自身需要的高度矮。
+
+    高 DPI 用夹具放大字体点数与缩放系数来模拟。此前靠改 tk scaling：Tk 按字体
+    描述串缓存字体对象，只要有控件在用就一直留着，tk scaling 只影响之后新建的
+    字体。全量顺序下前面的用例留下了仍在占用这些字体串的控件，这里新建的窗口
+    拿到的还是原尺寸字体——把主窗口顶栏高度改回写死的 50px 做突变验证，全量
+    依然全绿；单跑本文件时才抓得到。
+    """
     init_fonts()
     init_language(DEFAULT_CONFIG)
-    base = float(tk_root.tk.call("tk", "scaling"))
-    tk_root.tk.call("tk", "scaling", base * 1.5)
+    emulate_ui_scale(1.5)
     low = []
     try:
         real, cfg = _fresh_app(tk_root, monkeypatch)
@@ -128,7 +134,6 @@ def test_fixed_bars_grow_with_the_font_scale(tk_root, monkeypatch):
                 setattr(real, attr, None)
             _close(top)
     finally:
-        tk_root.tk.call("tk", "scaling", base)
         set_language("zh-CN")
     assert low == [], low
 
