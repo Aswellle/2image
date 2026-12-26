@@ -14,7 +14,10 @@ from datetime import datetime
 import pytest
 
 import ui.stats_dashboard as sd
+from config import ui_geometry as geometry
+from config.fonts import F
 from config.i18n import _, set_language
+from config.ui_geometry import scaled
 
 
 def _open(app):
@@ -357,12 +360,14 @@ def test_heatmap_shrinks_to_stay_inside_a_narrow_window(app, monkeypatch):
         # 只画所选年份的日子：上一年落在第一列的几天不再补成空格子
         assert cells == (366 if calendar.isleap(_YEAR) else 365)
         wide = cv.winfo_width()
-        assert wide > 800
+        assert wide >= scaled(dash.win, 800)
 
         dash.win.minsize(600, 600)
-        dash.win.geometry("700x600")
+        # 窄窗口按缩放基准取宽：高缩放机器上窗口、字体与热力图几何同步放大
+        narrow = scaled(dash.win, 700)
+        dash.win.geometry(f"{narrow}x600")
         # 容器的 Configure 事件排在几何更新之后，等画布真正完成重排再断言
-        assert _pump(dash.win, lambda: host.winfo_width() < 700 and cv.winfo_width() <= host.winfo_width()), (
+        assert _pump(dash.win, lambda: host.winfo_width() < narrow and cv.winfo_width() <= host.winfo_width()), (
             "窗口变窄后热力图没有跟着收缩，两端被裁切"
         )
         assert cv.winfo_width() < wide, "窗口变窄后格子应当收缩"
@@ -391,6 +396,63 @@ def test_heatmap_names_the_most_active_month(app, monkeypatch, lang):
         assert _pump(dash.win, lambda: _heatmap_canvas(dash.win) is not None)
         text = str(dash._hmap_stat_lbl.cget("text"))
         assert _("stats_best_month", month=_("stats_month_3"), count=7) in text
+    finally:
+        dash.win.destroy()
+        real._stats_win = None
+        set_language("zh-CN")
+
+
+def _canvas_text_problems(cv) -> list[str]:
+    """画布上的文字项越出画布边缘（被裁切）或彼此重叠。尺寸取画布的设定值，与排版时机无关。"""
+    w, h = int(cv.cget("width")), int(cv.cget("height"))
+    seen: list[tuple[str, tuple]] = []
+    problems: list[str] = []
+    for item in cv.find_all():
+        if cv.type(item) != "text":
+            continue
+        box = tuple(cv.bbox(item))
+        text = cv.itemcget(item, "text")
+        if box[0] < 0 or box[1] < 0 or box[2] > w or box[3] > h:
+            problems.append(f"{text!r} 越出画布 {box}，画布 {w}x{h}")
+        for other, obox in seen:
+            if box[0] < obox[2] and obox[0] < box[2] and box[1] < obox[3] and obox[1] < box[3]:
+                problems.append(f"{text!r} 与 {other!r} 重叠")
+        seen.append((text, box))
+    return problems
+
+
+def _emulate_ui_scale(monkeypatch, factor: float) -> None:
+    """字体点数与界面缩放系数同比放大，模拟高 DPI。
+
+    不能靠改 tk scaling：Tk 按字体描述串缓存字体对象，会话里更早的用例已经把
+    「微软雅黑 8」这类串对应的字体定在原始缩放上，之后新建的控件拿到的仍是旧字体。
+    """
+    for key, spec in list(F.items()):
+        if isinstance(spec, tuple):
+            family, size, *style = spec
+            monkeypatch.setitem(F, key, (family, round(size * factor), *style))
+    monkeypatch.setattr(geometry, "ui_scale", lambda _root: factor)
+    monkeypatch.setattr(sd, "ui_scale", lambda _root: factor, raising=False)
+
+
+@pytest.mark.parametrize("lang", ["zh-CN", "en"])
+@pytest.mark.parametrize("ui_scale_factor", [1.0, 1.5])
+def test_heatmap_labels_are_never_cut_off(app, monkeypatch, lang, ui_scale_factor):
+    """月份 / 星期 / 图例文字不被画布边缘裁切、不互相重叠。
+
+    画布几何原先写死 96dpi 像素值而字体随缩放变大：150% 下 12 个月份标签的
+    顶部各被裁掉 5px，中文图例「较少」左缘也被裁。几何改为与字体同步放大后，
+    在原始缩放与 150% 两种情况下都不应有裁切。
+    """
+    _fake_data(monkeypatch)
+    set_language(lang)
+    _emulate_ui_scale(monkeypatch, ui_scale_factor)
+    real, _saved = app
+    real._show_stats()
+    dash = real._stats_win
+    try:
+        assert _pump(dash.win, lambda: _heatmap_canvas(dash.win) is not None)
+        assert _canvas_text_problems(_heatmap_canvas(dash.win)) == []
     finally:
         dash.win.destroy()
         real._stats_win = None

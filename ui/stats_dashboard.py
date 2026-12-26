@@ -10,7 +10,7 @@ from tkinter import ttk
 from datetime import datetime, date as _date, timedelta as _td
 
 from config.fonts import F
-from config.ui_geometry import fit_to_workarea, scaled
+from config.ui_geometry import fit_to_workarea, scaled, ui_scale
 from config.theme import C, tag_color
 from ui.icons import glyph, icon_font
 from ui.components import wheel_steps
@@ -296,20 +296,25 @@ class StatsDashboard:
         hmap_cv_host = tk.Frame(hmap_outer, bg=PANEL)
         hmap_cv_host.pack(fill="x", padx=10, pady=(0, 4))
 
-        # 热力图尺寸常量。格子边长随可用宽度在 CELL_MIN~CELL_MAX 之间收缩：
-        # 固定 12px 时整张图约 850px 宽，小屏/高缩放下 1 月与 12 月会被裁掉
-        CELL_MAX = 12  # 格子边长上限
-        CELL_MIN = 6
-        GAP_S = 3  # 间距
+        # 热力图尺寸常量：96dpi 基准值，随窗口缩放系数放大，与字体同一比例——
+        # 字体放大而几何不变时，月份标签顶部会被画布上缘裁掉，中文图例「较少」
+        # 的左缘也被裁。格子边长随可用宽度在 CELL_MIN~CELL_MAX 之间收缩：按上限
+        # 固定时整张图约 850px 宽，小屏 / 高缩放下 1 月与 12 月会被裁掉
+        CELL_MAX = scaled(win, 12)  # 格子边长上限
+        CELL_MIN = scaled(win, 6)
+        GAP_S = scaled(win, 3)  # 间距
         WEEKS_S = 53
-        # 中文星期为单字（32px 足够）；英文三字符标签更宽，左缘才不会被画布裁切
-        WLABEL_W = 44 if get_language() == "en" else 32
-        TOP_M = 24  # 顶部月份标签高度
-        BOT_M = 28  # 底部图例高度
+        # 中文星期为单字；英文三字符标签更宽，标签列同步加宽，左缘才不会被画布裁切
+        WLABEL_W = scaled(win, 44 if get_language() == "en" else 32)
+        TOP_M = scaled(win, 24)  # 顶部月份标签高度
+        BOT_M = scaled(win, 28)  # 底部图例高度
+        PAD_R = scaled(win, 20)  # 最后一列之后的留白
+        LEG_GAP = scaled(win, 2)  # 图例色块间距
+        RING_W = 1.5 * ui_scale(win)  # 今日描边宽度
         _hm = {"cell": CELL_MAX, "last": None, "host": 0}
 
         def _heatmap_width(cell: int) -> int:
-            return WLABEL_W + WEEKS_S * (cell + GAP_S) + 20
+            return WLABEL_W + WEEKS_S * (cell + GAP_S) + PAD_R
 
         # 按容器宽度收缩格子，保证 53 列（12 个月）完整落在窗口内；边长有变化时返回 True
         def _fit_heatmap_cell(host_width: int) -> bool:
@@ -317,7 +322,7 @@ class StatsDashboard:
             if host_width <= 1:  # 还没排版
                 return False
             _hm["host"] = host_width
-            avail = host_width - WLABEL_W - 20 - WEEKS_S * GAP_S
+            avail = host_width - WLABEL_W - PAD_R - WEEKS_S * GAP_S
             cell = max(CELL_MIN, min(CELL_MAX, avail // WEEKS_S))
             if cell == _hm["cell"]:
                 return False
@@ -408,13 +413,17 @@ class StatsDashboard:
                 offset = (first - grid_start).days
                 col_idx = offset // 7
                 x = WLABEL_W + col_idx * step
-                hmap_cv.create_text(x, TOP_M - 8, text=CN_MONTHS[m - 1], fill=SUB, font=F["tiny"], anchor="sw")
+                hmap_cv.create_text(
+                    x, TOP_M - scaled(win, 8), text=CN_MONTHS[m - 1], fill=SUB, font=F["tiny"], anchor="sw"
+                )
 
             # 星期标签（只显示 一 三 五 —— 奇数行）
             for row_i in range(7):
                 if row_i % 2 == 0:  # 0=一 2=三 4=五 6=日
                     y = TOP_M + row_i * step + cs // 2
-                    hmap_cv.create_text(WLABEL_W - 6, y, text=CN_WEEKS[row_i], fill=SUB, font=F["tiny"], anchor="e")
+                    hmap_cv.create_text(
+                        WLABEL_W - scaled(win, 6), y, text=CN_WEEKS[row_i], fill=SUB, font=F["tiny"], anchor="e"
+                    )
 
             # 绘制格子：只画所选年份内的日子。上一年落在第一列的几天此前也画成
             # 空格子——它们不属于本年、没有悬浮提示，还会被读成那几天没生成
@@ -442,7 +451,7 @@ class StatsDashboard:
                 # 空格子与有数据的格子是同一种画法，只靠填充色区分
                 if is_today and level > 0:
                     outline = C["purple"]
-                    width = 1.5
+                    width = RING_W
                 else:
                     outline = ""
                     width = 0
@@ -493,22 +502,22 @@ class StatsDashboard:
             hmap_cv.tag_bind("cell", "<Leave>", _on_leave)
 
             # 图例
-            legend_y = TOP_M + 7 * step + GAP_S + 8
+            legend_y = TOP_M + 7 * step + GAP_S + scaled(win, 8)
             legend_x = WLABEL_W
             hmap_cv.create_text(
                 legend_x, legend_y + cs // 2, text=_("stats_less"), fill=SUB, font=F["tiny"], anchor="e"
             )
-            lx = legend_x + 4
+            lx = legend_x + scaled(win, 4)
             for lv, lc in enumerate(HEAT):
                 hmap_cv.create_rectangle(
-                    lx + lv * (cs + 2),
+                    lx + lv * (cs + LEG_GAP),
                     legend_y,
-                    lx + lv * (cs + 2) + cs,
+                    lx + lv * (cs + LEG_GAP) + cs,
                     legend_y + cs,
                     fill=lc,
                     outline="",
                 )
-            end_x = lx + len(HEAT) * (cs + 2) + 6
+            end_x = lx + len(HEAT) * (cs + LEG_GAP) + scaled(win, 6)
             hmap_cv.create_text(end_x, legend_y + cs // 2, text=_("stats_more"), fill=SUB, font=F["tiny"], anchor="w")
 
         def _on_heatmap_resize(ev):
