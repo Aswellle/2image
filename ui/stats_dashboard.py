@@ -416,14 +416,13 @@ class StatsDashboard:
                     y = TOP_M + row_i * step + cs // 2
                     hmap_cv.create_text(WLABEL_W - 6, y, text=CN_WEEKS[row_i], fill=SUB, font=F["tiny"], anchor="e")
 
-            # 绘制格子
+            # 绘制格子：只画所选年份内的日子。上一年落在第一列的几天此前也画成
+            # 空格子——它们不属于本年、没有悬浮提示，还会被读成那几天没生成
             dec31 = _date(year, 12, 31)
-            d = grid_start
+            d = jan1
             cell_ids = {}  # canvas_id → (date_str, cnt)
 
-            while d <= dec31 or d.weekday() != 0:
-                if d > dec31:
-                    break
+            while d <= dec31:
                 offset = (d - grid_start).days
                 col_idx = offset // 7
                 row_idx = d.weekday()  # Mon=0 … Sun=6
@@ -451,9 +450,7 @@ class StatsDashboard:
                 cid = hmap_cv.create_rectangle(
                     x0, y0, x1, y1, fill=HEAT[level], outline=outline, width=width, tags="cell"
                 )
-
-                if d.year == year:  # 只记录属于该年的格子
-                    cell_ids[cid] = (date_str, cnt)
+                cell_ids[cid] = (date_str, cnt)
 
                 d += _td(days=1)
 

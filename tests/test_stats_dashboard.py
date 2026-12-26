@@ -5,6 +5,7 @@ App._show_stats 的懒单例判断对其调用 winfo_exists/lift 直接 Attribut
 导致二次打开静默失败、看板内刷新按钮（销毁后重建路径）崩溃。
 """
 
+import calendar
 import threading
 import time
 import tkinter as tk
@@ -350,7 +351,8 @@ def test_heatmap_shrinks_to_stay_inside_a_narrow_window(app, monkeypatch):
         cv = _heatmap_canvas(dash.win)
         host = cv.master
         cells = len(cv.find_withtag("cell"))
-        assert cells >= 365  # 首周里落在上一年末尾的几天也一并画出来补齐整周
+        # 只画所选年份的日子：上一年落在第一列的几天不再补成空格子
+        assert cells == (366 if calendar.isleap(_YEAR) else 365)
         wide = cv.winfo_width()
         assert wide > 800
 
