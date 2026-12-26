@@ -8,9 +8,11 @@
 from __future__ import annotations
 
 import io
+import os
 import time
 from unittest.mock import Mock
 
+import pytest
 from PIL import Image, PngImagePlugin
 
 from config.i18n import _
@@ -125,6 +127,68 @@ def test_overwrite_save_keeps_generation_metadata(tmp_path):
         assert saved.info["Provider"] == "SiliconFlow"
         assert saved.info["Translated"] == "a cat"
         assert saved.size == (16, 16)
+
+
+def test_overwrite_save_retries_while_the_target_is_briefly_locked(tmp_path, monkeypatch):
+    """覆盖保存：目标文件被杀毒软件 / 索引器短暂占用而报「拒绝访问」时重试，不直接失败。
+
+    全量测试里实际发生过：目标文件刚写出就被别的进程扫到，os.replace 报 WinError 5。
+    """
+    import config.settings as settings
+    from ui.viewer import ImageViewerWindow
+
+    dest = tmp_path / "image.png"
+    src = _png(16, 16, Prompt="a cat on a sofa")
+    dest.write_bytes(src)
+    with Image.open(io.BytesIO(src)) as opened:
+        img = opened.convert("RGBA")
+
+    attempts: list = []
+    real_replace = os.replace
+
+    def _flaky_replace(src_path, dst_path):
+        attempts.append(1)
+        if len(attempts) <= 2:
+            raise PermissionError(13, "Access is denied")
+        return real_replace(src_path, dst_path)
+
+    monkeypatch.setattr(settings.os, "replace", _flaky_replace)
+    monkeypatch.setattr(settings.time, "sleep", lambda seconds: None)
+
+    ImageViewerWindow._save_to_path(img, str(dest))
+
+    assert len(attempts) == 3
+    with Image.open(dest) as saved:
+        assert saved.info["Prompt"] == "a cat on a sofa"
+    assert [p.name for p in tmp_path.iterdir()] == ["image.png"]
+
+
+def test_overwrite_save_gives_up_after_bounded_retries_and_keeps_the_original(tmp_path, monkeypatch):
+    """目标文件一直被占用：重试到上限后照常报错，原文件原样保留，临时文件已清理。"""
+    import config.settings as settings
+    from ui.viewer import ImageViewerWindow
+
+    dest = tmp_path / "image.png"
+    src = _png(16, 16, Prompt="a cat on a sofa")
+    dest.write_bytes(src)
+    with Image.open(io.BytesIO(src)) as opened:
+        img = opened.convert("RGBA")
+
+    attempts: list = []
+
+    def _always_denied(src_path, dst_path):
+        attempts.append(1)
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(settings.os, "replace", _always_denied)
+    monkeypatch.setattr(settings.time, "sleep", lambda seconds: None)
+
+    with pytest.raises(PermissionError):
+        ImageViewerWindow._save_to_path(img, str(dest))
+
+    assert len(attempts) == settings._REPLACE_ATTEMPTS
+    assert dest.read_bytes() == src
+    assert [p.name for p in tmp_path.iterdir()] == ["image.png"]
 
 
 def test_cropped_save_keeps_the_prompt_of_the_source(tmp_path):

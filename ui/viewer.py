@@ -21,7 +21,7 @@ from config.fonts import F
 from config.ui_geometry import fit_to_workarea, scaled
 from config.theme import DARK_THEME as C
 from config.i18n import _
-from config.settings import IMAGES_DIR
+from config.settings import IMAGES_DIR, replace_with_retry
 from ui.canvas_image import move_outline, outline_bounds, outline_color
 
 
@@ -782,7 +782,9 @@ class ImageViewerWindow(tk.Toplevel):
                 img.save(tmp_path, fmt, pnginfo=pnginfo)
             else:
                 img.save(tmp_path, fmt)
-            os.replace(tmp_path, path)
+            # 目标文件可能被杀毒软件 / 索引器短暂占用而报「拒绝访问」：与配置保存
+            # 一样短暂重试；一直被占用时照常抛出，原文件不受影响，临时文件已清理
+            replace_with_retry(tmp_path, path)
         except Exception:
             try:
                 os.unlink(tmp_path)

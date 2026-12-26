@@ -288,12 +288,13 @@ def _migrate_config_v1_to_v2(cfg: dict) -> dict:
 
 
 # os.replace 的重试参数：Windows 上目标文件被杀毒软件/索引器短暂占用时
-# 会报「拒绝访问」，通常几十毫秒内自行释放
+# 会报「拒绝访问」，通常几十毫秒内自行释放。凡是「临时文件 + 改名」的落盘
+# 都应走 replace_with_retry；一直被占用时照常抛出 PermissionError
 _REPLACE_ATTEMPTS = 6
 _REPLACE_DELAY = 0.02
 
 
-def _replace_with_retry(src: str, dst: str) -> None:
+def replace_with_retry(src: str, dst: str) -> None:
     for attempt in range(1, _REPLACE_ATTEMPTS + 1):
         try:
             os.replace(src, dst)
@@ -318,7 +319,7 @@ def save_config(cfg: dict) -> None:
             f.flush()
             # 数据先落盘再改名：断电后不会留下空文件或半截内容
             os.fsync(f.fileno())
-        _replace_with_retry(tmp, CONFIG_FILE)  # 同卷改名，读者只会看到完整的旧文件或新文件
+        replace_with_retry(tmp, CONFIG_FILE)  # 同卷改名，读者只会看到完整的旧文件或新文件
     except BaseException:
         try:
             os.unlink(tmp)
