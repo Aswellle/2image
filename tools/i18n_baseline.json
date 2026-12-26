@@ -906,11 +906,6 @@
  },
  {
   "file": "ui/wizard_free.py",
-  "line": 1,
-  "text": "ui/wizard_free.py  v5\n─────────────────────\n免费接口配置向导  v5 新增："
- },
- {
-  "file": "ui/wizard_free.py",
   "line": 26,
   "text": "免费接口配置向导（v5）。"
  },

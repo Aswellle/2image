@@ -15,6 +15,30 @@ from ui.icons import glyph, icon_font
 from ui.tooltip import attach_tooltip
 
 
+def idle_outline(well: tk.Frame, entry: tk.Entry) -> None:
+    """Green outline at rest; it steps back while the entry has focus."""
+    well.config(highlightbackground=C["ok"], highlightthickness=1)
+    entry.bind("<FocusIn>", lambda _e: well.config(highlightbackground=C["entry"]), add="+")
+    entry.bind("<FocusOut>", lambda _e: well.config(highlightbackground=C["ok"]), add="+")
+
+
+def _entry(well: tk.Frame, var: tk.StringVar, *, show: str, ipady: int) -> tk.Entry:
+    entry = tk.Entry(
+        well,
+        textvariable=var,
+        show=show,
+        bg=C["entry"],
+        fg=C["text"],
+        insertbackground="white",
+        font=F["input"],
+        bd=0,
+        relief="flat",
+    )
+    entry.pack(side="left", fill="x", expand=True, ipady=ipady, padx=10)
+    idle_outline(well, entry)
+    return entry
+
+
 def key_field(
     parent: tk.Misc, label: str, initial: str = "", *, secret: bool = True, padx: int = 24
 ) -> tuple[tk.StringVar, tk.Entry]:
@@ -29,18 +53,7 @@ def key_field(
     well = tk.Frame(row, bg=C["entry"])
     well.pack(fill="x", pady=(4, 0))
     var = tk.StringVar(value=initial)
-    entry = tk.Entry(
-        well,
-        textvariable=var,
-        show="*" if secret else "",
-        bg=C["entry"],
-        fg=C["text"],
-        insertbackground="white",
-        font=F["input"],
-        bd=0,
-        relief="flat",
-    )
-    entry.pack(side="left", fill="x", expand=True, ipady=8, padx=10)
+    entry = _entry(well, var, show="*" if secret else "", ipady=8)
     if secret:
         shown = [False]
 
@@ -62,8 +75,15 @@ def key_field(
         )
         eye.pack(side="right", padx=4)
         attach_tooltip(eye, "tip_toggle_key")
-    # Green outline at rest; it steps back while the entry has focus
-    well.config(highlightbackground=C["ok"], highlightthickness=1)
-    entry.bind("<FocusIn>", lambda _e: well.config(highlightbackground=C["entry"]), add="+")
-    entry.bind("<FocusOut>", lambda _e: well.config(highlightbackground=C["ok"]), add="+")
     return var, entry
+
+
+def inline_entry(parent: tk.Misc, var: tk.StringVar) -> tk.Entry:
+    """A free-text field for a row whose label sits to its left.
+
+    Same well and outline as a key field, one step shorter so it lines up with
+    the dropdowns used by the model rows next to it.
+    """
+    well = tk.Frame(parent, bg=C["entry"])
+    well.pack(side="left", fill="x", expand=True, padx=(6, 0))
+    return _entry(well, var, show="", ipady=4)

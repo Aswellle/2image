@@ -1,9 +1,13 @@
 """
-ui/wizard_free.py  v5
-─────────────────────
-免费接口配置向导  v5 新增：
-  · Together AI  — FLUX.1-schnell 按量计费（Section 8）
-  · Gemini API   — Google Nano Banana 系列（2.1 默认），免费额度（Section 9）
+ui/wizard_free.py — configuration wizard for the providers routed as free.
+
+One numbered card per provider (API key, sign-up / key links, and a model
+dropdown wherever the family has a catalog), followed by the variant-quality
+switch and the "show on startup" option. Model dropdowns take their choices
+from config/model_catalog.py through ui/model_choice.py.
+
+"Free" is the routing tier, not a promise: several providers here bill per use
+once a quota is gone (see OVERAGE_PROVIDERS in services/generation/budget.py).
 """
 
 import tkinter as tk
@@ -24,7 +28,7 @@ from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
 from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
-from ui.components.key_field import key_field
+from ui.components.key_field import inline_entry, key_field
 from ui.components.link_button import link_button
 from ui.model_choice import model_choices, model_id_from_display
 
@@ -496,33 +500,22 @@ class ConfigWizard(tk.Toplevel):
             PX,
         )
         self.or_var, self.or_entry = key_field(inner, _("wz_or_key_label"), self.cfg.get("openrouter_key", ""), padx=PX)
+        or_btns = tk.Frame(inner, bg=C["bg"])
+        or_btns.pack(fill="x", padx=PX, pady=(8, 0))
+        link_button(or_btns, _("wz_or_register"), "https://openrouter.ai/keys", self)
+        # 模型是手填的 ID：OpenRouter 在册清单随时变，收不进固定目录。位置与
+        # Gemini / 通义万相一致（密钥 → 链接按钮 → 模型），外观与密钥行同一套
         or_model_row = tk.Frame(inner, bg=C["bg"])
         or_model_row.pack(fill="x", padx=PX, pady=(8, 0))
         tk.Label(or_model_row, text=_("wz_or_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self.or_model_var = tk.StringVar(value=self.cfg.get("openrouter_model", OPENROUTER_DEFAULT_MODEL))
-        tk.Entry(
-            or_model_row,
-            textvariable=self.or_model_var,
-            bg=C["entry"],
-            fg=C["text"],
-            insertbackground="white",
-            font=F["input"],
-            bd=0,
-            relief="flat",
-        ).pack(side="left", fill="x", expand=True, padx=(6, 0), ipady=4)
-        or_btns = tk.Frame(inner, bg=C["bg"])
-        or_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(or_btns, _("wz_or_register"), "https://openrouter.ai/keys", self)
+        self.or_model_entry = inline_entry(or_model_row, self.or_model_var)
 
-        # ══════════════════════════════════════════════════════
-        #   变体质量模式
-        # ══════════════════════════════════════════════════════
+        # ════════════════════════════════════════════════════════
+        #   变体质量模式（设置项，不占接口编号）
+        # ════════════════════════════════════════════════════════
         self._divider(inner)
-        qual_hdr = tk.Frame(inner, bg=C["bg"])
-        qual_hdr.pack(fill="x", padx=PX, pady=(0, 4))
-        tk.Label(qual_hdr, text=" Q ", font=F["btn"], bg=C["hl_deep"], fg="white").pack(side="left")
-        tk.Label(qual_hdr, text=_("wz_qual_title"), font=F["h1"], bg=C["bg"], fg=C["text"]).pack(side="left")
-        tk.Label(qual_hdr, text=_("wz_qual_subtitle"), font=F["body"], bg=C["bg"], fg=C["warn"]).pack(side="left")
+        self._section(inner, None, _("wz_qual_title"), _("wz_qual_subtitle"), C["warn"], PX)
 
         qual_card = tk.Frame(inner, bg=C["card"], highlightbackground=C["sep"], highlightthickness=1)
         qual_card.pack(fill="x", padx=PX, pady=(4, 0))
@@ -576,16 +569,21 @@ class ConfigWizard(tk.Toplevel):
 
     # ── 辅助控件 ───────────────────────────────────────────────
     def _section(self, parent, num, title, tag, tag_color, px=24):
+        """Numbered provider header, or a plain one when ``num`` is None."""
         f = tk.Frame(parent, bg=C["bg"])
         f.pack(fill="x", padx=px, pady=(16, 4))
-        badge = tk.Label(f, text=f" {num} ", font=F["btn"], bg=C["hl_deep"], fg="white")
-        badge.pack(side="left")
-        title_lbl = tk.Label(f, text=f"  {title}", font=F["h1"], bg=C["bg"], fg=C["text"])
+        leaders = []
+        if num is not None:
+            badge = tk.Label(f, text=f" {num} ", font=F["btn"], bg=C["hl_deep"], fg="white")
+            badge.pack(side="left")
+            leaders.append(badge)
+            title = f"  {title}"
+        title_lbl = tk.Label(f, text=title, font=F["h1"], bg=C["bg"], fg=C["text"])
         title_lbl.pack(side="left")
         tag_lbl = tk.Label(f, text=f"  {tag}", font=F["body"], bg=C["bg"], fg=tag_color, anchor="w", justify="left")
         tag_lbl.pack(side="left")
         # 分区标签换行绑定：英文标签更长，不绑定会溢出窗口右缘被裁
-        bind_follower_wrap(f, tag_lbl, [badge, title_lbl], extra=28)
+        bind_follower_wrap(f, tag_lbl, [*leaders, title_lbl], extra=28)
 
     def _info_card(self, parent, lines, px=24):
         card = tk.Frame(parent, bg=C["card"], highlightbackground=C["sep"], highlightthickness=1)
