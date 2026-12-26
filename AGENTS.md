@@ -102,7 +102,7 @@ pip install -r requirements.txt
 # Run the application
 python main.py
 
-# Run all tests (full suite ≈ 9 min per interpreter; CI runs 3.11 and 3.12)
+# Run all tests (full suite ≈ 15 min per interpreter on a dev machine; CI runs 3.11 and 3.12)
 pytest tests/ -v --tb=short
 
 # Run specific test file
@@ -403,7 +403,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |`version.json`|`{"version": "2.14.0"}`|
 |`release-notes/TEMPLATE.md`|发行说明规范：SemVer 版本号规则、文档结构模板、写作风格要求；每次发版按它写 `release-notes/v<version>.md`|
 |`services/generation/provider_manifest.py`|供应商稳定身份（`ProviderManifest`：id / 展示名 / category / config_key / img2img）与名称→id 映射；路由只认 id，展示名仅用于界面——改 provider 名称或模型时同步|
-|`tests/conftest.py`|pytest fixtures: `tk_root` (real Tk), `in_memory_db` (SQLite :memory:), `mock_app` (hand-rolled AppProtocol mock)|
+|`tests/conftest.py`|pytest fixtures: `tk_root` (real Tk), `in_memory_db` (SQLite :memory:), `mock_app` (hand-rolled AppProtocol mock), `emulate_ui_scale` (high-DPI emulation)|
 
 ---
 
@@ -425,7 +425,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 ## Testing & QA
 
 - **Framework**: pytest（CI 矩阵 3.11/3.12 双版本 + coverage 上报）
-- **Test count**: 1500+ items（`pytest tests/` 全量每轮约 9 分钟；CI 在 3.11 / 3.12 各跑一轮）。精确数字以 `pytest tests/ --collect-only -q` 的末行为准
+- **Test count**: 1500+ items（`pytest tests/` 全量每个解释器约 15 分钟；CI 在 3.11 / 3.12 各跑一轮）。精确数字以 `pytest tests/ --collect-only -q` 的末行为准
 - **GUI**: 真实 Tk 会话级共享 root（`tk_session_root`），App 以 Toplevel 承载——规避 Windows 下反复创建/销毁解释器的 Tcl 崩溃
 
 ### Test Layout
@@ -451,6 +451,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |`app`|function|Toplevel 承载的完整 App（内存库 + mock 配置读写）|
 |`mock_app`|function|手写 AppProtocol mock（`_log_calls`/`_st_calls` 记录）|
 |`in_memory_db`|function|repository 切换 `:memory:` SQLite|
+|`emulate_ui_scale`|function|模拟高 DPI：`emulate_ui_scale(1.5)` 把 `F` 里的字体点数与各模块的 `ui_scale` 同比放大，只影响调用之后新建的控件|
 
 ### Testing Patterns
 
@@ -460,6 +461,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 - **UI 测试**：会话级 Tk root + Toplevel 承载 App，组件/布局断言基于真实控件
 - **时序断言**：不要用「短超时 + sleep」赌状态（例：把熔断冷却设成 10ms 后立刻断言 OPEN）——机器一慢就翻车；直接把到期时刻设到过去，或等线程自己置位的信号并边等边泵事件
 - **CI 字体更宽**：GitHub Windows runner 没有微软雅黑，替代字体更宽；布局类改动推送前跑 `tests/test_ui_clipping.py`（含字体放大两成的用例）
+- **模拟高 DPI 用 `emulate_ui_scale` 夹具，不要改 `tk scaling`**：Tk 按字体描述串缓存字体对象，只要有控件在用就一直留着，`tk scaling` 只影响之后新建的字体。全量顺序下前面的用例留下的控件会让之后新建的窗口拿到原尺寸字体，这样的护栏用例单跑有效、全量时抓不到缺陷。新增护栏后做一次突变验证（把被测代码改回有缺陷的版本），并在全量顺序下确认它确实失败
 - **PowerShell 子进程**：从 pwsh 7 启动的 Windows PowerShell 5.1 会继承 `PSModulePath`，`Get-AuthenticodeSignature` 可能静默失败且退出码为 0——沿用 `tools/codesign.py` 的 `_query_powershell`（归一模块路径、空状态读 stderr）
 - **探针脚本**：需要真实启动应用做验证时用隔离 profile（`USERPROFILE` / `HOME` 指向临时目录），绝不读写真实 `~/2image`
 - 命名：`test_<function_name>_<scenario>`
