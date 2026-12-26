@@ -1,12 +1,20 @@
 """
-services/providers/siliconflow.py — 硅基流动接口  v3
+services/providers/siliconflow.py — 硅基流动接口  v4
 ──────────────────────────────────────────────────────
-v3 变体高质量模式（variant_hq）：
-  · 新增 SF_HQ_MODELS 列表，当 cfg["variant_hq"]=True 时优先使用
-  · FLUX.1-dev：28步，guidance_scale=3.5，比 schnell 8步画质显著提升
-  · SDXL-base (HQ)：steps=35，guidance=8.0，更丰富细节与对比度
-  · 跳过低质量蒸馏快速模型（SDXL-Lightning/sdxl-turbo），确保变体质量
-  · 标准模式保持原有参数不变
+2026-12-26 按官方发行说明与价格页重排模型链：
+  · FLUX.1-schnell / FLUX.1-dev / SDXL-base 已于 2025-03-06 下线（官方
+    2025.02.27 公告），SDXL-Lightning 与 sdxl-turbo 也不在现役模型表——
+    此前标准链的前三个模型每次都先吃失败才轮到可图
+  · batch_size 字段 2026-09-30 起不再支持；guidance_scale / cfg 自
+    2026-12-18 起只对此前支持它的老模型生效，新模型不下发
+  · 现役生图模型（价格页「仅展示当前可用模型」）：Kolors 免费；
+    Z-Image-Turbo ¥0.10/张；Z-Image、Qwen-Image、Qwen-Image-Edit(-2509)、
+    MOSS-Image、SenseNova-U1.6-8B-MoT 各 ¥0.30/张
+
+标准链先走免费的 Kolors，再退到最便宜的付费模型 Z-Image-Turbo；
+高质量链（variant_hq）用 Qwen-Image / Z-Image / MOSS-Image，Kolors 收尾。
+有推荐尺寸表的模型从表里取比例最接近的一项——官方「强烈建议使用对应
+模型的推荐值」，MOSS-Image 更是仅支持表内取值。
 """
 
 import requests
@@ -33,40 +41,59 @@ PROVIDER_INFO = {
     "config_key": "sf_key",
 }
 
+# 官方 API 文档给出的推荐尺寸（宽, 高）
+_QWEN_IMAGE_SIZES = ((1328, 1328), (1664, 928), (928, 1664), (1472, 1140), (1140, 1472), (1584, 1056), (1056, 1584))
+_MOSS_IMAGE_SIZES = (
+    (1024, 1024),
+    (832, 1216),
+    (1216, 832),
+    (896, 1152),
+    (1152, 896),
+    (768, 1344),
+    (1344, 768),
+    (1568, 672),
+)
 
+# (model_id, steps, guidance, sizes)
+#   guidance=None：新模型不吃 guidance_scale，不下发
+#   sizes=None：没有推荐尺寸表，等比缩到长边 1024
+#
 # ── 标准模式：速度与质量平衡（单张生成）──────────────────────────
-# 2026-11 校准：stable-diffusion-2-1 已被 Stability 官方弃用（2025-11
-# 公告）且在架状态存疑，换为官方价格页在册的免费模型 Kwai-Kolors/Kolors
-# （快手可图，中文提示词友好）。
 SF_STD_MODELS = [
-    # (model_id,                                   max_sz, steps, use_guid, guidance)
-    ("black-forest-labs/FLUX.1-schnell", 1024, 8, False, 0.0),
-    ("stabilityai/stable-diffusion-xl-base-1.0", 1024, 30, True, 7.5),
-    ("ByteDance/SDXL-Lightning", 1024, 4, False, 0.0),
-    ("Kwai-Kolors/Kolors", 1024, 25, True, 5.0),
-    ("stabilityai/sdxl-turbo", 512, 2, False, 0.0),
+    ("Kwai-Kolors/Kolors", 25, 5.0, None),  # 免费
+    ("Tongyi-MAI/Z-Image-Turbo", 8, None, None),  # ¥0.10/张；蒸馏版 8 步出图
 ]
 
 # ── 高质量模式：变体批量生成专用（variant_hq=True）──────────────
-# 原则：
-#   1. FLUX.1-dev 28步 + guidance_scale=3.5 → 细节/纹理远优于 schnell
-#   2. SDXL-base 35步 + guidance=8.0 → 更强提示词服从，更丰富层次感
-#   3. 跳过 SDXL-Lightning（4步蒸馏）和 sdxl-turbo（1步蒸馏）
-#      这两个模型是批量时质量下降的主要元凶（fallback 后被选中）
 SF_HQ_MODELS = [
-    # (model_id,                                   max_sz, steps, use_guid, guidance)
-    ("black-forest-labs/FLUX.1-dev", 1024, 28, True, 3.5),  # 最高质量
-    ("stabilityai/stable-diffusion-xl-base-1.0", 1024, 35, True, 8.0),  # HQ SDXL
-    ("Kwai-Kolors/Kolors", 1024, 30, True, 5.0),  # HQ 可图（免费档）
+    ("Qwen/Qwen-Image", 20, None, _QWEN_IMAGE_SIZES),  # ¥0.30/张
+    ("Tongyi-MAI/Z-Image", 20, None, None),  # ¥0.30/张；未蒸馏的完整模型
+    ("OpenMOSS-Team/MOSS-Image", 20, None, _MOSS_IMAGE_SIZES),  # ¥0.30/张；中英文文字渲染
+    ("Kwai-Kolors/Kolors", 30, 5.0, None),  # 免费收尾
 ]
 
-# 高质量负向提示词（HQ 模式追加，降低瑕疵率）
+# 高质量负向提示词（HQ 模式追加，降低瑕疵率）。只有仍吃 guidance_scale 的
+# 老模型（Kolors）一并下发——新模型的负向提示词语义未在文档里说明。
 _HQ_NEGATIVE = (
     "blurry, low quality, low resolution, pixelated, noisy, grainy, "
     "distorted, deformed, ugly, bad anatomy, bad proportions, "
     "watermark, text, logo, signature, extra limbs, missing limbs, "
     "out of focus, overexposed, underexposed, flat lighting"
 )
+
+
+def _image_size(w: int, h: int, allowed) -> str:
+    """请求尺寸 → 接口的 image_size。
+
+    有推荐尺寸表时取与请求比例最接近的一项；否则等比缩放到长边 1024
+    （16 的倍数）——分别钳制两边会把 1920×1080 压成方图。
+    """
+    if allowed:
+        ratio = max(1, int(w)) / max(1, int(h))
+        aw, ah = min(allowed, key=lambda size: abs(size[0] / size[1] - ratio))
+        return f"{aw}x{ah}"
+    sw, sh = fit_size(w, h, 1024, 16, 16)
+    return f"{sw}x{sh}"
 
 
 def try_siliconflow(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -87,27 +114,24 @@ def try_siliconflow(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         "Content-Type": "application/json",
     }
 
-    for model_id, max_sz, steps, use_guid, guidance in model_list:
-        # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
-        sw, sh = fit_size(w, h, max_sz, 128, 128)
+    for model_id, steps, guidance, sizes in model_list:
+        image_size = _image_size(w, h, sizes)
         log(
-            f"  模型: {model_id.split('/')[-1]}  {sw}x{sh}  steps={steps}"
-            + (f"  guidance={guidance}" if use_guid else "")
+            f"  模型: {model_id.split('/')[-1]}  {image_size}  steps={steps}"
+            + (f"  guidance={guidance}" if guidance is not None else "")
         )
 
         payload = {
             "model": model_id,
             "prompt": prompt,
-            "image_size": f"{sw}x{sh}",
-            "batch_size": 1,
+            "image_size": image_size,
             "num_inference_steps": steps,
             "seed": seed % 2_147_483_647,
         }
-        if use_guid:
+        if guidance is not None:
             payload["guidance_scale"] = guidance
-        # HQ 模式追加负向提示词（SDXL 系支持，FLUX.1-dev 不支持，条件：use_guid）
-        if hq_mode and use_guid and "flux" not in model_id.lower():
-            payload["negative_prompt"] = _HQ_NEGATIVE
+            if hq_mode:
+                payload["negative_prompt"] = _HQ_NEGATIVE
 
         # 提交即可能消耗额度：此后的瞬态失败由包装层关闭重试，避免重复提交
         _mark_billed()
@@ -153,4 +177,4 @@ def try_siliconflow(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Call
         data = _safe_get_image(img_url, timeout=60)
         return data, f"硅基流动/{model_id.split('/')[-1]}"
 
-    raise ProviderTransientError("所有硅基流动免费模型均失败")
+    raise ProviderTransientError("硅基流动全部模型均失败")

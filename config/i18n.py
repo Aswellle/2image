@@ -3173,16 +3173,16 @@ STRINGS = {
         "en": "★ Highly recommended · fast · free credits on signup",
     },
     "wz_sf_info1": {
-        "zh-CN": "• 中国国产云平台，注册即送免费额度，支持 FLUX.1-schnell / SDXL / Kolors（可图）等",
-        "en": "• Chinese cloud platform with free credits on signup; FLUX.1-schnell / SDXL / Kolors and more",
+        "zh-CN": "• 中国云平台，注册即送免费额度；生图模型有 Kolors（可图，免费）、Z-Image-Turbo、Qwen-Image、MOSS-Image 等",
+        "en": "• Chinese cloud platform with free credits on signup; image models include Kolors (free), Z-Image-Turbo, Qwen-Image, MOSS-Image and more",
     },
     "wz_sf_info2": {
-        "zh-CN": "• 生图速度约 2~5 秒，推理质量高，支持最大 1024×1024",
-        "en": "• Generation in ~2–5 s, high quality, up to 1024×1024",
+        "zh-CN": "• 标准模式先走免费的 Kolors，未成功再退到 Z-Image-Turbo（¥0.10/张）；高质量模式的 Qwen-Image / Z-Image / MOSS-Image 为 ¥0.30/张",
+        "en": "• Standard mode starts with the free Kolors and falls back to Z-Image-Turbo (¥0.10/image); the HQ-mode Qwen-Image / Z-Image / MOSS-Image cost ¥0.30/image",
     },
     "wz_sf_info3": {
-        "zh-CN": "• v3 HQ变体模式：优先使用 FLUX.1-dev（28步），画质显著高于 schnell",
-        "en": "• HQ variant mode prefers FLUX.1-dev (28 steps) for markedly better quality",
+        "zh-CN": "• 高质量变体模式：优先使用 Qwen-Image / Z-Image / MOSS-Image，Kolors 收尾",
+        "en": "• HQ variant mode prefers Qwen-Image / Z-Image / MOSS-Image, falling back to Kolors",
     },
     "wz_sf_key_label": {
         "zh-CN": "硅基流动 API Key:",
@@ -3599,8 +3599,8 @@ STRINGS = {
         "en": "🎨 High quality (recommended)",
     },
     "wz_qual_high_desc": {
-        "zh-CN": "硅基流动优先 FLUX.1-dev(28步)，Pollinations 开启 enhance，效果更佳，耗时稍长",
-        "en": "SiliconFlow prefers FLUX.1-dev (28 steps) and Pollinations enables enhance — better results, slightly slower",
+        "zh-CN": "硅基流动优先 Qwen-Image / Z-Image / MOSS-Image，Pollinations 开启 enhance，效果更佳，耗时稍长",
+        "en": "SiliconFlow prefers Qwen-Image / Z-Image / MOSS-Image and Pollinations enables enhance — better results, slightly slower",
     },
     "wz_qual_std": {
         "zh-CN": "⚡ 标准模式",

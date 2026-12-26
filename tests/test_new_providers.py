@@ -456,6 +456,91 @@ class TestOpenRouterNanoBanana3:
         assert payload["seed"] == 42
 
 
+class TestSiliconFlowLayout:
+    """硅基流动模型链只含官方现役模型，并按现行接口约束组装请求（2026-12-26 核对）"""
+
+    RETIRED = ("FLUX.1-schnell", "FLUX.1-dev", "stable-diffusion-xl-base-1.0", "SDXL-Lightning", "sdxl-turbo")
+
+    @staticmethod
+    def _bodies(statuses, cfg=None):
+        """按状态码序列依次应答，返回 (全部请求体, 链路耗尽时的异常)。"""
+        import services.providers.siliconflow as mod
+
+        sess = MagicMock()
+        responses = []
+        for status in statuses:
+            resp = MagicMock(status_code=status)
+            if status == 200:
+                resp.json.return_value = {"images": [{"url": "https://img.example.com/a.png"}]}
+            responses.append(resp)
+        sess.post.side_effect = responses
+        error = None
+        try:
+            with (
+                patch(f"{mod.__name__}._get_session", return_value=sess),
+                patch(f"{mod.__name__}._safe_get_image", return_value=b"png", create=True),
+                patch("time.sleep"),
+            ):
+                mod.try_siliconflow("a cat", 1920, 1080, 7, {"sf_key": "sk", **(cfg or {})}, lambda _m: None)
+        except mod.ProviderTransientError as exc:
+            error = exc
+        return [call.kwargs["json"] for call in sess.post.call_args_list], error
+
+    def test_retired_models_absent_from_both_chains(self):
+        from services.providers.siliconflow import SF_HQ_MODELS, SF_STD_MODELS
+
+        for model_id, *_ in (*SF_STD_MODELS, *SF_HQ_MODELS):
+            assert not any(retired in model_id for retired in self.RETIRED), model_id
+
+    def test_standard_chain_is_kolors_then_z_image_turbo(self):
+        bodies, error = self._bodies([400, 400])
+        assert "全部模型均失败" in str(error)
+        assert [body["model"] for body in bodies] == ["Kwai-Kolors/Kolors", "Tongyi-MAI/Z-Image-Turbo"]
+
+    def test_hq_chain_order(self):
+        bodies, error = self._bodies([400, 400, 400, 400], {"variant_hq": True})
+        assert error is not None
+        assert [body["model"] for body in bodies] == [
+            "Qwen/Qwen-Image",
+            "Tongyi-MAI/Z-Image",
+            "OpenMOSS-Team/MOSS-Image",
+            "Kwai-Kolors/Kolors",
+        ]
+
+    def test_kolors_payload_follows_current_api(self):
+        bodies, error = self._bodies([200])
+        assert error is None
+        body = bodies[0]
+        # 等比缩放且保持横图：1920x1080 → 1024x576
+        assert body["image_size"] == "1024x576"
+        assert body["num_inference_steps"] == 25
+        assert body["guidance_scale"] == 5.0  # 老模型仍然吃 guidance_scale
+        assert "batch_size" not in body  # 2026-09-30 起接口不再支持
+        assert "negative_prompt" not in body  # 标准模式不下发负向提示词
+
+    def test_z_image_turbo_gets_no_guidance(self):
+        body, _ = self._bodies([400, 200])
+        body = body[1]
+        assert body["num_inference_steps"] == 8  # 蒸馏版 8 步出图
+        assert "guidance_scale" not in body
+
+    def test_hq_models_with_recommended_sizes_use_them(self):
+        bodies, _ = self._bodies([400, 400, 400, 400], {"variant_hq": True})
+        # 16:9 请求落到各自的推荐尺寸表里最接近的一项
+        assert bodies[0]["image_size"] == "1664x928"  # Qwen-Image
+        assert bodies[2]["image_size"] == "1344x768"  # MOSS-Image
+        assert bodies[0]["num_inference_steps"] == 20
+        assert "guidance_scale" not in bodies[0]
+        # 负向提示词只随 guidance_scale 一起下发给仍吃它的 Kolors
+        assert not any("negative_prompt" in body for body in bodies[:3])
+
+    def test_hq_kolors_keeps_negative_prompt(self):
+        bodies, _ = self._bodies([400, 400, 400, 200], {"variant_hq": True})
+        assert bodies[3]["model"] == "Kwai-Kolors/Kolors"
+        assert bodies[3]["negative_prompt"]
+        assert bodies[3]["num_inference_steps"] == 30
+
+
 # ── Provider 注册表测试 ─────────────────────────────────────────────────────
 
 
