@@ -925,10 +925,6 @@ STRINGS = {
         "zh-CN": "🆓 免费接口配置",
         "en": "🆓 Free API Configuration",
     },
-    "wizard_paid_title": {
-        "zh-CN": "💎  付费接口配置",
-        "en": "💎  Paid API Configuration",
-    },
     # ── 词库面板 ────────────────────────────────────────────
     "phrase_title": {
         "zh-CN": "📚 提示词片段库",
@@ -1140,10 +1136,6 @@ STRINGS = {
     "dlg_no_image_body": {
         "zh-CN": "暂无图片",
         "en": "No image available",
-    },
-    "filetype_all": {
-        "zh-CN": "所有文件",
-        "en": "All Files",
     },
     "dlg_saved_body": {
         "zh-CN": "已保存：",
@@ -1695,10 +1687,6 @@ STRINGS = {
     "phrase_hint": {
         "zh-CN": "点击词条追加到输入框  ·  🖱 悬停词条查看中文说明",
         "en": "Click phrase to append to input  ·  🖱 Hover phrase for details",
-    },
-    "btn_clear_search": {
-        "zh-CN": "✕ 清空搜索",
-        "en": "✕ Clear Search",
     },
     "lbl_category": {
         "zh-CN": "分类",

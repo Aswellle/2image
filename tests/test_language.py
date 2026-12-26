@@ -6,11 +6,9 @@
 
 from __future__ import annotations
 
-import tkinter as tk
-
 import pytest
 
-from config.i18n import _, init_language, set_language, get_language
+from config.i18n import _, get_language, init_language, set_language
 from config.settings import DEFAULT_CONFIG
 
 
@@ -114,3 +112,26 @@ def test_menu_bar_structure_with_language_submenu(app):
     entries = [(l, v) for t, l, v in lang if t == "radiobutton"]
     assert [v for _, v in entries] == ["zh-CN", "en"]
     assert [l for l, _ in entries] == ["简体中文", "English"]
+
+
+def test_strings_define_each_key_once():
+    """STRINGS 里同一个键只能定义一次。
+
+    wizard_paid_title 曾在文件里写了两遍、文案还不同：字典字面量后一个覆盖
+    前一个，改前一份不会有任何效果。
+    """
+    import ast
+    from pathlib import Path
+
+    import config.i18n
+
+    source = Path(config.i18n.__file__).read_text(encoding="utf-8")
+    table = next(
+        node.value
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "STRINGS" for target in node.targets)
+    )
+    keys = [key.value for key in table.keys if isinstance(key, ast.Constant)]
+    dupes = sorted({key for key in keys if keys.count(key) > 1})
+    assert dupes == [], dupes
