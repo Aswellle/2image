@@ -133,6 +133,9 @@ def test_free_wizard_startup_checkbox_counts_as_a_change(app):
         assert w.winfo_exists(), "选了「不关闭」窗口却关了"
     finally:
         _destroy(w)
+
+
+def test_llm_wizard_banner_reports_the_missing_deepseek_key(app):
     """选了 DeepSeek 预设却没填 DeepSeek Key 时，横幅不能说「可立即使用」。
 
     生成提示词时按预设路由：预设是 Pro / Flash 就只认 DeepSeek Key，缺了直接
