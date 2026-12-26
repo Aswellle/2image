@@ -41,13 +41,14 @@ from config.model_catalog import (
     XAI_IMAGE_NAMES,
 )
 from config.settings import DEFAULT_CONFIG
+from services.providers.replicate_flux import MODEL_DEFAULT as REPLICATE_MODEL_DEFAULT
 from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORDER
 from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
 
 # (cfg 键, 目录默认值, 目录清单, 人类可读名, 向导里的 StringVar 属性名)
 PAID_FAMILIES = [
     ("gpt_image_model", GPT_IMAGE_DEFAULT, GPT_IMAGE_MODELS, GPT_IMAGE_NAMES, "gpt_image_model_var"),
-    ("replicate_model", "flux-2-pro", REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, "repl_model_var"),
+    ("replicate_model", REPLICATE_MODEL_DEFAULT, REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, "repl_model_var"),
     ("ark_model", ARK_IMAGE_DEFAULT, ARK_IMAGE_MODELS, ARK_IMAGE_NAMES, "ark_model_var"),
     ("bfl_model", BFL_TXT2IMG_DEFAULT, BFL_TXT2IMG_MODELS, BFL_IMAGE_NAMES, "bfl_model_var"),
     ("xai_model", XAI_IMAGE_DEFAULT, XAI_IMAGE_MODELS, XAI_IMAGE_NAMES, "xai_model_var"),

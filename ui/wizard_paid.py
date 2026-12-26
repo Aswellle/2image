@@ -37,6 +37,7 @@ from config.model_catalog import (
 )
 from config.theme import DARK_THEME as C
 from services.generation.budget import parse_budget_input
+from services.providers.replicate_flux import MODEL_DEFAULT as REPLICATE_MODEL_DEFAULT
 from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORDER
 from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
 from config.ui_geometry import scaled
@@ -359,7 +360,7 @@ class PaidWizard(tk.Toplevel):
         tk.Label(opt3, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
         self._replicate_name_to_id = {v: k for k, v in REPLICATE_IMAGE_NAMES.items()}
         repl_values, repl_current = model_choices(
-            REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, self.cfg.get("replicate_model", "flux-2-pro")
+            REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, self.cfg.get("replicate_model", REPLICATE_MODEL_DEFAULT)
         )
         self.repl_model_var = tk.StringVar(value=repl_current)
         ttk.Combobox(
@@ -861,7 +862,7 @@ class PaidWizard(tk.Toplevel):
         self.cfg["stability_model"] = self.stab_model_var.get()
         self.cfg["replicate_key"] = self.repl_var.get().strip()
         self.cfg["replicate_model"] = model_id_from_display(
-            self.repl_model_var.get(), self._replicate_name_to_id, "flux-2-pro"
+            self.repl_model_var.get(), self._replicate_name_to_id, REPLICATE_MODEL_DEFAULT
         )
         self.cfg["volcengine_key"] = self.ark_var.get().strip()
         self.cfg["ark_model"] = model_id_from_display(self.ark_model_var.get(), self._ark_name_to_id, ARK_IMAGE_DEFAULT)

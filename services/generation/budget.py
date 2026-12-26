@@ -32,7 +32,7 @@ SPEND_FILE = os.path.join(APP_DIR, "spend.json")
 PRICING_USD_PER_IMAGE: dict[str, float] = {
     "openai_image": 0.05,  # gpt-image-2.6-sunburst（1024²：medium $0.043、high $0.053）
     "stability_ai": 0.04,  # core
-    "replicate_flux": 0.06,  # flux-2-pro
+    "replicate_flux": 0.06,  # flux-3.1-image（quality 档 1MP $0.03、2MP $0.042、4MP $0.06）
     # provider 文档口径：基础版 $0.02、2.0 版 $0.04；默认模型是 2.0，按高的取
     "xai_grok": 0.04,
     "ideogram": 0.08,

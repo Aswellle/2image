@@ -558,6 +558,42 @@ class TestReplicateFlux:
         ok = _resp(200, json_data={"id": "pred123", "status": "succeeded", "output": ["https://cdn.example.com/f.png"]})
         return MagicMock(post=MagicMock(return_value=ok))
 
+    def _input_for(self, cfg, w=1024, h=1024, seed=5):
+        import services.providers.replicate_flux as mod
+
+        sess = self._mock()
+        with (
+            patch(f"{self.MOD}._get_session", return_value=sess),
+            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
+        ):
+            mod.try_replicate("cat", w, h, seed, cfg, lambda s: None)
+        return sess, sess.post.call_args.kwargs["json"]["input"]
+
+    def test_default_is_flux31_with_exact_size_and_no_seed(self):
+        """官方 schema：flux-3.1-image 用精确宽高，没有 seed。"""
+        sess, inp = self._input_for(self.CFG, 1920, 1080)
+        assert sess.post.call_args.args[0].endswith("/models/black-forest-labs/flux-3.1-image/predictions")
+        assert 256 <= inp["width"] <= 2048 and 256 <= inp["height"] <= 2048
+        assert inp["width"] % 16 == 0 and inp["height"] % 16 == 0
+        assert 1.6 < inp["width"] / inp["height"] < 1.9  # 横图仍是横图
+        assert "seed" not in inp and "aspect_ratio" not in inp and inp["output_format"] == "png"
+
+    def test_flux3_image_uses_aspect_and_resolution_tier(self):
+        """官方 schema：flux-3-image 没有宽高与 seed，只有比例预设与分辨率档位。"""
+        _sess, inp = self._input_for({**self.CFG, "replicate_model": "flux-3-image"}, 1920, 1080)
+        assert inp["aspect_ratio"] == "16:9" and inp["resolution"] == "1.5k"
+        _sess, inp = self._input_for({**self.CFG, "replicate_model": "flux-3-image"}, 720, 1280)
+        assert inp["aspect_ratio"] == "9:16" and inp["resolution"] == "1k"
+        assert "width" not in inp and "seed" not in inp
+
+    def test_flux_pro_is_retired(self):
+        """FLUX.1 [pro] 1.0 的端点已被 BFL 弃用：不在注册表，存量值归一化到默认。"""
+        import services.providers.replicate_flux as mod
+
+        assert "flux-pro" not in mod._MODELS
+        sess, _ = self._input_for({**self.CFG, "replicate_model": "flux-pro"})
+        assert sess.post.call_args.args[0].endswith("/models/black-forest-labs/flux-3.1-image/predictions")
+
     def test_flux2_pro_payload_shape(self):
         import services.providers.replicate_flux as mod
 
@@ -566,7 +602,9 @@ class TestReplicateFlux:
             patch(f"{self.MOD}._get_session", return_value=sess),
             patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
         ):
-            _, used = mod.try_replicate("cat", 1024, 1024, 5, self.CFG, lambda s: None)
+            _, used = mod.try_replicate(
+                "cat", 1024, 1024, 5, {**self.CFG, "replicate_model": "flux-2-pro"}, lambda s: None
+            )
         inp = sess.post.call_args.kwargs["json"]["input"]
         assert inp["prompt"] == "cat"
         assert inp["aspect_ratio"] == "custom"
@@ -591,18 +629,13 @@ class TestReplicateFlux:
         assert inp["width"] % 32 == 0 and inp["height"] % 32 == 0
         assert 256 <= inp["width"] <= 1440
 
-    def test_flux_dev_steps_guidance(self):
-        import services.providers.replicate_flux as mod
-
-        sess = self._mock()
-        cfg = {**self.CFG, "replicate_model": "flux-dev"}
-        with (
-            patch(f"{self.MOD}._get_session", return_value=sess),
-            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
-        ):
-            mod.try_replicate("cat", 1024, 1024, 5, cfg, lambda s: None)
-        inp = sess.post.call_args.kwargs["json"]["input"]
-        assert inp["num_inference_steps"] == 28 and inp["guidance_scale"] == 3.5
+    def test_flux_dev_follows_its_schema(self):
+        """官方 schema：flux-dev 没有宽高字段，引导强度字段名是 guidance。"""
+        sess, inp = self._input_for({**self.CFG, "replicate_model": "flux-dev"}, 1024, 576)
+        assert sess.post.call_args.args[0].endswith("/models/black-forest-labs/flux-dev/predictions")
+        assert inp["num_inference_steps"] == 28 and inp["guidance"] == 3.5
+        assert inp["aspect_ratio"] == "16:9" and inp["megapixels"] == "1" and inp["seed"] == 5
+        assert "width" not in inp and "guidance_scale" not in inp
 
     def test_stale_slug_normalized(self):
         """旧下拉里的无效项（flux-schnell 等）归一化到默认并记日志。"""
@@ -615,7 +648,7 @@ class TestReplicateFlux:
             patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
         ):
             mod.try_replicate("cat", 1024, 1024, 5, cfg, lambda s: None)
-        assert "black-forest-labs/flux-2-pro" in sess.post.call_args.args[0]
+        assert "black-forest-labs/flux-3.1-image" in sess.post.call_args.args[0]
 
 
 # ── BFL FLUX（FLUX.2 单端点生成+编辑）──────────────────────────

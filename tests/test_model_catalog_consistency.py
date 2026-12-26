@@ -201,7 +201,7 @@ def test_replicate_dropdown_order_matches_provider_registry():
     """Replicate 下拉顺序与 provider _MODELS 完全一致（防双向漂移）。"""
     mod = _provider_mod("replicate_flux")
     assert set(mod.MODEL_ORDER) == set(mod._MODELS)
-    assert mod.MODEL_ORDER[0] == "flux-2-pro"
+    assert mod.MODEL_ORDER[0] == "flux-3.1-image"
     assert DEFAULT_CONFIG["replicate_model"] in mod._MODELS
     assert DEFAULT_CONFIG["replicate_model"] == mod.MODEL_ORDER[0]
 

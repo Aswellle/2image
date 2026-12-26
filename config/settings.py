@@ -133,7 +133,7 @@ DEFAULT_CONFIG: dict = {
     "stability_model": "core",
     "dashscope_model": DASHSCOPE_DEFAULT,  # 可选值见 config.model_catalog（通义万相）
     "xai_model": XAI_IMAGE_DEFAULT,  # 可选值见 config.model_catalog（Grok Imagine）
-    "replicate_model": "flux-2-pro",
+    "replicate_model": "flux-3.1-image",  # 须与 services.providers.replicate_flux.MODEL_ORDER[0] 一致
     "gemini_model": GEMINI_IMAGE_DEFAULT,  # 可选值见 config.model_catalog
     "bfl_model": BFL_TXT2IMG_DEFAULT,  # 可选值见 config.model_catalog（FLUX 3 系与 FLUX.2 Pro 支持图生图）
     "prompt_llm_preset": "siliconflow_auto",  # 提示词助手预设：siliconflow_auto | deepseek_pro | deepseek_flash

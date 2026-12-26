@@ -143,7 +143,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 | **💎 Nano Banana Pro** | Gemini 3 Pro Image, high-quality text-to-image and img2img, reuses Gemini key | Pay-per-use |
 | **💎 Black Forest Labs FLUX** | Official FLUX 3.1 single endpoint for text-to-image & img2img (flux-3.1-image default), with FLUX 3 / 3 Klein and FLUX.2 Pro / Max / Flex optional | Pay-per-use |
 | **💎 Stability AI** | SD3.5-large / core, supports img2img with a "strength" control | Per-credit |
-| **💎 Replicate FLUX** | black-forest-labs/flux-2-pro officially hosted | Per-request |
+| **💎 Replicate FLUX** | black-forest-labs/flux-3.1-image officially hosted (default), with FLUX 3 / FLUX.2 Pro and legacy 1.1 Pro / 1 Dev optional | Per-request |
 | **💎 xAI Grok Imagine** | grok-imagine-image-2.0, with aspect-ratio & resolution controls | Per-request |
 
 ### Commercial APIs

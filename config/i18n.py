@@ -2163,12 +2163,12 @@ STRINGS = {
         "en": "Replicate  (FLUX)",
     },
     "wizard_paid_replicate_section_sub": {
-        "zh-CN": "FLUX.2 Pro 现役  |  社区模型丰富  |  按量计费",
-        "en": "FLUX.2 Pro current  |  Rich community models  |  Pay-as-you-go",
+        "zh-CN": "FLUX 3.1 / FLUX 3 / FLUX.2 现役  |  社区模型丰富  |  按量计费",
+        "en": "FLUX 3.1 / FLUX 3 / FLUX.2 current  |  Rich community models  |  Pay-as-you-go",
     },
     "wizard_paid_replicate_info_1": {
-        "zh-CN": "• FLUX.2 Pro（默认）与 FLUX 1.1 Pro / Pro / Dev 多档可选",
-        "en": "• FLUX.2 Pro (default) plus FLUX 1.1 Pro / Pro / Dev tiers",
+        "zh-CN": "• FLUX 3.1 Image（默认），另有 FLUX 3 / FLUX.2 Pro 与旧版 FLUX 1.1 Pro / 1 Dev 可选",
+        "en": "• FLUX 3.1 Image (default), plus FLUX 3 / FLUX.2 Pro and the legacy FLUX 1.1 Pro / 1 Dev",
     },
     "wizard_paid_replicate_info_2": {
         "zh-CN": "• 官方托管 black-forest-labs 模型，社区模型生态丰富",
