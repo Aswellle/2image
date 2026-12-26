@@ -3221,8 +3221,8 @@ STRINGS = {
         "en": "• With a key, requests go to gen.pollinations.ai instead: Z-Image-Turbo by default, FLUX.2 Klein / FLUX 1.1 Pro first in HQ mode — more models, wider limits (uses your Pollinations balance)",
     },
     "wz_poll_enable": {
-        "zh-CN": "✅ 启用 Pollinations.AI（无需配置，直接使用）",
-        "en": "✅ Enable Pollinations.AI (no setup, works out of the box)",
+        "zh-CN": "启用 Pollinations.AI（无需配置，直接使用）",
+        "en": "Enable Pollinations.AI (no setup, works out of the box)",
     },
     "wz_poll_enable_desc": {
         "zh-CN": "勾选后 Pollinations.AI 将在接口列表中出现，可直接选用",
@@ -3359,8 +3359,8 @@ STRINGS = {
         "en": "🔑 Get API Key",
     },
     "wz_hf_title": {
-        "zh-CN": "HuggingFace Token",
-        "en": "HuggingFace Token",
+        "zh-CN": "HuggingFace",
+        "en": "HuggingFace",
     },
     "wz_hf_tag": {
         "zh-CN": "备用接口",
@@ -3387,8 +3387,8 @@ STRINGS = {
         "en": "🔑 Create token (choose Read)",
     },
     "wz_sh_title": {
-        "zh-CN": "StableHorde Key",
-        "en": "StableHorde Key",
+        "zh-CN": "StableHorde",
+        "en": "StableHorde",
     },
     "wz_sh_tag": {
         "zh-CN": "兜底接口，队列长时自动跳过",
@@ -3447,8 +3447,8 @@ STRINGS = {
         "en": "📋 Steps: register → Settings → API Keys → New Key → copy (format: xxxx...)",
     },
     "wz_gm_title": {
-        "zh-CN": "Google Gemini  Nano Banana",
-        "en": "Google Gemini  Nano Banana",
+        "zh-CN": "Google Gemini Nano Banana",
+        "en": "Google Gemini Nano Banana",
     },
     "wz_gm_tag": {
         "zh-CN": "💳 按张计费 · 需开通结算 · 支持图生图",
@@ -3467,8 +3467,8 @@ STRINGS = {
         "en": "• Img2img supported (the reference image is passed automatically in img2img mode)",
     },
     "wz_gm_info4": {
-        "zh-CN": "• 同一个 Key 也可调用画质更高的 Nano Banana Pro（在上方「图像模型」下拉中选择）",
-        "en": "• The same key also covers the higher-quality Nano Banana Pro (choose it in the Image model dropdown above)",
+        "zh-CN": "• 同一个 Key 也可调用 Nano Banana Pro：画质更高，单价也更高（在下方「图像模型」下拉中选择）",
+        "en": "• The same key also covers Nano Banana Pro — higher quality at a higher price per image (choose it in the Image model dropdown below)",
     },
     "wz_gm_key_label": {
         "zh-CN": "Gemini API Key:",
@@ -3531,8 +3531,8 @@ STRINGS = {
         "en": "🔑 Get API Key",
     },
     "wz_br_title": {
-        "zh-CN": "Bria AI  Fibo",
-        "en": "Bria AI  Fibo",
+        "zh-CN": "Bria AI Fibo",
+        "en": "Bria AI Fibo",
     },
     "wz_br_tag": {
         "zh-CN": "🆓 注册送 100 次免费调用 · 商业合规定位",
@@ -3559,8 +3559,8 @@ STRINGS = {
         "en": "🌐 Sign up for Bria AI (100 free calls)",
     },
     "wz_or_title": {
-        "zh-CN": "OpenRouter  统一 Image API",
-        "en": "OpenRouter  Unified Image API",
+        "zh-CN": "OpenRouter 统一 Image API",
+        "en": "OpenRouter Unified Image API",
     },
     "wz_or_tag": {
         "zh-CN": "🆓 免费注册 · 一个 Key 调用多家图像模型",

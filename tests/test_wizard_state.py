@@ -110,7 +110,29 @@ def test_free_wizard_pollinations_toggle_counts_as_a_change(app):
         _destroy(w)
 
 
-def test_llm_wizard_banner_reports_the_missing_deepseek_key(app):
+def test_free_wizard_startup_checkbox_counts_as_a_change(app):
+    """切换「下次启动不再显示」会写进配置：不保存就关闭必须先确认。
+
+    这个复选框此前没挂改动跟踪。从菜单打开向导（启动项已是关闭）后把它
+    取消勾选、想下次启动再看到向导，直接关窗口：没有确认提示，关闭时还
+    把启动项写回「不显示」，用户的意图静默丢失。
+    """
+    from ui.wizard_free import ConfigWizard
+
+    a, _saved_cfg = app
+    cfg = dict(DEFAULT_CONFIG, show_wizard_on_start=False)
+    w = ConfigWizard(a.root, cfg, lambda _new_cfg: None)
+    try:
+        assert w.show_wiz_var.get() is True
+        w.show_wiz_var.set(False)
+        assert w._dirty is True, "切换启动选项不算改动"
+
+        with patch("ui.wizard_free.messagebox.askyesno", return_value=False) as ask:
+            w._on_close()
+        ask.assert_called_once()
+        assert w.winfo_exists(), "选了「不关闭」窗口却关了"
+    finally:
+        _destroy(w)
     """选了 DeepSeek 预设却没填 DeepSeek Key 时，横幅不能说「可立即使用」。
 
     生成提示词时按预设路由：预设是 Pro / Flash 就只认 DeepSeek Key，缺了直接

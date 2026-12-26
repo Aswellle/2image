@@ -82,6 +82,7 @@ class ConfigWizard(tk.Toplevel):
             self.or_var,
             self.or_model_var,
             self.poll_enabled_var,
+            self.show_wiz_var,
         ]:
             _var.trace("w", lambda *_: setattr(self, "_dirty", True))
 
@@ -253,14 +254,14 @@ class ConfigWizard(tk.Toplevel):
         tk.Label(poll_inner, text=_("wz_poll_enable_desc"), font=F["small_i"], bg=C["card"], fg=C["sub"]).pack(
             anchor="w", pady=(2, 0)
         )
-        poll_btns = tk.Frame(inner, bg=C["bg"])
-        poll_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(poll_btns, _("wz_poll_website"), "https://pollinations.ai", self)
-
-        # v7：Pollinations 新平台可能已要求鉴权，留一个可选 Key 输入框
+        # 可选 Key：Pollinations 新平台可能要求鉴权，留一个输入位。
+        # 与其他分区同一顺序——先输入行，后链接按钮
         self.pk_var, self.pk_entry = key_field(
             inner, _("wz_poll_key_label"), self.cfg.get("pollinations_key", ""), padx=PX
         )
+        poll_btns = tk.Frame(inner, bg=C["bg"])
+        poll_btns.pack(fill="x", padx=PX, pady=(8, 0))
+        link_button(poll_btns, _("wz_poll_website"), "https://pollinations.ai", self)
 
         # ══════════════════════════════════════════════════════
         #   3. Cloudflare Workers AI
