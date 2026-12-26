@@ -507,7 +507,7 @@ manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 |Paid|BFL（FLUX 官方）|`bfl_key` + `bfl_model`|`bfl_flux.py`|
 |Paid|Gemini Nano Banana Pro|`gemini_key`（与 gemini 共用）|`gemini_nano_banana_pro.py`|
 |Commercial|Ideogram|`ideogram_key`|`ideogram.py`|
-|Commercial|fal.ai FLUX.2 Pro|`fal_key`|`fal_flux.py`|
+|Commercial|fal.ai FLUX 3.1|`fal_key` + `fal_model`|`fal_flux.py`|
 |Commercial|Recraft|`recraft_key` + `recraft_style` + `recraft_model`|`recraft.py`|
 |Commercial|MiniMax Image|`minimax_key` + `minimax_model`|`minimax_image.py`|
 |Commercial|火山引擎 豆包 Seedream|`volcengine_key` + `ark_model`|`volcengine_ark.py`|

@@ -21,10 +21,12 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
     gpt-image-2 于 2027-02-10 关停已移除，目录只留 2.5 / 2.6 的 Flare·Sunburst）
   · Gemini API 模型页与 deprecations 页（2026-12-26：nano-banana-3 为最新
     旗舰，2.5-flash-image 2027-03-15 关停已移除）
-  · 火山方舟模型表（Seedream 正式 ID 带日期快照，"-t2i" 后缀仅 3.0 时代有效）
+  · 火山方舟模型表（2026-12-26：Seedream 5.5 仍为最新，正式 ID 带日期快照，
+    "-t2i" 后缀仅 3.0 时代有效）
   · BFL 官方 OpenAPI 与发行说明（2026-12-26：FLUX 3.1 Image 为最新旗舰，
     FLUX.1 系归入 Previous Generation，flux-1.0 端点已弃用）
-  · docs.x.ai 模型页（grok-imagine-image-quality 已不在册）
+  · docs.x.ai 模型页与退役说明（2026-12-26：grok-imagine-image-2.0 仍为最新，
+    image-pro 与 image-quality 已先后退役）
   · 阿里云百炼模型页、价格页与万相 2.7 API 参考（2026-12-26：wan2.7-image
     为最新一代，仅它和 wan2.7-image-pro 带北京地域 50 张免费额度）
 
