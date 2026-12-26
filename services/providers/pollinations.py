@@ -34,6 +34,7 @@ from services.generation.errors import (
 )
 from services.providers._net import (
     UnsafeURLError as _UnsafeURLError,
+    fit_area as _fit_area,
     fit_size,
     get_session as _get_session,
     secure_get as _secure_get,
@@ -71,25 +72,6 @@ _GEN_MODELS_HQ = ["black-forest-labs/flux.2-klein-4b", "black-forest-labs/flux.1
 _TIMEOUT = 180
 _MAX_RETRY = 3
 _MAX_REDIRECTS = 5
-
-
-def _fit_area(w: int, h: int, side: int) -> tuple[int, int]:
-    """等比缩进 side×side 的像素面积上限，边长对齐到 16。
-
-    Classic 会把超限请求缩进 768×768 的面积；先在本地算出实际出图尺寸，
-    日志里的宽高才是真的，分别钳制两边还会丢掉用户选的比例。
-    """
-    w, h = max(16, int(w)), max(16, int(h))
-    if w * h > side * side:
-        scale = (side * side / (w * h)) ** 0.5
-        w, h = int(w * scale + 0.5), int(h * scale + 0.5)
-    short, long_ = min(w, h), max(w, h)
-    short = max(16, round(short / 16.0) * 16)
-    long_ = max(16, round(long_ / 16.0) * 16)
-    # 取整可能略微超出面积上限：从长边退一档
-    while short * long_ > side * side and long_ > 16:
-        long_ -= 16
-    return (long_, short) if w >= h else (short, long_)
 
 
 def _get_checked(url: str, params: dict | None, headers: dict | None = None):

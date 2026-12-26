@@ -664,6 +664,125 @@ class TestPollinationsChannels:
         assert second.args[1] == "https://cdn.example.com/a.jpeg"
 
 
+# ── Cloudflare：FLUX.2 系走 multipart 表单 ──────────────────────────────────
+
+
+class TestCloudflareFlux2:
+    """官方 changelog / 模型页：SDXL 系 2026-11-20 起下线（HTTP 410）；FLUX.2 系
+    走 multipart 表单且 Klein 步数固定；FLUX.1-schnell 只接受 prompt / steps"""
+
+    CFG = {"cf_account_id": "acc", "cf_api_token": "tok"}
+    PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 2048
+
+    @classmethod
+    def _ok(cls):
+        resp = MagicMock(status_code=200)
+        resp.headers = {"Content-Type": "application/json"}
+        resp.json.return_value = {"success": True, "result": {"image": base64.b64encode(cls.PNG).decode()}}
+        return resp
+
+    @staticmethod
+    def _status(code):
+        resp = MagicMock(status_code=code)
+        resp.headers = {"Content-Type": "application/json"}
+        return resp
+
+    def _run(self, responses, w=1920, h=1080, hq=False):
+        import services.providers.cloudflare_ai as mod
+
+        sess = MagicMock()
+        sess.post.side_effect = responses
+        with (
+            patch(f"{mod.__name__}._get_session", return_value=sess),
+            patch(f"{mod.__name__}._wait"),
+            patch("time.sleep"),
+        ):
+            data = mod.try_cloudflare_ai("a cat", w, h, 7, {**self.CFG, "variant_hq": hq}, lambda _m: None)
+        return data, sess
+
+    def test_standard_chain_starts_with_klein_4b_as_multipart_form(self):
+        data, sess = self._run([self._ok()])
+        assert data == (self.PNG, "Cloudflare/flux-2-klein-4b")
+        call = sess.post.call_args
+        assert call.args[0].endswith("/ai/run/@cf/black-forest-labs/flux-2-klein-4b")
+        form = call.kwargs["files"]
+        assert set(form) == {"prompt", "width", "height", "seed"}
+        assert form["prompt"] == (None, "a cat")
+        assert form["seed"] == (None, "7")
+        # multipart 的 Content-Type 由 requests 填 boundary，不能再手写 JSON 头
+        assert "Content-Type" not in call.kwargs["headers"]
+        assert call.kwargs["headers"]["Authorization"] == "Bearer tok"
+        assert "json" not in call.kwargs
+
+    def test_form_size_stays_within_one_megapixel_and_api_range(self):
+        from services.providers.cloudflare_ai import _form_size
+
+        width, height = _form_size(1920, 1080)
+        assert 1.7 <= width / height <= 1.85  # 横图仍是横图
+        for w, h in [
+            (512, 512),
+            (768, 768),
+            (1024, 1024),
+            (1024, 576),
+            (1280, 720),
+            (1920, 1080),
+            (576, 1024),
+            (720, 1280),
+            (768, 1024),
+            (3840, 640),
+            (640, 3840),
+        ]:
+            fw, fh = _form_size(w, h)
+            assert 256 <= fw <= 1920 and 256 <= fh <= 1920, (w, h, fw, fh)
+            assert fw * fh <= 1024 * 1024, (w, h, fw, fh)
+            assert fw % 16 == 0 and fh % 16 == 0
+            assert (fw >= fh) == (w >= h)
+        # 小图不放大：不足 1 MP 也按 1 MP 计费，但用户要的尺寸照给
+        assert _form_size(512, 512) == (512, 512)
+
+    def test_flux1_schnell_fallback_sends_only_prompt_and_steps(self):
+        data, sess = self._run([self._status(400), self._ok()])
+        assert data[1] == "Cloudflare/flux-1-schnell"
+        call = sess.post.call_args
+        assert call.kwargs["json"] == {"prompt": "a cat", "steps": 8}
+        assert "files" not in call.kwargs
+        assert call.kwargs["headers"]["Content-Type"] == "application/json"
+
+    def test_hq_chain_runs_klein9b_then_flux2_dev_then_klein4b(self):
+        data, sess = self._run([self._status(500), self._status(500), self._ok()], hq=True)
+        assert data[1] == "Cloudflare/flux-2-klein-4b"
+        calls = sess.post.call_args_list
+        assert [c.args[0].rsplit("/", 1)[-1] for c in calls] == ["flux-2-klein-9b", "flux-2-dev", "flux-2-klein-4b"]
+        # FLUX.2-dev 的步数取官方示例；Klein 步数固定，不下发 steps
+        assert calls[1].kwargs["files"]["steps"] == (None, "25")
+        assert "steps" not in calls[0].kwargs["files"]
+
+    def test_retired_model_gone_moves_to_the_next_one(self):
+        data, sess = self._run([self._status(410), self._ok()])
+        assert data[1] == "Cloudflare/flux-1-schnell"
+        assert sess.post.call_count == 2
+
+    def test_sdxl_models_are_retired(self):
+        import services.providers.cloudflare_ai as mod
+
+        paths = [model[0] for model in mod._CF_MODELS + mod._CF_HQ_MODELS]
+        assert not [path for path in paths if "stable-diffusion" in path]
+        assert all(path.startswith("@cf/black-forest-labs/") for path in paths)
+
+    def test_form_fields_serialize_as_plain_multipart_fields(self):
+        import requests as http
+
+        _data, sess = self._run([self._ok()])
+        call = sess.post.call_args
+        prepared = http.Request("POST", call.args[0], files=call.kwargs["files"]).prepare()
+        assert prepared.headers["Content-Type"].startswith("multipart/form-data; boundary=")
+        body = prepared.body
+        # 与官方 curl --form 一致：字段不带 filename，也不夹带 JSON 头
+        assert b'name="prompt"' in body and b'name="width"' in body and b'name="seed"' in body
+        assert b"filename=" not in body
+        assert b"application/json" not in body
+
+
 # ── Provider 注册表测试 ─────────────────────────────────────────────────────
 
 

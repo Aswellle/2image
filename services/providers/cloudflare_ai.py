@@ -1,11 +1,18 @@
 """
 services/providers/cloudflare_ai.py — Cloudflare Workers AI 接口
 ──────────────────────────────────────────────────────────────────
-Cloudflare Workers AI 是 Cloudflare 提供的免费 AI 推理服务。
-  · 免费额度：每天 10,000 neurons（所有模型共享，UTC 0 点重置；
-    不同模型每张图扣减差异很大，FLUX.1-schnell 最省）
+Cloudflare Workers AI 是 Cloudflare 托管的推理服务。
+  · 免费额度：每天 10,000 neurons（所有模型共享，UTC 0 点重置）；
+    付费档超出部分 $0.011 / 1,000 neurons
   · 无需信用卡，注册 Cloudflare 账号即可
-  · 支持模型：FLUX.1-schnell（12B，最高质量）、SDXL-base、SDXL-Lightning
+  · 现役文生图模型（2026-12-26 按官方模型页、changelog 与价格页核对）：
+      FLUX.2 [klein] 4B  蒸馏 4 步；每 MP 约 104 neurons，不足 1 MP 按 1 MP 计
+      FLUX.2 [klein] 9B  首 MP 约 1,364 neurons，其后每 MP 约 182
+      FLUX.2 [dev]       32B 旗舰；每 512×512 输出 tile 每步 37.5 neurons，
+                         1024² 跑 25 步约 3,750
+      FLUX.1-schnell     输入 schema 只有 prompt / steps，不接受尺寸与 seed
+    SDXL-base / SDXL-Lightning / DreamShaper 已于 2026-11-20 下线（HTTP 410，
+    error 5028），官方指定的替代是 FLUX.2 [klein] 9B
   · 注册地址：https://dash.cloudflare.com
   · 文档：https://developers.cloudflare.com/workers-ai/models/
 
@@ -15,7 +22,11 @@ Cloudflare Workers AI 是 Cloudflare 提供的免费 AI 推理服务。
   获取 Token：https://dash.cloudflare.com/profile/api-tokens
     → Create Token → 选择 "Workers AI (Read)" 模板
 
-API 响应：直接返回 base64 编码的图片数据（无需二次下载）
+请求格式（官方 changelog 的 REST 示例）：
+  · FLUX.2 系走 multipart 表单，即使只有提示词；Klein 的步数固定为 4，
+    接口不接受 steps；宽高范围 256–1920，支持 seed
+  · FLUX.1-schnell 走 JSON，只带 prompt 与 steps（≤ 8）
+API 响应：{"result": {"image": "<base64>"}, "success": true}
 """
 
 import base64
@@ -28,7 +39,7 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import (
-    fit_size,
+    fit_area,
     get_session as _get_session,
     safe_error_text as _safe_error_text,
     read_bounded as _read_bounded,
@@ -45,27 +56,48 @@ PROVIDER_INFO = {
 
 
 _API_BASE = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
-_TIMEOUT = 60
+_TIMEOUT = 120  # FLUX.2-dev 是全目录里最慢的模型，官方提示会明显慢于其他模型
 
-# 模型列表（按质量排序）
-# FLUX.2-dev：2026-01 上线 Workers AI（BFL 合作），32B 开源旗舰
-# FLUX.1-schnell：12B 参数，速度快，约 2-5s
-# SDXL-base：质量好，生成速度稳定
-# SDXL-Lightning：最快，4步蒸馏，质量稍次
+# FLUX.2 系表单的宽高范围（官方 changelog）
+_FORM_MIN_SIDE = 256
+_FORM_MAX_SIDE = 1920
+# 计费最低档：1 MP = 1024×1024。Klein 不足 1 MP 也按 1 MP 计，FLUX.2-dev 按
+# 512 的 tile 数乘步数计——面积封顶在这，放大尺寸只会多扣免费额度
+_FORM_AREA_SIDE = 1024
+
+_CF_KLEIN_4B = "@cf/black-forest-labs/flux-2-klein-4b"
+_CF_KLEIN_9B = "@cf/black-forest-labs/flux-2-klein-9b"
+_CF_FLUX_2_DEV = "@cf/black-forest-labs/flux-2-dev"
+_CF_FLUX_1_SCHNELL = "@cf/black-forest-labs/flux-1-schnell"
+
+# (model_path, multipart, extra_fields)
+#   multipart=True：FLUX.2 系走表单，带 width / height / seed
+#   extra_fields：随请求一并下发的可选字段
+#
+# ── 标准模式：FLUX.2 Klein 4B（蒸馏 4 步，每 MP 约 104 neurons），FLUX.1-schnell 收尾 ──
 _CF_MODELS = [
-    # (model_path,                                              steps, guidance, max_sz)
-    ("@cf/black-forest-labs/flux-1-schnell", 8, 0.0, 1024),
-    ("@cf/stabilityai/stable-diffusion-xl-base-1.0", 20, 7.5, 1024),
-    ("@cf/bytedance/stable-diffusion-xl-lightning", 4, 0.0, 1024),
+    (_CF_KLEIN_4B, True, {}),
+    (_CF_FLUX_1_SCHNELL, False, {"steps": 8}),
 ]
 
-# HQ 模式：优先 FLUX.2-dev（REST 示例参数 prompt/steps/guidance），
-# 跳过 Lightning；参数不符时 provider 已有 400/422 换模型兜底
+# ── 高质量模式：Klein 9B → FLUX.2-dev（32B 旗舰，慢且吃额度）→ Klein 4B ──
+# Klein 9B 是官方为下线的 SDXL 指定的替代；每 MP 的额度消耗只有
+# FLUX.2-dev 的三分之一左右，排在前面
 _CF_HQ_MODELS = [
-    ("@cf/black-forest-labs/flux-2-dev", 8, 3.5, 1024),
-    ("@cf/black-forest-labs/flux-1-schnell", 8, 0.0, 1024),
-    ("@cf/stabilityai/stable-diffusion-xl-base-1.0", 30, 8.0, 1024),
+    (_CF_KLEIN_9B, True, {}),
+    (_CF_FLUX_2_DEV, True, {"steps": 25}),  # 官方示例步数
+    (_CF_KLEIN_4B, True, {}),
 ]
+
+
+def _form_size(w: int, h: int) -> tuple[int, int]:
+    """请求尺寸 → FLUX.2 系表单的 width / height。"""
+    sw, sh = fit_area(w, h, _FORM_AREA_SIDE, 16, _FORM_MIN_SIDE)
+    long_, short = max(sw, sh), min(sw, sh)
+    if long_ > _FORM_MAX_SIDE:
+        short = max(_FORM_MIN_SIDE, int(short * _FORM_MAX_SIDE / long_ / 16 + 0.5) * 16)
+        long_ = _FORM_MAX_SIDE
+    return (long_, short) if sw >= sh else (short, long_)
 
 
 def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -85,33 +117,36 @@ def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
     mode_tag = "HQ变体" if hq_mode else "标准"
     log(f"► Cloudflare Workers AI（免费 10K neurons/天）[{mode_tag}]…")
 
-    headers = {
-        "Authorization": f"Bearer {api_token}",
-        "Content-Type": "application/json",
-    }
+    auth = {"Authorization": f"Bearer {api_token}"}
+    form_seed = str(seed % 2_147_483_647)
 
     last_error: Exception | None = None
-    for model_path, steps, guidance, max_sz in model_list:
+    for model_path, multipart, extra in model_list:
         last_error = None  # 只保留最后一个模型的失败原因
-        # 等比缩放：分别钳制两边会把 1920×1080 压成 1024×1024 方图
-        sw, sh = fit_size(w, h, max_sz, 64, 256)
         model_short = model_path.split("/")[-1]
-        log(f"  模型: {model_short}  {sw}×{sh}  steps={steps}")
+
+        if multipart:
+            # FLUX.2 系：multipart 表单，Content-Type 由 requests 填 boundary
+            sw, sh = _form_size(w, h)
+            log(f"  模型: {model_short}  {sw}×{sh}")
+            form = {
+                "prompt": (None, prompt),
+                "width": (None, str(sw)),
+                "height": (None, str(sh)),
+                "seed": (None, form_seed),
+            }
+            for field, value in extra.items():
+                form[field] = (None, str(value))
+            request: dict = {"headers": dict(auth), "files": form}
+        else:
+            # FLUX.1-schnell：schema 只有 prompt / steps（additionalProperties=false）
+            log(f"  模型: {model_short}  固定尺寸（接口不接受宽高与 seed）")
+            payload = {"prompt": prompt, **extra}
+            request = {"headers": {"Content-Type": "application/json", **auth}, "json": payload}
 
         url = _API_BASE.format(account_id=account_id, model=model_path)
-        payload = {
-            "prompt": prompt,
-            "width": sw,
-            "height": sh,
-            "seed": seed % 2_147_483_647,
-        }
-        # FLUX.1-schnell 用 steps（1-8），SDXL 系用 num_steps —— 避免 FLUX 步数参数被忽略
-        payload["steps" if "flux" in model_path else "num_steps"] = steps
-        if guidance > 0:
-            payload["guidance"] = guidance
-
         try:
-            resp = _get_session().post(url, headers=headers, json=payload, timeout=_TIMEOUT)
+            resp = _get_session().post(url, timeout=_TIMEOUT, **request)
         except requests.exceptions.ConnectionError as e:
             log(f"    网络错误: {e}，换模型…")
             continue
@@ -135,6 +170,10 @@ def try_cloudflare_ai(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Ca
                 "免费额度每天 00:00 UTC 重置；用量见 https://dash.cloudflare.com"
             )
             _wait(5, cfg)
+            continue
+        if resp.status_code == 410:
+            # 官方弃用的模型自下线日起返回 410（error 5028）
+            log("    410 模型已下线，换模型…")
             continue
         if resp.status_code in (400, 422):
             try:

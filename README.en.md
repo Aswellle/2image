@@ -127,7 +127,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 | **Google Gemini** | Nano Banana family (Nano Banana 3 by default; 2.1 / 2 / 2 Lite / Pro switchable) | No free tier for image models in the official API: billing required, pay per image | ✅ Free registration |
 | **Tongyi Wanxiang (DashScope)** | wan2.6-t2i (default, sync protocol) · wan2.5-t2i (legacy async) | Free tier for new Alibaba Cloud users | ✅ Free registration |
 | **Bria AI Fibo** | Fibo | 100 free calls on signup | ✅ Free registration |
-| **Cloudflare Workers AI** | FLUX.1-schnell · FLUX.2-dev (HQ mode) · SDXL | 10k Neurons/day (~10–20 high-res images) | ✅ Free registration |
+| **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell; HQ mode: FLUX.2 [klein] 9B / FLUX.2 [dev] | 10k Neurons/day (~95 1024² images on Klein 4B) | ✅ Free registration |
 | **HuggingFace** | Stable Diffusion 3 Medium | Free inference API | ✅ Free registration |
 | **StableHorde** | DreamShaper XL · Stable Diffusion | Anonymous available | ❌ Optional registration |
 | **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | Paid plans only — no free tier or trial | ✅ Free registration |

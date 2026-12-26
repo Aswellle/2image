@@ -588,6 +588,26 @@ def fit_size(w: int, h: int, max_side: int, step: int, min_side: int) -> tuple[i
     return snap(w), snap(h)
 
 
+def fit_area(w: int, h: int, max_area_side: int, step: int = 16, min_side: int = 16) -> tuple[int, int]:
+    """把请求尺寸等比缩进 ``max_area_side``² 的像素面积上限，边长对齐到 ``step``。
+
+    有些接口按像素面积（或 512 的 tile 数）限制与计费，只卡长边会让
+    1280×1280 这类方图超限。缩放后取整可能略微超出上限，从长边退档。
+    """
+    w, h = max(1, int(w)), max(1, int(h))
+    step = max(1, int(step))
+    min_side = max(step, int(min_side))
+    if w * h > max_area_side * max_area_side:
+        scale = (max_area_side * max_area_side / (w * h)) ** 0.5
+        w, h = int(w * scale + 0.5), int(h * scale + 0.5)
+    short, long_ = min(w, h), max(w, h)
+    short = max(min_side, int(short / step + 0.5) * step)
+    long_ = max(min_side, int(long_ / step + 0.5) * step)
+    while short * long_ > max_area_side * max_area_side and long_ > short:
+        long_ -= step
+    return (long_, short) if w >= h else (short, long_)
+
+
 def nearest_aspect_ratio(w: int, h: int, allowed: tuple[str, ...]) -> str:
     """从 ``"16:9"`` 这类 ``宽:高`` 枚举里取与请求比例最接近的一项。"""
     target = max(1, int(w)) / max(1, int(h))

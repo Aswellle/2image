@@ -126,7 +126,7 @@ python main.py
 | **Google Gemini** | Nano Banana 系列（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换） | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
 | **通义万相（DashScope）** | wan2.6-t2i（默认，同步协议）· wan2.5-t2i（旧异步协议） | 阿里云新用户免费额度 | ✅ 免费注册 |
 | **Bria AI Fibo** | Fibo | 注册送 100 次调用 | ✅ 免费注册 |
-| **Cloudflare Workers AI** | FLUX.1-schnell · FLUX.2-dev（高质量档）· SDXL | 1 万 Neurons/天（约 10–20 张高分辨率图） | ✅ 免费注册 |
+| **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell；高质量档 FLUX.2 [klein] 9B / FLUX.2 [dev] | 1 万 Neurons/天（Klein 4B 约 95 张 1024² 图） | ✅ 免费注册 |
 | **HuggingFace** | Stable Diffusion 3 Medium | 免费推理 API | ✅ 免费注册 |
 | **StableHorde** | DreamShaper XL · Stable Diffusion | 匿名可用 | ❌ 可选注册 |
 | **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | 仅付费订阅，无免费层与试用 | ✅ 免费注册 |

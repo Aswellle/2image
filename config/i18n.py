@@ -3241,18 +3241,18 @@ STRINGS = {
         "en": "Cloudflare Workers AI",
     },
     "wz_cf_tag": {
-        "zh-CN": "🆓 免费 10,000 neurons/天 · FLUX.1-schnell · SDXL · 全球 CDN 加速",
-        "en": "🆓 10,000 neurons/day free · FLUX.1-schnell · SDXL · global CDN",
+        "zh-CN": "🆓 免费 10,000 neurons/天 · FLUX.2 Klein · FLUX.1-schnell · 全球 CDN 加速",
+        "en": "🆓 10,000 neurons/day free · FLUX.2 Klein · FLUX.1-schnell · global CDN",
     },
     "wz_cf_info1": {
-        "zh-CN": "• Cloudflare 全球节点加速，FLUX.1-schnell + SDXL 高质量模型",
-        "en": "• Accelerated by Cloudflare's global network; FLUX.1-schnell + SDXL models",
+        "zh-CN": "• Cloudflare 全球节点加速；标准档用 FLUX.2 [klein] 4B，高质量档先走 FLUX.2 [klein] 9B，再退到 FLUX.2 [dev]",
+        "en": "• Accelerated by Cloudflare's global network; FLUX.2 [klein] 4B by default, HQ mode starts with FLUX.2 [klein] 9B and falls back to FLUX.2 [dev]",
     },
     "wz_cf_info2": {
         # 额度按 neurons 计量、所有模型共享；每张图扣多少因模型而异，
-        # 写死张数会误导，这里只说明计量方式与重置时间
-        "zh-CN": "• 每天 10,000 neurons 免费额度（所有模型共享，UTC 0 点重置）；不同模型每张图扣减差异很大，FLUX.1-schnell 最省",
-        "en": "• 10,000 free neurons/day shared by all models (resets at 00:00 UTC); the cost per image varies widely by model — FLUX.1-schnell is the most economical",
+        # 数字取自官方价格页（每 MP / 每 tile·步）
+        "zh-CN": "• 每天 10,000 neurons 免费额度（所有模型共享，UTC 0 点重置）；按官方价格页，每张 1024² 图约扣：Klein 4B 104 · Klein 9B 1,364 · FLUX.2-dev 3,750（25 步）",
+        "en": "• 10,000 free neurons/day shared by all models (resets at 00:00 UTC); per the official pricing page, each 1024² image costs about: Klein 4B 104 · Klein 9B 1,364 · FLUX.2-dev 3,750 (25 steps)",
     },
     "wz_cf_info3": {
         "zh-CN": "• 需要：① Cloudflare Account ID  ② API Token（Workers AI Read 权限）",

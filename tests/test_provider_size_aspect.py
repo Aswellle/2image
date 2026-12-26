@@ -223,7 +223,6 @@ def _dims_from_payload(kind, body):
     ("module_name", "fn_name", "cfg", "kind"),
     [
         ("siliconflow", "try_siliconflow", {"sf_key": "sk"}, "siliconflow"),
-        ("cloudflare_ai", "try_cloudflare_ai", {"cf_account_id": "acc", "cf_api_token": "tok"}, "wh"),
         ("modelslab", "try_modelslab", {"modelslab_key": "mk"}, "wh"),
         ("segmind", "try_segmind", {"segmind_key": "sg"}, "img_wh"),
         ("huggingface", "try_hf_inference", {"hf_token": "hf"}, "params"),
@@ -234,9 +233,7 @@ def test_clamping_providers_keep_landscape_ratio(module_name, fn_name, cfg, kind
 
     mod = importlib.import_module(f"services.providers.{module_name}")
     sess = FakeSession()
-    if module_name == "cloudflare_ai":
-        sess.enqueue(FakeResponse(status_code=200, content=PNG_BYTES, headers={"Content-Type": "image/png"}))
-    elif module_name == "huggingface":
+    if module_name == "huggingface":
         sess.enqueue(FakeResponse(status_code=200, content=PNG_BYTES, headers={"Content-Type": "image/png"}))
     elif module_name == "segmind":
         sess.enqueue(
