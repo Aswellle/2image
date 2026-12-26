@@ -1,19 +1,17 @@
 """
-services/providers/recraft.py — Recraft v3 / v4.1
-设计/插画/品牌VI首选，OpenAI 兼容接口，支持写实/插画/矢量多风格。
+services/providers/recraft.py — Recraft V4.1 / V4.1 Flash V2 / V3
+设计/插画/品牌VI首选，OpenAI 兼容接口。
 API: POST https://external.api.recraft.ai/v1/images/generations
 Key: Header  Authorization: Bearer <key>
 
-风格(recraft_style)可选值：
-  realistic_image      — 写实摄影（默认，适合商业图）
-  digital_illustration — 数字插画（适合小红书/封面）
-  vector_illustration  — 矢量插画（适合品牌/图标）
-
-UPGRADE 2026-11：官方 API 默认 model 即 recraftv4_1（V4.1 于
-2026-02-17 GA、05-14 迭代；文档示例与「不传 model 时的默认值」均为
-recraftv4_1），默认随之切换；v3 未弃用，cfg["recraft_model"] 可切回
-recraftv3。注意 inpainting/outpainting/replace-background 等操作官方
-仍要求 v3——本 provider 只做文生图，不受影响。
+2026-12-26 对照 Recraft 官方 API 文档（模型总览 / 端点 / 尺寸附录）：
+  · 官方默认模型是 recraftv4_1（$0.035/张）；recraftv4_1_flash_v2 为 2026-11
+    发布的极速廉价款（$0.007/张，仅光栅、无风格）；recraftv3 为上一代，仍可用
+  · V4.1 不支持按名指定的 curated style、negative_prompt 与 text_layout，
+    这些只属于 V2 / V3——给 V4.1 带 style 属于越界参数
+  · size 用 "宽:高" 比例格式对所有模型通用（官方推荐）；精确 "WxH" 必须取自
+    各模型自己的尺寸表，V3 表里的值对 V4.1 会被直接拒绝
+  · random_seed 所有模型通用
 """
 
 import base64
@@ -23,7 +21,7 @@ from typing import Callable, Tuple
 
 import requests
 
-from config.model_catalog import RECRAFT_DEFAULT
+from config.model_catalog import RECRAFT_DEFAULT, RECRAFT_MODELS, RECRAFT_V3
 from services.generation.errors import (
     ProviderAuthError,
     ProviderConfigError,
@@ -35,6 +33,7 @@ from services.generation.errors import (
 from services.providers._net import (
     get_session as _get_session,
     mark_billed,
+    nearest_aspect_ratio,
 )
 from services.providers._net import (
     safe_error_text as _safe_error_text,
@@ -45,7 +44,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "recraft",
-    "name": "Recraft v3/v4 (设计/插画)",
+    "name": "Recraft V4.1 (设计/插画)",
     "category": "commercial",
     "config_key": "recraft_key",
 }
@@ -55,21 +54,15 @@ _LOCK = threading.Lock()
 _LAST_DONE = [0.0]
 _MIN_INTV = 2.0
 
-# 支持的输出尺寸（选最接近的）
-_SIZES = [
-    ((1024, 1024), "1024x1024"),
-    ((1365, 1024), "1365x1024"),
-    ((1024, 1365), "1024x1365"),
-    ((1536, 1024), "1536x1024"),
-    ((1024, 1536), "1024x1536"),
-    ((1820, 1024), "1820x1024"),
-    ((1024, 1820), "1024x1820"),
-]
+# 官方尺寸附录列出的 14 个宽高比（w:h 对所有模型通用，各模型按自己的像素表出图）
+_RATIOS = ("1:1", "2:1", "1:2", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "6:10", "14:10", "10:14", "16:9", "9:16")
+
+# curated style 只属于 V2 / V3；V4.1 与 Flash V2 不接受
+_CURATED_STYLES = ("realistic_image", "digital_illustration", "vector_illustration")
 
 
 def _best_size(w: int, h: int) -> str:
-    r = w / max(h, 1)
-    return min(_SIZES, key=lambda x: abs(x[0][0] / x[0][1] - r))[1]
+    return nearest_aspect_ratio(w, h, _RATIOS)
 
 
 def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -77,13 +70,31 @@ def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
     if not key:
         raise ProviderConfigError("需要 Recraft API Key！注册：https://www.recraft.ai/")
 
+    model = cfg.get("recraft_model", "").strip()
+    if model not in RECRAFT_MODELS:
+        # 下拉为只读，目录外值与空值都归一化到目录默认
+        if model:
+            log(f"[Recraft] 模型 {model!r} 不在目录，已归一化到默认 {RECRAFT_DEFAULT}")
+        model = RECRAFT_DEFAULT
     size = _best_size(w, h)
-    style = cfg.get("recraft_style", "realistic_image")
-    if style not in {"realistic_image", "digital_illustration", "vector_illustration"}:
-        log(f"[Recraft] 未知风格 {style!r}，回落 realistic_image")
-        style = "realistic_image"
-    model = cfg.get("recraft_model", "").strip() or RECRAFT_DEFAULT
-    log(f"► Recraft {model}  尺寸={size}  风格={style}")
+    body = {
+        "prompt": prompt,
+        "n": 1,
+        "size": size,
+        "model": model,
+        "random_seed": seed % 2_147_483_647,
+    }
+    used = f"Recraft/{model}"
+    if model == RECRAFT_V3:
+        style = cfg.get("recraft_style", "realistic_image")
+        if style not in _CURATED_STYLES:
+            log(f"[Recraft] 未知风格 {style!r}，回落 realistic_image")
+            style = "realistic_image"
+        body["style"] = style
+        used = f"Recraft/{model}-{style}"
+        log(f"► Recraft {model}  比例={size}  风格={style}")
+    else:
+        log(f"► Recraft {model}  比例={size}")
 
     with _LOCK:
         gap = time.time() - _LAST_DONE[0]
@@ -98,13 +109,7 @@ def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
                     "Authorization": f"Bearer {key}",
                     "Content-Type": "application/json",
                 },
-                json={
-                    "prompt": prompt,
-                    "style": style,
-                    "n": 1,
-                    "size": size,
-                    "model": model,
-                },
+                json=body,
                 timeout=120,
             )
         except requests.exceptions.ConnectionError as e:
@@ -131,7 +136,7 @@ def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
     if img_url:
         image_bytes = _safe_get_image(img_url, timeout=60)
         log(f"  ✓ Recraft {model} 成功（URL）{len(image_bytes) // 1024}KB")
-        return image_bytes, f"Recraft/{model}-{style}"
+        return image_bytes, used
 
     b64 = data[0].get("b64_json", "")
     if b64:
@@ -140,6 +145,6 @@ def try_recraft(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable
         except (ValueError, TypeError) as exc:
             raise ProviderInvalidResponseError(f"Recraft base64 解码失败: {exc}") from exc
         log(f"  ✓ Recraft {model} 成功（base64）{len(img) // 1024}KB")
-        return img, f"Recraft/{model}-{style}"
+        return img, used
 
     raise ProviderInvalidResponseError("Recraft 响应中无图片数据")

@@ -2376,12 +2376,12 @@ STRINGS = {
         "en": "Design / illustration / vector styles  |  Brand VI  |  Pay-per-use",
     },
     "wizard_paid_recraft_info_1": {
-        "zh-CN": "• 模型：recraftv4_1（默认）/ recraftv3（旧版，支持局部编辑操作）",
-        "en": "• Models: recraftv4_1 (default) / recraftv3 (legacy, supports local editing)",
+        "zh-CN": "• 模型：recraftv4_1（默认，$0.035/张）/ recraftv4_1_flash_v2（极速低价，$0.007/张）/ recraftv3（旧版）",
+        "en": "• Models: recraftv4_1 (default, $0.035/img) / recraftv4_1_flash_v2 (fast and cheap, $0.007/img) / recraftv3 (legacy)",
     },
     "wizard_paid_recraft_info_2": {
-        "zh-CN": "• 风格：写实摄影 / 数字插画 / 矢量插画，按用途一键切换",
-        "en": "• Styles: realistic / digital illustration / vector illustration",
+        "zh-CN": "• 风格下拉仅对 V3 生效：V4.1 与 Flash V2 不接受按名指定的风格（V4.1 改用自定义 style_id）",
+        "en": "• The style dropdown only applies to V3: V4.1 and Flash V2 take no named styles (V4.1 uses a custom style_id)",
     },
     "wizard_paid_recraft_info_3": {
         "zh-CN": "• 已在智能路由「设计/插画」场景中作为首选接口",
@@ -2392,8 +2392,8 @@ STRINGS = {
         "en": "Recraft API Key:",
     },
     "wizard_paid_recraft_style_label": {
-        "zh-CN": "风格:",
-        "en": "Style:",
+        "zh-CN": "风格(仅V3):",
+        "en": "Style (V3 only):",
     },
     "wizard_paid_recraft_register_btn": {
         "zh-CN": "🌐 注册 Recraft",

@@ -231,16 +231,21 @@ DASHSCOPE_NAMES: dict[str, str] = {
 }
 
 # ── Recraft（provider: services/providers/recraft.py）────────────────────────
-# 官方 API 默认即 recraftv4_1（V4.1 2026-02-17 GA、05-14 迭代）；
-# v3 未弃用，但 inpainting/outpainting/replace-background 等编辑操作
-# 仍要求 v3（本 provider 仅文生图，不受影响）。
+# 2026-12-26 对照 Recraft 官方 API 文档（模型总览 / 端点 / 尺寸附录）：
+#   · 官方默认模型是 recraftv4_1（$0.035/张），继续作为默认
+#   · recraftv4_1_flash_v2 为 2026-11 发布的极速廉价款（$0.007/张，仅光栅、
+#     无风格），取代同年的 V4.1 Flash
+#   · recraftv3 为上一代（官方标 previous generation）：curated style、
+#     negative prompt 与 inpainting/outpainting 等编辑操作仍只在 v3 上提供
 RECRAFT_V41 = "recraftv4_1"
+RECRAFT_V41_FLASH_V2 = "recraftv4_1_flash_v2"
 RECRAFT_V3 = "recraftv3"
 
-RECRAFT_MODELS = [RECRAFT_V41, RECRAFT_V3]
+RECRAFT_MODELS = [RECRAFT_V41, RECRAFT_V41_FLASH_V2, RECRAFT_V3]
 RECRAFT_DEFAULT = RECRAFT_V41
 
 RECRAFT_IMAGE_NAMES: dict[str, str] = {
     RECRAFT_V41: "Recraft V4.1 (推荐)",
-    RECRAFT_V3: "Recraft V3 (旧版)",
+    RECRAFT_V41_FLASH_V2: "Recraft V4.1 Flash V2 (极速·低价)",
+    RECRAFT_V3: "Recraft V3 (旧版·支持风格)",
 }

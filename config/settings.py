@@ -116,8 +116,8 @@ DEFAULT_CONFIG: dict = {
     "ideogram_key": "",  # Ideogram 4.6（文字入图首选）
     "fal_key": "",  # fal.ai FLUX 3.1 / FLUX.2 Pro
     "fal_model": FAL_IMAGE_DEFAULT,  # 可选值见 config.model_catalog
-    "recraft_key": "",  # Recraft v3（设计/插画/品牌VI）
-    "recraft_style": "realistic_image",  # realistic_image | digital_illustration | vector_illustration
+    "recraft_key": "",  # Recraft V4.1（设计/插画/品牌VI）
+    "recraft_style": "realistic_image",  # 仅 recraftv3 生效：realistic_image | digital_illustration | vector_illustration
     "recraft_model": RECRAFT_DEFAULT,  # 可选值见 config.model_catalog（Recraft）
     # ── 新增接口（v7：GPT-Image / Nano Banana / 国内外新增供应商）──
     # ── 新增接口（v8：火山豆包）──────────────────────────────────

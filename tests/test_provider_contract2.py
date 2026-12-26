@@ -166,6 +166,50 @@ class TestFalFlux:
             mod.try_fal_flux("cat", 1024, 1024, 1, {}, lambda s: None)
 
 
+# ── Recraft V4.1（比例尺寸 + 仅 V3 带 curated style）────────────
+
+
+class TestRecraftV41:
+    MOD = "services.providers.recraft"
+    CFG = {"recraft_key": "rk-test", "recraft_style": "realistic_image"}
+
+    def _body(self, cfg, w=1920, h=1080, seed=5):
+        import services.providers.recraft as mod
+
+        sess = MagicMock()
+        sess.post.return_value = _resp(200, {"data": [{"url": "https://cdn.example.com/r.png"}]})
+        with (
+            patch(f"{self.MOD}._get_session", return_value=sess),
+            patch.object(mod.time, "sleep"),
+            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
+        ):
+            out = mod.try_recraft("cat", w, h, seed, cfg, lambda s: None)
+        return sess.post.call_args.kwargs["json"], out
+
+    def test_default_v41_sends_ratio_size_and_no_curated_style(self):
+        """官方：V4.1 不接受按名指定的 style；size 用 w:h 比例格式。"""
+        body, (data, used) = self._body(self.CFG)
+        assert data == PNG_BYTES and used == "Recraft/recraftv4_1"
+        assert body["model"] == "recraftv4_1" and body["size"] == "16:9"
+        assert body["random_seed"] == 5 and body["n"] == 1
+        assert "style" not in body
+
+    def test_flash_v2_is_offered_without_style(self):
+        body, (_, used) = self._body({**self.CFG, "recraft_model": "recraftv4_1_flash_v2"}, 720, 1280)
+        assert body["model"] == "recraftv4_1_flash_v2" and body["size"] == "9:16"
+        assert "style" not in body and used == "Recraft/recraftv4_1_flash_v2"
+
+    def test_v3_keeps_curated_style(self):
+        cfg = {**self.CFG, "recraft_model": "recraftv3", "recraft_style": "digital_illustration"}
+        body, (_, used) = self._body(cfg, 768, 1024)
+        assert body["style"] == "digital_illustration" and body["size"] == "3:4"
+        assert used == "Recraft/recraftv3-digital_illustration"
+
+    def test_stale_model_normalized(self):
+        body, (_, used) = self._body({**self.CFG, "recraft_model": "recraftv4"})
+        assert body["model"] == "recraftv4_1" and used == "Recraft/recraftv4_1"
+
+
 # ── Ideogram 4.6（v2 端点：quality + 精确尺寸）────────────────
 
 

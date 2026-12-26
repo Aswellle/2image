@@ -204,7 +204,7 @@ COMMERCIAL_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "recraft": ProviderManifest(
         id="recraft",
-        name="Recraft v3/v4 (设计/插画)",
+        name="Recraft V4.1 (设计/插画)",
         category="commercial",
         config_key="recraft_key",
         description="Recraft 设计/插画",
