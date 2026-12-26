@@ -3,15 +3,19 @@ services/providers/bfl_flux.py — Black Forest Labs 官方 FLUX API（文生图
 提交: POST https://api.bfl.ai/v1/{model}
 认证: Header x-key: <key>
 响应: 提交返回 {id, polling_url}；轮询 polling_url 直到 status=="Ready"，
-      图片地址在 result.sample（签名 URL，仅 10 分钟有效，需尽快下载）
+      图片地址在 result.sample（签名 URL，10 分钟到 1 小时有效，需尽快下载）
 
-FLUX.2 时代（2026-11 对照 docs.bfl.ml 核实）：
-  · /v1/flux-2-pro 为官方推荐默认端点，同一端点承担生成与编辑——
-    编辑即带 input_image（最多 8 张，base64 或 URL）
-  · 文生图模型由 cfg["bfl_model"] 从目录选择（flux-2-pro 默认，
-    可选 flux-2-pro-preview / flux-2-max / flux-2-flex / flux-pro-1.1）
-  · 图生图：配置为 FLUX.2 家族时直接带参考图编辑；配置为不支持
-    编辑输入的 flux-pro-1.1 时自动改走 flux-2-pro（官方编辑推荐端点）
+模型与请求体（2026-12-26 对照 BFL 官方 OpenAPI、文档与发行说明）：
+  · 文生图模型由 cfg["bfl_model"] 从目录选择（flux-3.1-image 默认；可选
+    FLUX 3 / 3 Image Klein、FLUX.2 pro / pro-preview / max / flex、flux-pro-1.1）
+  · FLUX 3 / 3.1 的 schema 为 additionalProperties=false 且没有 seed；
+    参考图放 images（最多 10 张，URL 或 base64），编辑时把 aspect_ratio /
+    resolution 指向首图即保持输入尺寸、未改动区域自动保留；FLUX 3 不接受
+    output_format
+  · FLUX.2 家族接受 seed，同一端点承担生成与编辑——编辑带 input_image
+    （最多 8 张）；1.1 Pro 不接受编辑输入
+  · 图生图：FLUX 3 系与 FLUX.2 [pro] 原样使用所选模型；其余 FLUX.2 与
+    1.1 Pro 自动改走官方推荐的 FLUX.2 [pro] 编辑端点
 """
 
 import base64
@@ -21,7 +25,14 @@ from typing import Callable, Tuple
 
 import requests
 
-from config.model_catalog import BFL_FLUX2_PRO, BFL_TXT2IMG_DEFAULT, BFL_TXT2IMG_MODELS
+from config.model_catalog import (
+    BFL_FLUX2_PRO,
+    BFL_FLUX3,
+    BFL_FLUX31,
+    BFL_FLUX3_KLEIN,
+    BFL_TXT2IMG_DEFAULT,
+    BFL_TXT2IMG_MODELS,
+)
 from services.generation.errors import (
     ProviderAuthError,
     ProviderConfigError,
@@ -62,6 +73,24 @@ _TIMEOUT = 30
 _MAX_POLL = 60
 _POLL_INTERVAL = 2.0
 
+# 各模型的请求体差异（BFL 官方 OpenAPI，2026-12-26 核对）
+#   seed：是否接受 seed——FLUX 3 / 3.1 为 additionalProperties=false 且无此字段
+#   edit_field：图生图参考图字段，FLUX 3 系为 images（列表），FLUX.2 为 input_image
+#   output_format：是否接受 output_format（FLUX 3 不接受）
+#   match：编辑时让输出跟随首图的 (aspect_ratio, resolution)；None = 改传宽高。
+#     FLUX 3 的 aspect_ratio 没有 match_first_image，留空取 auto（同样跟随首图）
+_FLUX3_RULES: dict[str, dict] = {
+    BFL_FLUX31: {
+        "seed": False,
+        "edit_field": "images",
+        "output_format": True,
+        "match": ("match_first_image", "match_first_image"),
+    },
+    BFL_FLUX3: {"seed": False, "edit_field": "images", "output_format": False, "match": (None, "match_input")},
+    BFL_FLUX3_KLEIN: {"seed": True, "edit_field": "images", "output_format": True, "match": None},
+}
+_FLUX2_RULE = {"seed": True, "edit_field": "input_image", "output_format": True, "match": None}
+
 
 def _clamp_dims(w: int, h: int) -> tuple[int, int]:
     """钳制到 BFL 接受的范围（≥256、32 的倍数，长边 ≤1440）。"""
@@ -85,29 +114,46 @@ def try_bfl_flux(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
             log(f"[BFL] 模型 {model!r} 不在目录，已归一化到默认 {BFL_TXT2IMG_DEFAULT}")
         model = BFL_TXT2IMG_DEFAULT
     cw, ch = _clamp_dims(w, h)
+    rule = _FLUX3_RULES.get(model, _FLUX2_RULE)
 
-    if ref_image is not None and model != BFL_FLUX2_PRO:
-        # 编辑输入（input_image）仅对 FLUX.2 [pro] 逐项验证过；1.1 Pro 不
-        # 接受编辑输入，2-max/2-flex/2-pro-preview 未验证——图生图一律
+    if ref_image is not None and model not in _FLUX3_RULES and model != BFL_FLUX2_PRO:
+        # 编辑输入仅对 FLUX 3 系与 FLUX.2 [pro] 逐项核对过官方 schema；1.1 Pro
+        # 不接受编辑输入，2-max/2-flex/2-pro-preview 未核对——图生图一律
         # 改走官方推荐的 FLUX.2 [pro] 编辑端点
         model = BFL_FLUX2_PRO
 
-    payload = {
-        "prompt": prompt,
-        "width": cw,
-        "height": ch,
-        "seed": seed % 2_147_483_647,
-        "output_format": "png",
-    }
+    payload: dict = {"prompt": prompt}
     if ref_image is not None:
         try:
             ref_bytes, _ = normalize_reference_image(ref_image)
         except ValueError as exc:
             raise ProviderConfigError(f"BFL 图生图参考图格式不支持：{exc}") from exc
-        payload["input_image"] = base64.b64encode(ref_bytes).decode("ascii")
-        log(f"► BFL {model}  图生图  {cw}×{ch}")
+        ref_b64 = base64.b64encode(ref_bytes).decode("ascii")
+        if rule["edit_field"] == "images":
+            payload["images"] = [ref_b64]
+        else:
+            payload["input_image"] = ref_b64
+        match = rule["match"]
+        if match:
+            # 官方编辑指南：两项都指向首图即保持输入尺寸，未改动区域自动保留
+            aspect_ratio, resolution = match
+            if aspect_ratio:
+                payload["aspect_ratio"] = aspect_ratio
+            payload["resolution"] = resolution
+            log(f"► BFL {model}  图生图（保持参考图尺寸）")
+        else:
+            payload["width"], payload["height"] = cw, ch
+            log(f"► BFL {model}  图生图  {cw}×{ch}")
     else:
+        payload["width"], payload["height"] = cw, ch
         log(f"► BFL {model}  文生图  {cw}×{ch}")
+    if rule["seed"]:
+        payload["seed"] = seed % 2_147_483_647
+    if rule["output_format"]:
+        payload["output_format"] = "png"
+    if model == BFL_FLUX3:
+        # 官方默认先联网检索再生成；普通创作提示词用不上，且明显更慢
+        payload["grounding"] = False
 
     with _LOCK:
         gap = time.time() - _LAST_DONE[0]

@@ -140,7 +140,7 @@ python main.py
 |---|---|---|
 | **💎 OpenAI GPT-Image** | gpt-image-2.6-sunburst 默认（2.5 / 2.6 Flare·Sunburst 可选），文生图与参考图编辑 | 按次计费 |
 | **💎 Nano Banana Pro** | Gemini 3 Pro Image，高画质文生图与图生图，复用 Gemini Key | 按量计费 |
-| **💎 Black Forest Labs FLUX** | 官方 FLUX.2 单端点文生图与图生图（flux-2-pro 默认） | 按量计费 |
+| **💎 Black Forest Labs FLUX** | 官方 FLUX 3.1 单端点文生图与图生图（flux-3.1-image 默认），可选 FLUX 3 / 3 Klein 与 FLUX.2 Pro / Max / Flex | 按量计费 |
 | **💎 Stability AI** | SD3.5-large / core，支持图生图与「变化强度」控制 | 按积分计费 |
 | **💎 Replicate FLUX** | black-forest-labs/flux-2-pro 官方托管 | 按次计费 |
 | **💎 xAI Grok Imagine** | grok-imagine-image-2.0，接入宽高比与分辨率控制 | 按次计费 |

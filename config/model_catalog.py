@@ -22,7 +22,8 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
   · Gemini API 模型页与 deprecations 页（2026-12-26：nano-banana-3 为最新
     旗舰，2.5-flash-image 2027-03-15 关停已移除）
   · 火山方舟模型表（Seedream 正式 ID 带日期快照，"-t2i" 后缀仅 3.0 时代有效）
-  · docs.bfl.ml 索引（FLUX.2 [pro] 为官方推荐默认，单端点生成+编辑）
+  · BFL 官方 OpenAPI 与发行说明（2026-12-26：FLUX 3.1 Image 为最新旗舰，
+    FLUX.1 系归入 Previous Generation，flux-1.0 端点已弃用）
   · docs.x.ai 模型页（grok-imagine-image-quality 已不在册）
   · 阿里云百炼文生图 API（wan2.6 走同步协议，wan2.5 及以下旧异步）
 
@@ -136,8 +137,17 @@ ARK_IMAGE_NAMES: dict[str, str] = {
 ARK_NATIVE_I2I_MODELS = {ARK_SEEDREAM_55_T2I, ARK_SEEDREAM_50_PRO, ARK_SEEDREAM_50_FLASH}
 
 # ── Black Forest Labs 文生图模型（provider: services/providers/bfl_flux.py）───
-# FLUX.2 [pro] 为官方推荐默认（/v1/flux-2-pro 单端点生成+编辑，
-# input_image×8）；flux-pro-1.1 为 FLUX 1.x legacy。
+# 2026-12-26 按 BFL 官方 OpenAPI、文档与发行说明核对：
+#   · FLUX 3.1 Image（2026-12-03 GA）为最新旗舰，/v1/flux-3.1-image 单端点
+#     承担生成与编辑（images 最多 10 张），设为默认
+#   · FLUX 3 Image（2026-10-01）与 FLUX 3 Image Klein 为上一代，继续收录
+#   · FLUX.2 [pro] 是官方推荐的编辑端点（input_image×8）；flux-2-pro 为
+#     固定快照，flux-2-pro-preview 为滚动预览端点
+#   · FLUX.1 系在官方文档归入 Previous Generation：flux-1.0 端点已弃用，
+#     flux-pro-1.1 未公布关停日期，保留为旧版
+BFL_FLUX31 = "flux-3.1-image"
+BFL_FLUX3 = "flux-3-image"
+BFL_FLUX3_KLEIN = "flux-3-image-klein"
 BFL_FLUX2_PRO = "flux-2-pro"
 BFL_FLUX2_PRO_PREVIEW = "flux-2-pro-preview"
 BFL_FLUX2_MAX = "flux-2-max"
@@ -145,16 +155,22 @@ BFL_FLUX2_FLEX = "flux-2-flex"
 BFL_FLUX_PRO_11 = "flux-pro-1.1"
 
 BFL_TXT2IMG_MODELS = [
+    BFL_FLUX31,
+    BFL_FLUX3,
+    BFL_FLUX3_KLEIN,
     BFL_FLUX2_PRO,
     BFL_FLUX2_PRO_PREVIEW,
     BFL_FLUX2_MAX,
     BFL_FLUX2_FLEX,
     BFL_FLUX_PRO_11,
 ]
-BFL_TXT2IMG_DEFAULT = BFL_FLUX2_PRO
+BFL_TXT2IMG_DEFAULT = BFL_FLUX31
 
 BFL_IMAGE_NAMES: dict[str, str] = {
-    BFL_FLUX2_PRO: "FLUX.2 Pro (推荐)",
+    BFL_FLUX31: "FLUX 3.1 Image (最新旗舰·推荐)",
+    BFL_FLUX3: "FLUX 3 Image",
+    BFL_FLUX3_KLEIN: "FLUX 3 Image Klein (蒸馏·快速)",
+    BFL_FLUX2_PRO: "FLUX.2 Pro",
     BFL_FLUX2_PRO_PREVIEW: "FLUX.2 Pro Preview",
     BFL_FLUX2_MAX: "FLUX.2 Max (最高画质)",
     BFL_FLUX2_FLEX: "FLUX.2 Flex (排版)",

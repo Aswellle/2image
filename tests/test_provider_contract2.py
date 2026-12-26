@@ -645,13 +645,47 @@ class TestBflFlux:
         return sess, out
 
     def test_default_model_and_payload(self):
+        """默认走 FLUX 3.1 Image：官方 schema 为 additionalProperties=false 且无 seed。"""
         sess, (data, used) = self._run(self.CFG)
-        assert data == PNG_BYTES and "flux-2-pro" in used
-        assert sess.post.call_args.args[0].endswith("/v1/flux-2-pro")
+        assert data == PNG_BYTES and "flux-3.1-image" in used
+        assert sess.post.call_args.args[0].endswith("/v1/flux-3.1-image")
         body = sess.post.call_args.kwargs["json"]
         assert body["prompt"] == "cat" and body["width"] % 32 == 0
         assert body["output_format"] == "png"
-        assert "input_image" not in body
+        assert "seed" not in body and "images" not in body and "input_image" not in body
+
+    def test_flux3_variants_follow_their_own_schemas(self):
+        """FLUX 3 不接受 output_format 且关掉联网检索；Klein 才接受 seed。"""
+        sess, _ = self._run({**self.CFG, "bfl_model": "flux-3-image"})
+        body = sess.post.call_args.kwargs["json"]
+        assert sess.post.call_args.args[0].endswith("/v1/flux-3-image")
+        assert "output_format" not in body and "seed" not in body and body["grounding"] is False
+        sess, _ = self._run({**self.CFG, "bfl_model": "flux-3-image-klein"})
+        body = sess.post.call_args.kwargs["json"]
+        assert body["seed"] == 9 and body["output_format"] == "png"
+
+    def test_flux2_pro_payload_keeps_seed(self):
+        sess, _ = self._run({**self.CFG, "bfl_model": "flux-2-pro"})
+        assert sess.post.call_args.args[0].endswith("/v1/flux-2-pro")
+        body = sess.post.call_args.kwargs["json"]
+        assert body["seed"] == 9 and body["output_format"] == "png"
+
+    def test_i2i_on_flux31_follows_the_first_image(self):
+        """官方编辑指南：参考图放 images，aspect_ratio / resolution 指向首图。"""
+        sess, _ = self._run({**self.CFG, "bfl_model": "flux-3.1-image", "_ref_image": PNG_BYTES})
+        assert sess.post.call_args.args[0].endswith("/v1/flux-3.1-image")
+        body = sess.post.call_args.kwargs["json"]
+        assert len(body["images"]) == 1 and "input_image" not in body
+        assert body["aspect_ratio"] == "match_first_image" and body["resolution"] == "match_first_image"
+        assert "width" not in body and "seed" not in body
+
+    def test_i2i_on_flux3_uses_match_input(self):
+        """FLUX 3 的 aspect_ratio 没有 match_first_image：留空取 auto，分辨率取 match_input。"""
+        sess, _ = self._run({**self.CFG, "bfl_model": "flux-3-image", "_ref_image": PNG_BYTES})
+        assert sess.post.call_args.args[0].endswith("/v1/flux-3-image")
+        body = sess.post.call_args.kwargs["json"]
+        assert body["resolution"] == "match_input"
+        assert "aspect_ratio" not in body and "width" not in body
 
     def test_i2i_forces_flux2_pro_for_unverified_models(self):
         """编辑输入仅对 2-pro 验证：1.1-pro / 2-max 配置下图生图一律走 2-pro。"""

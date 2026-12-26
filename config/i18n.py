@@ -2239,20 +2239,20 @@ STRINGS = {
         "en": "Black Forest Labs (FLUX Official)",
     },
     "wizard_paid_bfl_section_sub": {
-        "zh-CN": "FLUX.2 Pro / Max / Flex  |  最高写实质量  |  按量计费",
-        "en": "FLUX.2 Pro / Max / Flex  |  Best photorealism  |  Pay-as-you-go",
+        "zh-CN": "FLUX 3.1 / FLUX 3 / FLUX.2  |  最高写实质量  |  按量计费",
+        "en": "FLUX 3.1 / FLUX 3 / FLUX.2  |  Best photorealism  |  Pay-as-you-go",
     },
     "wizard_paid_bfl_info_1": {
-        "zh-CN": "• FLUX.2 Pro（默认）：官方推荐，最高 4MP，单端点生成+编辑",
-        "en": "• FLUX.2 Pro (default): official recommendation, up to 4MP, one endpoint for generate & edit",
+        "zh-CN": "• FLUX 3.1 Image（默认）：2026-12 最新旗舰，最高 4K，单端点生成+编辑",
+        "en": "• FLUX 3.1 Image (default): newest flagship (Dec 2026), up to 4K, one endpoint for generate & edit",
     },
     "wizard_paid_bfl_info_2": {
-        "zh-CN": "• FLUX.2 Max / Flex / Pro-Preview：最高画质 / 排版 / 抢先体验",
-        "en": "• FLUX.2 Max / Flex / Pro-Preview: best quality / typography / early access",
+        "zh-CN": "• 可选 FLUX 3 / 3 Klein、FLUX.2 Pro / Max / Flex / Pro-Preview、FLUX 1.1 Pro（旧版）",
+        "en": "• Optional: FLUX 3 / 3 Klein, FLUX.2 Pro / Max / Flex / Pro-Preview, FLUX 1.1 Pro (legacy)",
     },
     "wizard_paid_bfl_info_3": {
-        "zh-CN": "• 图生图：input_image 参考图编辑（图生图模式自动走 FLUX.2 Pro）",
-        "en": "• I2I: input_image reference editing (auto-routes to FLUX.2 Pro in I2I mode)",
+        "zh-CN": "• 图生图：FLUX 3.1 / 3 与 FLUX.2 Pro 用所选模型编辑并保持参考图尺寸，其余自动走 FLUX.2 Pro；FLUX 3 系不支持 seed",
+        "en": "• I2I: FLUX 3.1 / 3 and FLUX.2 Pro edit with the selected model and keep the reference size, others auto-route to FLUX.2 Pro; FLUX 3 models take no seed",
     },
     "wizard_paid_bfl_key_label": {
         "zh-CN": "BFL API Key:",
