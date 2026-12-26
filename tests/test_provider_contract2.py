@@ -166,6 +166,76 @@ class TestFalFlux:
             mod.try_fal_flux("cat", 1024, 1024, 1, {}, lambda s: None)
 
 
+# ── Ideogram 4.6（v2 端点：quality + 精确尺寸）────────────────
+
+
+class TestIdeogram46:
+    MOD = "services.providers.ideogram"
+    CFG = {"ideogram_key": "ik-test"}
+
+    def _run(self, cfg, w=1920, h=1080, seed=7):
+        import services.providers.ideogram as mod
+
+        sess = MagicMock()
+        sess.post.return_value = _resp(200, {"data": [{"url": "https://cdn.example.com/i.png", "is_image_safe": True}]})
+        logs = []
+        with (
+            patch(f"{self.MOD}._get_session", return_value=sess),
+            patch.object(mod.time, "sleep"),
+            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
+        ):
+            out = mod.try_ideogram("cat", w, h, seed, cfg, logs.append)
+        return sess, out, logs
+
+    def test_uses_v2_endpoint_with_quality_and_exact_size(self):
+        sess, (data, used), _logs = self._run(self.CFG)
+        assert data == PNG_BYTES and used == "Ideogram/4.6"
+        assert sess.post.call_args.args[0] == "https://api.ideogram.ai/v2/image/generate/ideogram-4-6"
+        assert sess.post.call_args.kwargs["headers"] == {"Api-Key": "ik-test"}
+        form = sess.post.call_args.kwargs["files"]
+        assert form["prompt"] == (None, "cat") and form["seed"] == (None, "7")
+        assert form["quality"] == (None, "medium")  # 官方默认档
+        assert form["size"] == (None, "1920x1088")
+        assert form["num_images"] == (None, "1")
+        assert "rendering_speed" not in form and "model" not in form
+
+    def test_size_follows_official_constraints(self):
+        """官方约束：32 的倍数、各边 ≥256、宽高比 ≤6:1；面积封顶 2K 档。"""
+        from services.providers.ideogram import _size
+
+        for w, h in [
+            (512, 512),
+            (768, 768),
+            (1024, 1024),
+            (1024, 576),
+            (1280, 720),
+            (1920, 1080),
+            (576, 1024),
+            (720, 1280),
+            (768, 1024),
+            (3840, 2160),
+            (6000, 400),
+        ]:
+            cw, ch = (int(v) for v in _size(w, h).split("x"))
+            assert cw % 32 == 0 and ch % 32 == 0, (w, h)
+            assert cw >= 256 and ch >= 256
+            assert cw * ch <= 2048 * 2048
+            assert max(cw, ch) / min(cw, ch) <= 6
+            assert (cw >= ch) == (w >= h)
+        assert _size(512, 512) == "512x512"
+
+    def test_quality_setting_and_legacy_speed_mapping(self):
+        sess, _, _logs = self._run({**self.CFG, "ideogram_quality": "high"})
+        assert sess.post.call_args.kwargs["files"]["quality"] == (None, "high")
+        # 旧配置键 ideogram_rendering_speed 仍生效
+        sess, _, _logs = self._run({**self.CFG, "ideogram_rendering_speed": "TURBO"})
+        assert sess.post.call_args.kwargs["files"]["quality"] == (None, "low")
+        # 目录外的脏值回落 medium 并写日志
+        sess, _, logs = self._run({**self.CFG, "ideogram_quality": "ultra"})
+        assert sess.post.call_args.kwargs["files"]["quality"] == (None, "medium")
+        assert any("ultra" in line for line in logs)
+
+
 # ── StableHorde（匿名提交 + 轮询 + R2 下载）────────────────────
 
 

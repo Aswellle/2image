@@ -1,14 +1,19 @@
 """
-services/providers/ideogram.py — Ideogram v4
+services/providers/ideogram.py — Ideogram 4.6（文字入图）
 文字入图首选接口，可靠渲染 Banner、海报、标签、LOGO 中的文字。
-API: POST https://api.ideogram.ai/v1/ideogram-v4/generate
+API: POST https://api.ideogram.ai/v2/image/generate/ideogram-4-6
 Key: Header  Api-Key: <key>
-Body: multipart/form-data（v4 与 v1/v2 的 JSON body 不同）
+Body: multipart/form-data（官方 SDK 示例也接受同字段的 JSON）
 
-UPDATE 2026-08: Ideogram 4.0 于 2026-06-03 发布，官方当前生成端点改为
-v1/ideogram-v4/generate，模型 ID 为 V_4。v4 的 aspect_ratio 用冒号格式
-（"16:9" 而非 v3 的 "16x9"），并支持更高分辨率（每边 256–2048，宽高比至 6:1）。
-v3 端点仍可用，但已非当前代际，这里迁移到 v4。
+2026-12-26 对照 Ideogram 官方 API 参考与模型页：
+  · Ideogram 4.6 是官方最新模型（生成或编辑，最高 4K）；旧的
+    v1/ideogram-v4/generate 已有 v2 替代端点，官方未公布移除日期
+  · 4.6 用 quality（very_low / low / medium / high，默认 medium）取代
+    v4 的 rendering_speed；size 支持 "auto" / "auto_2k" / "auto_4k" /
+    "source" 或精确 "WIDTHxHEIGHT"
+  · 精确尺寸约束：两边均为 32 的倍数且 ≥256，单边 ≤8192，总面积
+    ≤4096x4096，宽高比 ≤6:1；计费按出图像素分档：≤1024² 记 1K、
+    ≤2048² 记 2K（两档同价），再往上记 4K
 """
 
 import threading
@@ -26,6 +31,7 @@ from services.generation.errors import (
     classify_http_error,
 )
 from services.providers._net import (
+    fit_area,
     get_session as _get_session,
     mark_billed,
     safe_error_text as _safe_error_text,
@@ -34,7 +40,7 @@ from services.providers._net import (
 
 PROVIDER_INFO = {
     "id": "ideogram",
-    "name": "Ideogram v4 (文字入图)",
+    "name": "Ideogram 4.6 (文字入图)",
     "category": "commercial",
     "config_key": "ideogram_key",
 }
@@ -44,32 +50,44 @@ _LOCK = threading.Lock()
 _LAST_DONE = [0.0]
 _MIN_INTV = 2.0  # Ideogram 免费层建议间隔
 
-_ENDPOINT = "https://api.ideogram.ai/v1/ideogram-v4/generate"
-_MODEL = "V_4"
+_ENDPOINT = "https://api.ideogram.ai/v2/image/generate/ideogram-4-6"
 
-# v4 aspect_ratio 枚举值（官方 API 参考：generate-v4），格式为 "宽:高"
-_ASPECTS = [
-    (1 / 3, "1:3"),
-    (3, "3:1"),
-    (1 / 2, "1:2"),
-    (2, "2:1"),
-    (9 / 16, "9:16"),
-    (16 / 9, "16:9"),
-    (10 / 16, "10:16"),
-    (16 / 10, "16:10"),
-    (2 / 3, "2:3"),
-    (3 / 2, "3:2"),
-    (3 / 4, "3:4"),
-    (4 / 3, "4:3"),
-    (4 / 5, "4:5"),
-    (5 / 4, "5:4"),
-    (1, "1:1"),
-]
+# 官方 quality 枚举；默认 medium
+_QUALITIES = ("very_low", "low", "medium", "high")
+# 旧配置键 ideogram_rendering_speed（v4 时代的取值）→ 4.6 的 quality
+_LEGACY_SPEED_TO_QUALITY = {"TURBO": "low", "DEFAULT": "medium", "QUALITY": "high"}
+
+# 精确尺寸：面积封顶在 2048×2048（2K 计费档，与 1K 同价），宽高比夹到 6:1 以内
+_AREA_SIDE = 2048
+_SIZE_STEP = 32
+_MIN_SIDE = 256
+_MAX_RATIO = 6
 
 
-def _best_aspect(w: int, h: int) -> str:
-    r = w / max(h, 1)
-    return min(_ASPECTS, key=lambda x: abs(x[0] - r))[1]
+def _size(w: int, h: int) -> str:
+    """请求尺寸 → 4.6 的精确 "WIDTHxHEIGHT"。"""
+    w, h = max(1, int(w)), max(1, int(h))
+    if w / h > _MAX_RATIO:
+        w = h * _MAX_RATIO
+    elif h / w > _MAX_RATIO:
+        h = w * _MAX_RATIO
+    cw, ch = fit_area(w, h, _AREA_SIDE, _SIZE_STEP, _MIN_SIDE)
+    short, long_ = min(cw, ch), max(cw, ch)
+    if long_ > _MAX_RATIO * short:
+        # 取整后可能略微超过 6:1：从长边退到 32 的倍数
+        long_ = (_MAX_RATIO * short // _SIZE_STEP) * _SIZE_STEP
+        cw, ch = (long_, short) if cw >= ch else (short, long_)
+    return f"{cw}x{ch}"
+
+
+def _quality(cfg: dict, log: Callable) -> str:
+    quality = str(cfg.get("ideogram_quality", "") or "").strip().lower()
+    if not quality:
+        quality = _LEGACY_SPEED_TO_QUALITY.get(str(cfg.get("ideogram_rendering_speed", "")).upper(), "medium")
+    if quality not in _QUALITIES:
+        log(f"[Ideogram] 未知画质 {quality!r}，回落 medium")
+        quality = "medium"
+    return quality
 
 
 def try_ideogram(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -77,20 +95,16 @@ def try_ideogram(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
     if not key:
         raise ProviderConfigError("需要 Ideogram API Key！注册：https://ideogram.ai/")
 
-    aspect = _best_aspect(w, h)
-    rendering_speed = cfg.get("ideogram_rendering_speed", "DEFAULT")
-    if rendering_speed not in {"TURBO", "DEFAULT", "QUALITY"}:
-        log(f"[Ideogram] 未知渲染速度 {rendering_speed!r}，回落 DEFAULT")
-        rendering_speed = "DEFAULT"
-    log(f"► Ideogram v4  宽高比={aspect}  速度={rendering_speed}")
+    size = _size(w, h)
+    quality = _quality(cfg, log)
+    log(f"► Ideogram 4.6  尺寸={size}  画质={quality}")
 
-    # v4 使用 multipart/form-data，需显式传 model=V_4
     files = {
-        "model": (None, _MODEL),
         "prompt": (None, prompt),
-        "aspect_ratio": (None, aspect),
-        "rendering_speed": (None, rendering_speed),
+        "size": (None, size),
+        "quality": (None, quality),
         "seed": (None, str(seed % 2_147_483_647)),
+        "num_images": (None, "1"),
     }
 
     with _LOCK:
@@ -136,5 +150,5 @@ def try_ideogram(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callabl
 
     log("  下载图片中…")
     data = _safe_get_image(img_url, timeout=60)
-    log(f"  ✓ Ideogram v4 成功  {len(data) // 1024}KB")
-    return data, "Ideogram/v4"
+    log(f"  ✓ Ideogram 4.6 成功  {len(data) // 1024}KB")
+    return data, "Ideogram/4.6"

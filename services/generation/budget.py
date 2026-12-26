@@ -35,7 +35,7 @@ PRICING_USD_PER_IMAGE: dict[str, float] = {
     "replicate_flux": 0.06,  # flux-3.1-image（quality 档 1MP $0.03、2MP $0.042、4MP $0.06）
     # provider 文档口径：基础版 $0.02、2.0 版 $0.04；默认模型是 2.0，按高的取
     "xai_grok": 0.04,
-    "ideogram": 0.08,
+    "ideogram": 0.08,  # ideogram-4-6（low $0.03 / medium $0.06 / high $0.10，4K 档加倍）
     "fal_flux": 0.06,  # FLUX 3.1 / fal-ai/flux-2-pro（fal 页面单价未能静态核实，沿用旧估值）
     "recraft": 0.04,  # recraftv4_1
     "bfl_flux": 0.06,  # flux-3.1-image（quality 档 1MP $0.030、2MP $0.042、4MP $0.060）

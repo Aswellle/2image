@@ -2300,20 +2300,20 @@ STRINGS = {
         "en": "🔑 Get API Key",
     },
     "wizard_paid_ideogram_section_title": {
-        "zh-CN": "Ideogram v4",
-        "en": "Ideogram v4",
+        "zh-CN": "Ideogram 4.6",
+        "en": "Ideogram 4.6",
     },
     "wizard_paid_ideogram_section_sub": {
         "zh-CN": "文字入图首选  |  海报 / LOGO / Banner 文字可读  |  按次计费",
         "en": "Best for text-in-image  |  Readable text in posters / logos / banners  |  Pay-per-use",
     },
     "wizard_paid_ideogram_info_1": {
-        "zh-CN": "• 官方 v4 端点（V_4），文字渲染与排版为业内第一梯队",
-        "en": "• Official v4 endpoint (V_4), top-tier text rendering and typography",
+        "zh-CN": "• 官方 v2 端点 ideogram-4-6（最新模型），文字渲染与排版为业内第一梯队，最高 4K",
+        "en": "• Official v2 endpoint ideogram-4-6 (newest model), top-tier text rendering and typography, up to 4K",
     },
     "wizard_paid_ideogram_info_2": {
-        "zh-CN": "• 支持 1:3 ~ 3:1 宽高比（含 4:5 / 5:4 / 16:10），按所选尺寸自动匹配",
-        "en": "• Aspect ratios 1:3–3:1 (incl. 4:5 / 5:4 / 16:10), auto-matched to the selected size",
+        "zh-CN": "• 按所选尺寸出图（32 的倍数，面积封顶 2048×2048；1K 与 2K 同价，4K 档加价），宽高比最宽 6:1",
+        "en": "• Renders at the selected size (multiples of 32, capped at 2048×2048 px; 1K and 2K cost the same, 4K costs more), aspect ratios up to 6:1",
     },
     "wizard_paid_ideogram_info_3": {
         "zh-CN": "• 已在智能路由「文字入图」场景中作为首选接口",
@@ -2323,9 +2323,9 @@ STRINGS = {
         "zh-CN": "Ideogram API Key:",
         "en": "Ideogram API Key:",
     },
-    "wizard_paid_ideogram_speed_label": {
-        "zh-CN": "渲染速度:",
-        "en": "Rendering speed:",
+    "wizard_paid_ideogram_quality_label": {
+        "zh-CN": "画质:",
+        "en": "Quality:",
     },
     "wizard_paid_ideogram_register_btn": {
         "zh-CN": "🌐 注册 Ideogram",

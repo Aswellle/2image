@@ -188,10 +188,10 @@ COMMERCIAL_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "ideogram": ProviderManifest(
         id="ideogram",
-        name="Ideogram v4 (文字入图)",
+        name="Ideogram 4.6 (文字入图)",
         category="commercial",
         config_key="ideogram_key",
-        description="Ideogram v4 文字入图",
+        description="Ideogram 4.6 文字入图",
     ),
     "fal_flux": ProviderManifest(
         id="fal_flux",

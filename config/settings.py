@@ -113,7 +113,7 @@ DEFAULT_CONFIG: dict = {
     # ── 付费接口（v5 新增）────────────────────────────────────
     "xai_key": "",  # xAI Grok Imagine（注册送 $25）
     # ── 商业变现接口（v6 新增）───────────────────────────────
-    "ideogram_key": "",  # Ideogram v4（文字入图首选，免费25次/天）
+    "ideogram_key": "",  # Ideogram 4.6（文字入图首选）
     "fal_key": "",  # fal.ai FLUX 3.1 / FLUX.2 Pro
     "fal_model": FAL_IMAGE_DEFAULT,  # 可选值见 config.model_catalog
     "recraft_key": "",  # Recraft v3（设计/插画/品牌VI）
@@ -126,7 +126,7 @@ DEFAULT_CONFIG: dict = {
     "bfl_key": "",  # BFL（FLUX 官方）API Key — wizard_paid 写入
     "minimax_key": "",  # MiniMax 图像 API Key
     "minimax_model": MINIMAX_IMAGE_DEFAULT,  # 可选值见 config.model_catalog（MiniMax）
-    "ideogram_rendering_speed": "DEFAULT",  # TURBO | DEFAULT | QUALITY（Ideogram v4）
+    "ideogram_quality": "medium",  # very_low | low | medium | high（Ideogram 4.6）
     "dashscope_key": "",  # 阿里云百炼（通义万相）API Key
     "bria_key": "",  # Bria AI API Key
     # ── 付费模型偏好 ───────────────────────────────────────────

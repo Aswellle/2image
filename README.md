@@ -151,7 +151,7 @@ python main.py
 
 | 接口 | 特点 |
 |---|---|
-| **Ideogram v4** | 文字入图首选，Banner / LOGO / 海报中文字可读 |
+| **Ideogram 4.6** | 文字入图首选，Banner / LOGO / 海报中文字可读，最高 4K，画质四档可选 |
 | **fal.ai FLUX** | FLUX 3.1（默认）与 FLUX.2 Pro 可选，文生图 + 指令式编辑端点，超清写实，产品图 / 人像首选 |
 | **Recraft v4.1** | 设计 / 插画 / 矢量风格，品牌 VI 利器（默认 recraftv4_1，可切回 v3，支持三种风格切换） |
 | **MiniMax H3 Image** | H3-Image / H3-Image-Highspeed 文生图 + 参考图编辑（`/v1/images/edits`），最高 20MP |

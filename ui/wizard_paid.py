@@ -90,7 +90,7 @@ class PaidWizard(tk.Toplevel):
             self.xai_var,
             self.xai_model_var,
             self.ideo_var,
-            self.ideo_speed_var,
+            self.ideo_quality_var,
             self.fal_var,
             self.fal_model_var,
             self.recraft_var,
@@ -522,7 +522,7 @@ class PaidWizard(tk.Toplevel):
         self._link_btn(btns6, _("wizard_paid_xai_key_btn"), "https://console.x.ai")
         self._divider(inner)
 
-        # ══ 7. Ideogram v4（商业）══
+        # ══ 7. Ideogram 4.6（商业）══
         self._section(inner, "🅰", _("wizard_paid_ideogram_section_title"), _("wizard_paid_ideogram_section_sub"), PX)
         self._info_card(
             inner,
@@ -538,16 +538,16 @@ class PaidWizard(tk.Toplevel):
         )
         opt7 = tk.Frame(inner, bg=C["bg"])
         opt7.pack(fill="x", padx=PX, pady=(8, 0))
-        tk.Label(opt7, text=_("wizard_paid_ideogram_speed_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
+        tk.Label(opt7, text=_("wizard_paid_ideogram_quality_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
             side="left"
         )
-        self.ideo_speed_var = tk.StringVar(value=self.cfg.get("ideogram_rendering_speed", "DEFAULT"))
+        self.ideo_quality_var = tk.StringVar(value=self.cfg.get("ideogram_quality", "medium"))
         ttk.Combobox(
             opt7,
-            textvariable=self.ideo_speed_var,
-            width=14,
+            textvariable=self.ideo_quality_var,
+            width=10,
             state="readonly",
-            values=["TURBO", "DEFAULT", "QUALITY"],
+            values=["very_low", "low", "medium", "high"],
         ).pack(side="left", padx=(6, 0))
         btns7 = tk.Frame(inner, bg=C["bg"])
         btns7.pack(fill="x", padx=PX, pady=(8, 0))
@@ -892,7 +892,7 @@ class PaidWizard(tk.Toplevel):
         self.cfg["xai_key"] = self.xai_var.get().strip()
         self.cfg["xai_model"] = model_id_from_display(self.xai_model_var.get(), self._xai_name_to_id, XAI_IMAGE_DEFAULT)
         self.cfg["ideogram_key"] = self.ideo_var.get().strip()
-        self.cfg["ideogram_rendering_speed"] = self.ideo_speed_var.get()
+        self.cfg["ideogram_quality"] = self.ideo_quality_var.get()
         self.cfg["fal_key"] = self.fal_var.get().strip()
         self.cfg["fal_model"] = model_id_from_display(self.fal_model_var.get(), self._fal_name_to_id, FAL_IMAGE_DEFAULT)
         self.cfg["recraft_key"] = self.recraft_var.get().strip()
