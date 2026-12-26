@@ -20,6 +20,9 @@ from config.model_catalog import (
     DASHSCOPE_DEFAULT,
     DASHSCOPE_MODELS,
     DASHSCOPE_NAMES,
+    FAL_IMAGE_DEFAULT,
+    FAL_IMAGE_MODELS,
+    FAL_IMAGE_NAMES,
     GEMINI_IMAGE_DEFAULT,
     GEMINI_IMAGE_MODELS,
     GEMINI_IMAGE_NAMES,
@@ -45,6 +48,7 @@ _FAMILIES = {
     "minimax_image": (MINIMAX_IMAGE_MODELS, MINIMAX_IMAGE_DEFAULT, MINIMAX_IMAGE_NAMES),
     "ark_image": (ARK_IMAGE_MODELS, ARK_IMAGE_DEFAULT, ARK_IMAGE_NAMES),
     "bfl_txt2img": (BFL_TXT2IMG_MODELS, BFL_TXT2IMG_DEFAULT, BFL_IMAGE_NAMES),
+    "fal_image": (FAL_IMAGE_MODELS, FAL_IMAGE_DEFAULT, FAL_IMAGE_NAMES),
     "xai_image": (XAI_IMAGE_MODELS, XAI_IMAGE_DEFAULT, XAI_IMAGE_NAMES),
     "dashscope": (DASHSCOPE_MODELS, DASHSCOPE_DEFAULT, DASHSCOPE_NAMES),
     "recraft": (RECRAFT_MODELS, RECRAFT_DEFAULT, RECRAFT_IMAGE_NAMES),
@@ -75,6 +79,7 @@ def test_settings_defaults_match_catalog():
         "gemini_model": GEMINI_IMAGE_DEFAULT,
         "ark_model": ARK_IMAGE_DEFAULT,
         "bfl_model": BFL_TXT2IMG_DEFAULT,
+        "fal_model": FAL_IMAGE_DEFAULT,
         "dashscope_model": DASHSCOPE_DEFAULT,
         "xai_model": XAI_IMAGE_DEFAULT,
         "recraft_model": RECRAFT_DEFAULT,
@@ -94,6 +99,7 @@ def test_provider_fallbacks_match_catalog():
         "gemini": ("GEMINI_IMAGE_DEFAULT", GEMINI_IMAGE_DEFAULT),
         "volcengine_ark": ("ARK_IMAGE_DEFAULT", ARK_IMAGE_DEFAULT),
         "bfl_flux": ("BFL_TXT2IMG_DEFAULT", BFL_TXT2IMG_DEFAULT),
+        "fal_flux": ("FAL_IMAGE_DEFAULT", FAL_IMAGE_DEFAULT),
         "xai_grok": ("XAI_IMAGE_DEFAULT", XAI_IMAGE_DEFAULT),
         "dashscope_qwen": ("DASHSCOPE_DEFAULT", DASHSCOPE_DEFAULT),
         "minimax_image": ("MINIMAX_IMAGE_DEFAULT", MINIMAX_IMAGE_DEFAULT),
@@ -128,6 +134,7 @@ def test_provider_memberships_match_catalog():
     assert set(_provider_mod("volcengine_ark").ARK_IMAGE_MODELS) == set(ARK_IMAGE_MODELS)
     assert set(_provider_mod("xai_grok").XAI_IMAGE_MODELS) == set(XAI_IMAGE_MODELS)
     assert set(_provider_mod("dashscope_qwen").DASHSCOPE_MODELS) == set(DASHSCOPE_MODELS)
+    assert set(_provider_mod("fal_flux")._MODELS) == set(FAL_IMAGE_MODELS)
 
 
 def test_wizard_dropdowns_source_catalog():
@@ -145,6 +152,7 @@ def test_wizard_dropdowns_source_catalog():
     assert "REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES" in wizard_src
     assert "ARK_IMAGE_MODELS, ARK_IMAGE_NAMES" in wizard_src
     assert "BFL_TXT2IMG_MODELS, BFL_IMAGE_NAMES" in wizard_src
+    assert "FAL_IMAGE_MODELS, FAL_IMAGE_NAMES" in wizard_src
     assert "XAI_IMAGE_MODELS, XAI_IMAGE_NAMES" in wizard_src
     assert "RECRAFT_MODELS, RECRAFT_IMAGE_NAMES" in wizard_src
     assert "MINIMAX_IMAGE_MODELS, MINIMAX_IMAGE_NAMES" in wizard_src

@@ -19,6 +19,7 @@ from config.model_catalog import (
     ARK_IMAGE_DEFAULT,
     BFL_TXT2IMG_DEFAULT,
     DASHSCOPE_DEFAULT,
+    FAL_IMAGE_DEFAULT,
     GEMINI_IMAGE_DEFAULT,
     GPT_IMAGE_DEFAULT,
     MINIMAX_IMAGE_DEFAULT,
@@ -113,7 +114,8 @@ DEFAULT_CONFIG: dict = {
     "xai_key": "",  # xAI Grok Imagine（注册送 $25）
     # ── 商业变现接口（v6 新增）───────────────────────────────
     "ideogram_key": "",  # Ideogram v4（文字入图首选，免费25次/天）
-    "fal_key": "",  # fal.ai FLUX Ultra（4MP高清，最高写实质量）
+    "fal_key": "",  # fal.ai FLUX 3.1 / FLUX.2 Pro
+    "fal_model": FAL_IMAGE_DEFAULT,  # 可选值见 config.model_catalog
     "recraft_key": "",  # Recraft v3（设计/插画/品牌VI）
     "recraft_style": "realistic_image",  # realistic_image | digital_illustration | vector_illustration
     "recraft_model": RECRAFT_DEFAULT,  # 可选值见 config.model_catalog（Recraft）

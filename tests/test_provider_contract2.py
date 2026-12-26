@@ -52,11 +52,45 @@ class TestFalFlux:
             patch.object(mod.time, "sleep"),
             patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
         ):
-            data, used = mod.try_fal_flux("cat", 1024, 1024, 1, self.CFG, lambda s: None)
+            data, used = mod.try_fal_flux("cat", 1024, 1024, 1, {**self.CFG, "fal_model": "flux-2-pro"}, lambda s: None)
         assert data == PNG_BYTES and "FLUX.2-Pro" in used
         assert "fal-ai/flux-2-pro" in sess.post.call_args.args[0]
         body = sess.post.call_args.kwargs["json"]
         assert body["image_size"] == {"width": 1024, "height": 1024}
+        assert body["seed"] == 1
+
+    def _run_t2i(self, cfg, w=1024, h=1024):
+        import services.providers.fal_flux as mod
+
+        sess = MagicMock()
+        sess.post.return_value = _resp(200, {"request_id": "rid1234567890"})
+        sess.get.side_effect = [
+            _resp(200, {"status": "COMPLETED"}),
+            _resp(200, {"images": [{"url": "https://cdn.example.com/f.png"}]}),
+        ]
+        with (
+            patch(f"{self.MOD}._get_session", return_value=sess),
+            patch.object(mod.time, "sleep"),
+            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
+        ):
+            out = mod.try_fal_flux("cat", w, h, 1, cfg, lambda s: None)
+        return sess, out
+
+    def test_default_is_flux31_with_aspect_and_resolution_tier(self):
+        """官方 queue OpenAPI：FLUX 3.1 只有比例预设与分辨率档位，没有 seed 与精确宽高。"""
+        sess, (_, used) = self._run_t2i(self.CFG, 1920, 1080)
+        assert "blackforestlabs/flux-3.1/text-to-image" in sess.post.call_args.args[0]
+        assert used == "fal.ai/FLUX-3.1"
+        body = sess.post.call_args.kwargs["json"]
+        assert body["aspect_ratio"] == "16:9" and body["resolution"] == "2k"
+        assert "seed" not in body and "image_size" not in body and body["output_format"] == "png"
+        _sess, _ = self._run_t2i(self.CFG, 720, 1280)
+        body = _sess.post.call_args.kwargs["json"]
+        assert body["aspect_ratio"] == "9:16" and body["resolution"] == "1k"
+
+    def test_stale_model_normalized(self):
+        sess, _ = self._run_t2i({**self.CFG, "fal_model": "flux-pro/v1.1-ultra"})
+        assert "blackforestlabs/flux-3.1/text-to-image" in sess.post.call_args.args[0]
 
     def test_i2i_uses_img2img_queue(self):
         import services.providers.fal_flux as mod
@@ -67,7 +101,7 @@ class TestFalFlux:
             _resp(200, {"status": "COMPLETED"}),
             _resp(200, {"images": [{"url": "https://cdn.example.com/f.png"}]}),
         ]
-        cfg = {**self.CFG, "_ref_image": PNG_BYTES}
+        cfg = {**self.CFG, "_ref_image": PNG_BYTES, "fal_model": "flux-2-pro"}
         with (
             patch(f"{self.MOD}._get_session", return_value=sess),
             patch.object(mod.time, "sleep"),
@@ -77,6 +111,29 @@ class TestFalFlux:
         assert "fal-ai/flux-2-pro/edit" in sess.post.call_args.args[0]
         body = sess.post.call_args.kwargs["json"]
         assert body["image_urls"] and body["image_urls"][0].startswith("data:image/png;base64,")
+
+    def test_default_i2i_uses_flux31_edit_image(self):
+        """官方 queue OpenAPI：edit-image 必填 prompt + image_urls，比例留空跟随首图。"""
+        import services.providers.fal_flux as mod
+
+        sess = MagicMock()
+        sess.post.return_value = _resp(200, {"request_id": "rid1234567890"})
+        sess.get.side_effect = [
+            _resp(200, {"status": "COMPLETED"}),
+            _resp(200, {"images": [{"url": "https://cdn.example.com/f.png"}]}),
+        ]
+        with (
+            patch(f"{self.MOD}._get_session", return_value=sess),
+            patch.object(mod.time, "sleep"),
+            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
+        ):
+            _, used = mod.try_fal_flux("cat", 1920, 1080, 1, {**self.CFG, "_ref_image": PNG_BYTES}, lambda s: None)
+        assert "blackforestlabs/flux-3.1/edit-image" in sess.post.call_args.args[0]
+        assert used == "fal.ai/FLUX-3.1-edit"
+        body = sess.post.call_args.kwargs["json"]
+        assert body["image_urls"][0].startswith("data:image/png;base64,")
+        assert body["resolution"] == "2k"
+        assert "aspect_ratio" not in body and "seed" not in body
 
     def test_401(self):
         import services.providers.fal_flux as mod

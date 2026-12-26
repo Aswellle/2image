@@ -2336,20 +2336,20 @@ STRINGS = {
         "en": "🔑 Get API Key",
     },
     "wizard_paid_fal_section_title": {
-        "zh-CN": "fal.ai FLUX.2 Pro",
-        "en": "fal.ai FLUX.2 Pro",
+        "zh-CN": "fal.ai FLUX",
+        "en": "fal.ai FLUX",
     },
     "wizard_paid_fal_section_sub": {
         "zh-CN": "写实高清  |  文生图 + 指令式编辑  |  按次计费",
         "en": "Photoreal  |  Text-to-image + instruction editing  |  Pay-per-use",
     },
     "wizard_paid_fal_info_1": {
-        "zh-CN": "• 文生图 fal-ai/flux-2-pro，最高 4MP 写实画质",
-        "en": "• Text-to-image via fal-ai/flux-2-pro, up to 4MP photoreal output",
+        "zh-CN": "• 文生图：FLUX 3.1（默认，2026-12 最新旗舰，1k/2k/4k 档）或 FLUX.2 Pro（支持 seed 与精确尺寸）",
+        "en": "• Text-to-image with FLUX 3.1 (default, newest flagship of Dec 2026, 1k/2k/4k tiers) or FLUX.2 Pro (takes a seed and exact sizes)",
     },
     "wizard_paid_fal_info_2": {
-        "zh-CN": "• 图生图走 /edit 端点（image_urls 指令式编辑；端点最多支持 8 张，当前应用传 1 张参考图）",
-        "en": "• I2I uses the /edit endpoint (instruction editing via image_urls; the endpoint accepts up to 8, the app currently sends 1 reference)",
+        "zh-CN": "• 图生图走所选模型的编辑端点（image_urls 指令式编辑；端点最多支持 8–10 张，当前应用传 1 张参考图）",
+        "en": "• I2I uses the selected model's edit endpoint (instruction editing via image_urls; endpoints accept up to 8–10, the app currently sends 1 reference)",
     },
     "wizard_paid_fal_info_3": {
         "zh-CN": "• 已在智能路由「产品图 / 电商」场景中作为首选接口",

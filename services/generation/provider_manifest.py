@@ -195,10 +195,10 @@ COMMERCIAL_MANIFESTS: dict[str, ProviderManifest] = {
     ),
     "fal_flux": ProviderManifest(
         id="fal_flux",
-        name="fal.ai FLUX.2 Pro (高质量)",
+        name="fal.ai FLUX 3.1 (高质量)",
         category="commercial",
         config_key="fal_key",
-        description="fal.ai FLUX.2 Pro",
+        description="fal.ai FLUX 3.1 / FLUX.2 Pro",
         supports_img2img=True,
         capabilities={"text2image", "img2img"},
     ),
@@ -251,6 +251,7 @@ LEGACY_NAME_TO_ID: dict[str, str] = {
     "💎 Stability AI": "stability_ai",
     "💎 xAI Grok Imagine": "xai_grok",
     "fal.ai FLUX Ultra (高质量)": "fal_flux",
+    "fal.ai FLUX.2 Pro (高质量)": "fal_flux",
     "Ideogram v4 (文字入图)": "ideogram",
     "Recraft v3/v4 (设计/插画)": "recraft",
 }

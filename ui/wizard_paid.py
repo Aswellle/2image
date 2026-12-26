@@ -22,6 +22,9 @@ from config.model_catalog import (
     BFL_IMAGE_NAMES,
     BFL_TXT2IMG_DEFAULT,
     BFL_TXT2IMG_MODELS,
+    FAL_IMAGE_DEFAULT,
+    FAL_IMAGE_MODELS,
+    FAL_IMAGE_NAMES,
     GPT_IMAGE_DEFAULT,
     GPT_IMAGE_MODELS,
     GPT_IMAGE_NAMES,
@@ -89,6 +92,7 @@ class PaidWizard(tk.Toplevel):
             self.ideo_var,
             self.ideo_speed_var,
             self.fal_var,
+            self.fal_model_var,
             self.recraft_var,
             self.recraft_model_var,
             self.recraft_style_var,
@@ -551,7 +555,7 @@ class PaidWizard(tk.Toplevel):
         self._link_btn(btns7, _("wizard_paid_ideogram_key_btn"), "https://ideogram.ai/manage-api")
         self._divider(inner)
 
-        # ══ 8. fal.ai FLUX.2 Pro（商业）══
+        # ══ 8. fal.ai FLUX（商业）══
         self._section(inner, "⚡", _("wizard_paid_fal_section_title"), _("wizard_paid_fal_section_sub"), PX)
         self._info_card(
             inner,
@@ -563,6 +567,21 @@ class PaidWizard(tk.Toplevel):
             PX,
         )
         self.fal_var = self._key_field(inner, _("wizard_paid_fal_key_label"), self.cfg.get("fal_key", ""), PX)
+        opt8 = tk.Frame(inner, bg=C["bg"])
+        opt8.pack(fill="x", padx=PX, pady=(8, 0))
+        tk.Label(opt8, text=_("wizard_paid_model_label"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(side="left")
+        self._fal_name_to_id = {v: k for k, v in FAL_IMAGE_NAMES.items()}
+        fal_values, fal_current = model_choices(
+            FAL_IMAGE_MODELS, FAL_IMAGE_NAMES, self.cfg.get("fal_model", FAL_IMAGE_DEFAULT)
+        )
+        self.fal_model_var = tk.StringVar(value=fal_current)
+        ttk.Combobox(
+            opt8,
+            textvariable=self.fal_model_var,
+            width=30,
+            state="readonly",
+            values=fal_values,
+        ).pack(side="left", padx=(6, 0))
         btns8 = tk.Frame(inner, bg=C["bg"])
         btns8.pack(fill="x", padx=PX, pady=(8, 0))
         self._link_btn(btns8, _("wizard_paid_fal_register_btn"), "https://fal.ai/")
@@ -875,6 +894,7 @@ class PaidWizard(tk.Toplevel):
         self.cfg["ideogram_key"] = self.ideo_var.get().strip()
         self.cfg["ideogram_rendering_speed"] = self.ideo_speed_var.get()
         self.cfg["fal_key"] = self.fal_var.get().strip()
+        self.cfg["fal_model"] = model_id_from_display(self.fal_model_var.get(), self._fal_name_to_id, FAL_IMAGE_DEFAULT)
         self.cfg["recraft_key"] = self.recraft_var.get().strip()
         self.cfg["recraft_model"] = model_id_from_display(
             self.recraft_model_var.get(), self._recraft_name_to_id, RECRAFT_DEFAULT

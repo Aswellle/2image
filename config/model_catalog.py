@@ -177,6 +177,25 @@ BFL_IMAGE_NAMES: dict[str, str] = {
     BFL_FLUX_PRO_11: "FLUX 1.1 Pro (旧版)",
 }
 
+# ── fal.ai FLUX（provider: services/providers/fal_flux.py）──────────────────
+# 2026-12-26 按 fal.ai 官方 queue OpenAPI 核对：
+#   · FLUX 3.1（blackforestlabs/flux-3.1）为最新旗舰：输入只有 aspect_ratio
+#     预设与 resolution 档位（1k / 2k / 4k），没有 seed 与精确宽高
+#   · FLUX.2 Pro（fal-ai/flux-2-pro）仍在线：接受 seed 与任意宽高
+FAL_FLUX31 = "flux-3.1"
+FAL_FLUX2_PRO = "flux-2-pro"
+
+FAL_IMAGE_MODELS = [
+    FAL_FLUX31,
+    FAL_FLUX2_PRO,
+]
+FAL_IMAGE_DEFAULT = FAL_FLUX31
+
+FAL_IMAGE_NAMES: dict[str, str] = {
+    FAL_FLUX31: "FLUX 3.1 (最新旗舰·推荐)",
+    FAL_FLUX2_PRO: "FLUX.2 Pro (支持 seed 与精确尺寸)",
+}
+
 # ── xAI Grok Imagine（provider: services/providers/xai_grok.py）──────────────
 # 官方模型页仅列 grok-imagine-image-2.0（推荐，支持 quality 参数）与
 # grok-imagine-image；grok-imagine-image-quality 已不在册。

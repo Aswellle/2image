@@ -36,7 +36,7 @@ PRICING_USD_PER_IMAGE: dict[str, float] = {
     # provider 文档口径：基础版 $0.02、2.0 版 $0.04；默认模型是 2.0，按高的取
     "xai_grok": 0.04,
     "ideogram": 0.08,
-    "fal_flux": 0.06,  # fal-ai/flux-2-pro
+    "fal_flux": 0.06,  # FLUX 3.1 / fal-ai/flux-2-pro（fal 页面单价未能静态核实，沿用旧估值）
     "recraft": 0.04,  # recraftv4_1
     "bfl_flux": 0.06,  # flux-3.1-image（quality 档 1MP $0.030、2MP $0.042、4MP $0.060）
     "minimax_image": 0.05,  # H3-Image

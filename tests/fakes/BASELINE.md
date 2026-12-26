@@ -27,6 +27,7 @@ DEFAULT_CONFIG_KEYS = [
     "xai_key",
     "ideogram_key",
     "fal_key",
+    "fal_model",
     "recraft_key",
     "recraft_style",
     "recraft_model",

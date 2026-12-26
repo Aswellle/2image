@@ -153,7 +153,7 @@ These services appear in the main UI dropdown at the same level as free / paid A
 | API | Features |
 |---|---|
 | **Ideogram v4** | Best for text-in-image: banners, logos, posters with readable text |
-| **fal.ai FLUX.2 Pro** | Text-to-image `fal-ai/flux-2-pro` + instruction-based `/edit`, up to 4MP ultra-HD photorealistic — best for product photos / portraits |
+| **fal.ai FLUX** | FLUX 3.1 (default) or FLUX.2 Pro, text-to-image + instruction-based edit endpoints, ultra-HD photorealistic — best for product photos / portraits |
 | **Recraft v4.1** | Design / illustration / vector style, ideal for brand VI (recraftv4_1 default; switchable back to v3, three styles) |
 | **MiniMax H3 Image** | H3-Image / H3-Image-Highspeed text-to-image + reference editing (`/v1/images/edits`), up to 20MP |
 | **Doubao Seedream (Volcengine)** | Seedream 5.5 (default) / 5.0 Pro / 5.0 Flash text-to-image + native reference-image editing |
