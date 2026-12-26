@@ -31,6 +31,11 @@ from services.generation.budget import (
 )
 
 
+# 热力图色阶（6 级）：0 级 = 当天没有生成，取主题的分隔线色，与近 7 天
+# 趋势图里「无数据」的空柱同色；1–5 级 = 深色主题的青绿渐变
+HEAT = [C["sep"], "#0e3d2e", "#0a6647", "#0ea86e", "#4ecca3", "#a7f3d0"]
+
+
 class StatsDashboard:
     """统计仪表板 Toplevel 窗口。"""
 
@@ -46,11 +51,6 @@ class StatsDashboard:
         OK = C["ok"]
         HL = C["hl_deep"]  # 刷新 / 导出按钮的白字底色
         ACC = C["cmp_a"]
-
-        # 热力图 5+1 级颜色（深色主题青绿渐变）
-        # Level 0 = #2d4270：比面板背景 #1a2540 明显亮的蓝色，
-        # 对比度 1.54x，零值格子清晰可辨，配合细边框形成网格感
-        HEAT = ["#2d4270", "#0e3d2e", "#0a6647", "#0ea86e", "#4ecca3", "#a7f3d0"]
 
         CN_MONTHS = [
             _("stats_month_1"),
@@ -438,16 +438,12 @@ class StatsDashboard:
 
                 # 是否当天
                 is_today = d == _date.today()
-                # 今日：紫色高亮边框（仅当当天有数据——空数据格子上加紫框
-                # 会破坏空态网格的统一观感，曾被误认为样式污染）
-                # 零值格子：加细暗边框，形成可见网格感（参考 GitHub 热力图网格）
-                # 有数据格子：无边框（颜色自身足够醒目）
+                # 今日且有数据：紫色描边标记今天。空格子不加标记（历史上紫色
+                # 今日框落在空格子上，被当成样式污染）；其余格子一律平涂不描边，
+                # 空格子与有数据的格子是同一种画法，只靠填充色区分
                 if is_today and level > 0:
                     outline = C["purple"]
                     width = 1.5
-                elif level == 0:
-                    outline = "#1e3560"  # 比填充色 #2d4270 略暗，形成微细边界
-                    width = 0.5
                 else:
                     outline = ""
                     width = 0

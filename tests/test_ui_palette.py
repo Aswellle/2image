@@ -27,8 +27,7 @@ ALLOWED = {
     "#dc2626",
     # ⊕ 按钮刻意的跨色按压反馈（绿）
     "#4ecca3",
-    # 热力图色阶（stats_dashboard.HEAT）
-    "#2d4270",
+    # 热力图色阶（stats_dashboard.HEAT；0 级空格子用主题令牌）
     "#0e3d2e",
     "#0a6647",
     "#0ea86e",
@@ -54,8 +53,6 @@ ALLOWED = {
     "#fcd34d",
     "#1e1b4b",
     "#a5b4fc",
-    # 热力格描边（比填充色略暗的派生边界）
-    "#1e3560",
     # provider 章节品牌色（wizard_free）；也用作统计看板第 3 名的铜色
     "#ff6a00",
     "#d97706",

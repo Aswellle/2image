@@ -131,9 +131,11 @@ def test_phrase_vars_dialog_is_modal_and_owned(e2e):
     dlg.destroy()
 
 
-# ══════════ 热力图：空数据格子不得有装饰性描边 ══════════
+# ══════════ 热力图：空数据格子不带任何装饰 ══════════
 def test_heatmap_empty_cells_have_no_purple_today_ring(e2e):
-    """今天无数据时，今日格子保持普通空格样式（历史紫框属样式污染）。"""
+    """今天无数据时，今日格子保持普通空格样式：没有今日紫框，也没有描边。"""
+    from ui.stats_dashboard import HEAT
+
     _insert_old_entry()  # 当前年（含今天）无数据 → 今日格必为空格
     e2e.app._show_stats()
     e2e.pump()
@@ -147,11 +149,11 @@ def test_heatmap_empty_cells_have_no_purple_today_ring(e2e):
 
     assert e2e.wait_until(lambda: _cell_canvas() is not None, timeout_ms=5000), "热力图未绘制"
     cv = _cell_canvas()
-    empty_outlines = set()
-    for it in cv.find_withtag("cell"):
-        if cv.itemcget(it, "fill") == "#2d4270":  # HEAT[0] 空数据底色
-            empty_outlines.add(cv.itemcget(it, "outline"))
+    empty_outlines = {
+        cv.itemcget(it, "outline") for it in cv.find_withtag("cell") if cv.itemcget(it, "fill") == HEAT[0]
+    }
     assert C["purple"] not in empty_outlines, "空数据格子不应出现今日紫描边"
+    assert empty_outlines == {""}, "空数据格子应与有数据的格子一样平涂，不带描边"
 
     for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
         sd.win.unbind_all(seq)
