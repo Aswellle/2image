@@ -1,7 +1,9 @@
 """
 ui/wizard_paid.py  v3
 ──────────────────────
-Paid and commercial API setup wizard.
+Paid and commercial API setup wizard, laid out with the same parts as the free
+wizard (ui/components/wizard_kit.py): numbered provider sections, each an info
+card followed by its key field, dropdowns and link buttons.
 
 Model dropdowns show human-readable names (mapped back to model IDs) and take
 their choices from config/model_catalog.py. Every dropdown is built and resolved
@@ -10,7 +12,7 @@ the wizard is saved.
 """
 
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 from typing import Callable
 
 from config.fonts import F
@@ -40,23 +42,34 @@ from config.model_catalog import (
     XAI_IMAGE_NAMES,
 )
 from config.theme import DARK_THEME as C
+from config.ui_geometry import scaled
 from services.generation.budget import parse_budget_input
 from services.providers.ideogram import IDEOGRAM_QUALITIES
 from services.providers.openai_image import GPT_IMAGE_QUALITIES
 from services.providers.replicate_flux import MODEL_DEFAULT as REPLICATE_MODEL_DEFAULT
 from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORDER
 from services.providers.replicate_flux import REPLICATE_IMAGE_NAMES
-from config.ui_geometry import scaled
-from ui.components import bind_wraplength, wheel_steps
+from ui.components import bind_wraplength
 from ui.components.choice_row import CHOICE_WIDTH, dropdown_row
 from ui.components.key_field import inline_entry, key_field
 from ui.components.link_button import link_button
+from ui.components.wizard_kit import (
+    PADX,
+    action_bar,
+    divider,
+    header_bar,
+    info_card,
+    scroll_area,
+    section_header,
+)
 from ui.model_choice import model_choices, model_id_from_display
-
 
 # Stability 的模型档位，与 services.providers.stability_ai._EP 的键一致。接口已停服，
 # 保留下来是为了存量配置还能照常显示与保存
 STABILITY_TIERS = ("core", "ultra", "sd3.5-large")
+
+# 分区标签的统一字色：与标题栏同属紫色系。停服提示单独用警示色
+_TAG = C["purple_soft"]
 
 
 def _quality_names() -> dict[str, str]:
@@ -151,107 +164,18 @@ class PaidWizard(tk.Toplevel):
             ):
                 return
         self._closing = True
-        # 滚轮绑定挂在窗口自身（见 _build），随窗口销毁自动失效，无需解绑
+        # 滚轮绑定挂在窗口自身（见 wizard_kit.scroll_area），随窗口销毁自动失效，无需解绑
         self.destroy()
 
     def _build(self):
-        PX = 24
-
-        # 副标题独占标题下方整行并按行宽折行（高 DPI 下同行布局会
-        # 超出固定窗宽被裁，堆叠后任意缩放/语言都稳健）
-        hdr = tk.Frame(self, bg=C["paid"])
-        hdr.pack(fill="x")
-        tk.Label(hdr, text=_("wizard_paid_header_title"), font=F["title"], bg=C["paid"], fg="white").pack(
-            anchor="w", padx=20, pady=(14, 2)
-        )
-        hdr_sub = tk.Label(
-            hdr,
-            text=_("wizard_paid_header_subtitle"),
-            font=F["body_b"],
-            bg=C["paid"],
-            fg="white",
-            anchor="w",
-            justify="left",
-        )
-        hdr_sub.pack(fill="x", padx=20, pady=(0, 10))
-        bind_wraplength(hdr, [hdr_sub], padx_total=40, floor=200)
-
-        bot = tk.Frame(self, bg=C["panel"])
-        bot.pack(fill="x", side="bottom")
-        tk.Button(
-            bot,
-            text=_("wizard_paid_btn_save"),
-            font=F["h2"],
-            bg=C["ok"],
-            fg=C["ok_fg"],
-            bd=0,
-            padx=24,
-            pady=10,
-            cursor="hand2",
-            command=self._save,
-        ).pack(side="right", padx=20, pady=12)
-        tk.Button(
-            bot,
-            text=_("btn_close"),
-            font=F["body"],
-            bg=C["panel"],
-            fg=C["sub"],
-            bd=0,
-            padx=16,
-            pady=10,
-            cursor="hand2",
-            command=self._on_close,
-        ).pack(side="right", pady=12)
-
-        fo = tk.Frame(self, bg=C["bg"])
-        fo.pack(fill="both", expand=True)
-        cv = tk.Canvas(fo, bg=C["bg"], bd=0, highlightthickness=0)
-        vsb = ttk.Scrollbar(fo, orient="vertical", command=cv.yview)
-        cv.configure(yscrollcommand=vsb.set)
-        vsb.pack(side="right", fill="y")
-        cv.pack(side="left", fill="both", expand=True)
-        inner = tk.Frame(cv, bg=C["bg"])
-        cwin = cv.create_window((0, 0), window=inner, anchor="nw")
-        inner.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
-        cv.bind("<Configure>", lambda e: cv.itemconfig(cwin, width=e.width))
-
-        _wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
-
-        def _scroll_win(e):
-            if self._closing:
-                return
-            try:
-                steps = wheel_steps(_wheel_acc, e.delta)
-                if steps:
-                    cv.yview_scroll(steps, "units")
-            except tk.TclError:
-                pass
-
-        def _scroll_up(e):
-            if self._closing:
-                return
-            try:
-                cv.yview_scroll(-1, "units")
-            except tk.TclError:
-                pass
-
-        def _scroll_dn(e):
-            if self._closing:
-                return
-            try:
-                cv.yview_scroll(1, "units")
-            except tk.TclError:
-                pass
-
-        # 滚轮绑在窗口自身：bind_all 是进程级的唯一槽位，会冲掉/被冲掉
-        # 其他窗口（统计看板、对比窗）的滚轮绑定
-        self.bind("<MouseWheel>", _scroll_win)
-        self.bind("<Button-4>", _scroll_up)
-        self.bind("<Button-5>", _scroll_dn)
+        PX = PADX
+        header_bar(self, _("wizard_paid_title"), _("wizard_paid_header_subtitle"), bg=C["paid"], subtitle_fg="white")
+        action_bar(self, _("wizard_paid_btn_save"), self._save, _("btn_close"), self._on_close)
+        _canvas, inner = scroll_area(self)
 
         # ══ 1. OpenAI GPT-Image ══
-        self._section(inner, "💡", _("wizard_paid_openai_section_title"), _("wizard_paid_openai_section_sub"), PX)
-        self._info_card(
+        section_header(inner, "1", _("wizard_paid_openai_section_title"), _("wizard_paid_openai_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_openai_info_1"),
@@ -260,7 +184,6 @@ class PaidWizard(tk.Toplevel):
                 _("wizard_paid_openai_info_4"),
                 _("wizard_paid_openai_info_5"),
             ],
-            PX,
         )
         self.oai_var, self.oai_ent = key_field(
             inner, _("wizard_paid_openai_key_label"), self.cfg.get("openai_key", ""), padx=PX
@@ -283,44 +206,19 @@ class PaidWizard(tk.Toplevel):
         btns1.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns1, _("wizard_paid_openai_register_btn"), "https://platform.openai.com/account/billing", self)
         link_button(btns1, _("wizard_paid_openai_key_btn"), "https://platform.openai.com/api-keys", self)
-        self._divider(inner)
+        divider(inner)
 
-        # ══ 2. Stability AI ══
-        self._section(inner, "🎨", _("wizard_paid_stability_section_title"), _("wizard_paid_stability_section_sub"), PX)
-        self._info_card(
-            inner,
-            [
-                _("wizard_paid_stability_info_1"),
-                _("wizard_paid_stability_info_2"),
-            ],
-            PX,
+        # ══ 2. Replicate ══
+        section_header(
+            inner, "2", _("wizard_paid_replicate_section_title"), _("wizard_paid_replicate_section_sub"), _TAG
         )
-        self.stab_var, self.stab_ent = key_field(
-            inner, _("wizard_paid_stability_key_label"), self.cfg.get("stability_key", ""), padx=PX
-        )
-        stab_values, stab_current = model_choices(
-            STABILITY_TIERS, _stability_tier_names(), self.cfg.get("stability_model", "core")
-        )
-        self.stab_model_var, _box = dropdown_row(
-            inner, _("wizard_paid_stability_model_label"), stab_values, stab_current, width=26
-        )
-        btns2 = tk.Frame(inner, bg=C["bg"])
-        btns2.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(
-            btns2, _("wizard_paid_stability_notes_btn"), "https://platform.stability.ai/docs/start/release-notes", self
-        )
-        self._divider(inner)
-
-        # ══ 3. Replicate ══
-        self._section(inner, "🔮", _("wizard_paid_replicate_section_title"), _("wizard_paid_replicate_section_sub"), PX)
-        self._info_card(
+        info_card(
             inner,
             [
                 _("wizard_paid_replicate_info_1"),
                 _("wizard_paid_replicate_info_2"),
                 _("wizard_paid_replicate_info_3"),
             ],
-            PX,
         )
         self.repl_var, self.repl_ent = key_field(
             inner, _("wizard_paid_replicate_key_label"), self.cfg.get("replicate_key", ""), padx=PX
@@ -330,15 +228,15 @@ class PaidWizard(tk.Toplevel):
             REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, self.cfg.get("replicate_model", REPLICATE_MODEL_DEFAULT)
         )
         self.repl_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), repl_values, repl_current)
-        btns3 = tk.Frame(inner, bg=C["bg"])
-        btns3.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(btns3, _("wizard_paid_replicate_register_btn"), "https://replicate.com/", self)
-        link_button(btns3, _("wizard_paid_replicate_token_btn"), "https://replicate.com/account/api-tokens", self)
-        self._divider(inner)
+        btns2 = tk.Frame(inner, bg=C["bg"])
+        btns2.pack(fill="x", padx=PX, pady=(8, 0))
+        link_button(btns2, _("wizard_paid_replicate_register_btn"), "https://replicate.com/", self)
+        link_button(btns2, _("wizard_paid_replicate_token_btn"), "https://replicate.com/account/api-tokens", self)
+        divider(inner)
 
-        # ══ 4. 火山引擎豆包 (v3 新增) ══
-        self._section(inner, "🫘", _("wizard_paid_ark_section_title"), _("wizard_paid_ark_section_sub"), PX)
-        self._info_card(
+        # ══ 3. 火山引擎豆包 Seedream ══
+        section_header(inner, "3", _("wizard_paid_ark_section_title"), _("wizard_paid_ark_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_ark_info_1"),
@@ -347,7 +245,6 @@ class PaidWizard(tk.Toplevel):
                 _("wizard_paid_ark_info_4"),
                 _("wizard_paid_ark_info_5"),
             ],
-            PX,
         )
         self.ark_var, self.ark_ent = key_field(
             inner, _("wizard_paid_ark_key_label"), self.cfg.get("volcengine_key", ""), padx=PX
@@ -360,27 +257,26 @@ class PaidWizard(tk.Toplevel):
         tk.Label(_box.master, text=_("wizard_paid_ark_model_hint"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
             side="left", padx=8
         )
-        btns4 = tk.Frame(inner, bg=C["bg"])
-        btns4.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(btns4, _("wizard_paid_ark_register_btn"), "https://www.volcengine.com/", self)
+        btns3 = tk.Frame(inner, bg=C["bg"])
+        btns3.pack(fill="x", padx=PX, pady=(8, 0))
+        link_button(btns3, _("wizard_paid_ark_register_btn"), "https://www.volcengine.com/", self)
         link_button(
-            btns4,
+            btns3,
             _("wizard_paid_ark_key_btn"),
             "https://console.volcengine.com/ark/region:ark+cn-beijing/overview",
             self,
         )
-        self._divider(inner)
+        divider(inner)
 
-        # ══ 5. Black Forest Labs ══
-        self._section(inner, "🌲", _("wizard_paid_bfl_section_title"), _("wizard_paid_bfl_section_sub"), PX)
-        self._info_card(
+        # ══ 4. Black Forest Labs ══
+        section_header(inner, "4", _("wizard_paid_bfl_section_title"), _("wizard_paid_bfl_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_bfl_info_1"),
                 _("wizard_paid_bfl_info_2"),
                 _("wizard_paid_bfl_info_3"),
             ],
-            PX,
         )
         self.bfl_var, self.bfl_ent = key_field(
             inner, _("wizard_paid_bfl_key_label"), self.cfg.get("bfl_key", ""), padx=PX
@@ -390,22 +286,21 @@ class PaidWizard(tk.Toplevel):
             BFL_TXT2IMG_MODELS, BFL_IMAGE_NAMES, self.cfg.get("bfl_model", BFL_TXT2IMG_DEFAULT)
         )
         self.bfl_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), bfl_values, bfl_current)
-        btns5 = tk.Frame(inner, bg=C["bg"])
-        btns5.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(btns5, _("wizard_paid_bfl_register_btn"), "https://dashboard.bfl.ai", self)
-        link_button(btns5, _("wizard_paid_bfl_key_btn"), "https://dashboard.bfl.ai/get-started", self)
-        self._divider(inner)
+        btns4 = tk.Frame(inner, bg=C["bg"])
+        btns4.pack(fill="x", padx=PX, pady=(8, 0))
+        link_button(btns4, _("wizard_paid_bfl_register_btn"), "https://dashboard.bfl.ai", self)
+        link_button(btns4, _("wizard_paid_bfl_key_btn"), "https://dashboard.bfl.ai/get-started", self)
+        divider(inner)
 
-        # ══ 6. xAI Grok Imagine ══
-        self._section(inner, "🤖", _("wizard_paid_xai_section_title"), _("wizard_paid_xai_section_sub"), PX)
-        self._info_card(
+        # ══ 5. xAI Grok Imagine ══
+        section_header(inner, "5", _("wizard_paid_xai_section_title"), _("wizard_paid_xai_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_xai_info_1"),
                 _("wizard_paid_xai_info_2"),
                 _("wizard_paid_xai_info_3"),
             ],
-            PX,
         )
         self.xai_var, self.xai_ent = key_field(
             inner, _("wizard_paid_xai_key_label"), self.cfg.get("xai_key", ""), padx=PX
@@ -415,22 +310,36 @@ class PaidWizard(tk.Toplevel):
             XAI_IMAGE_MODELS, XAI_IMAGE_NAMES, self.cfg.get("xai_model", XAI_IMAGE_DEFAULT)
         )
         self.xai_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), xai_values, xai_current)
+        btns5 = tk.Frame(inner, bg=C["bg"])
+        btns5.pack(fill="x", padx=PX, pady=(8, 0))
+        link_button(btns5, _("wizard_paid_xai_register_btn"), "https://x.ai/api", self)
+        link_button(btns5, _("wizard_paid_xai_key_btn"), "https://console.x.ai", self)
+        divider(inner)
+
+        # ══ 6. Google Gemini Nano Banana Pro（Key 在免费向导填写）══
+        section_header(inner, "6", _("wizard_paid_nb_section_title"), _("wizard_paid_nb_section_sub"), _TAG)
+        info_card(
+            inner,
+            [
+                _("wizard_paid_nb_info_1"),
+                _("wizard_paid_nb_info_2"),
+                _("wizard_paid_nb_info_3"),
+            ],
+        )
         btns6 = tk.Frame(inner, bg=C["bg"])
         btns6.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(btns6, _("wizard_paid_xai_register_btn"), "https://x.ai/api", self)
-        link_button(btns6, _("wizard_paid_xai_key_btn"), "https://console.x.ai", self)
-        self._divider(inner)
+        link_button(btns6, _("wizard_paid_nb_key_btn"), "https://aistudio.google.com/app/apikey", self)
+        divider(inner)
 
         # ══ 7. Ideogram 4.6（商业）══
-        self._section(inner, "🅰", _("wizard_paid_ideogram_section_title"), _("wizard_paid_ideogram_section_sub"), PX)
-        self._info_card(
+        section_header(inner, "7", _("wizard_paid_ideogram_section_title"), _("wizard_paid_ideogram_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_ideogram_info_1"),
                 _("wizard_paid_ideogram_info_2"),
                 _("wizard_paid_ideogram_info_3"),
             ],
-            PX,
         )
         self.ideo_var, self.ideo_ent = key_field(
             inner, _("wizard_paid_ideogram_key_label"), self.cfg.get("ideogram_key", ""), padx=PX
@@ -449,18 +358,17 @@ class PaidWizard(tk.Toplevel):
         btns7.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns7, _("wizard_paid_ideogram_register_btn"), "https://ideogram.ai/", self)
         link_button(btns7, _("wizard_paid_ideogram_key_btn"), "https://ideogram.ai/manage-api", self)
-        self._divider(inner)
+        divider(inner)
 
         # ══ 8. fal.ai FLUX（商业）══
-        self._section(inner, "⚡", _("wizard_paid_fal_section_title"), _("wizard_paid_fal_section_sub"), PX)
-        self._info_card(
+        section_header(inner, "8", _("wizard_paid_fal_section_title"), _("wizard_paid_fal_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_fal_info_1"),
                 _("wizard_paid_fal_info_2"),
                 _("wizard_paid_fal_info_3"),
             ],
-            PX,
         )
         self.fal_var, self.fal_ent = key_field(
             inner, _("wizard_paid_fal_key_label"), self.cfg.get("fal_key", ""), padx=PX
@@ -474,18 +382,17 @@ class PaidWizard(tk.Toplevel):
         btns8.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns8, _("wizard_paid_fal_register_btn"), "https://fal.ai/", self)
         link_button(btns8, _("wizard_paid_fal_key_btn"), "https://fal.ai/dashboard/keys", self)
-        self._divider(inner)
+        divider(inner)
 
         # ══ 9. Recraft V4.1（商业）══
-        self._section(inner, "🎭", _("wizard_paid_recraft_section_title"), _("wizard_paid_recraft_section_sub"), PX)
-        self._info_card(
+        section_header(inner, "9", _("wizard_paid_recraft_section_title"), _("wizard_paid_recraft_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_recraft_info_1"),
                 _("wizard_paid_recraft_info_2"),
                 _("wizard_paid_recraft_info_3"),
             ],
-            PX,
         )
         self.recraft_var, self.recraft_ent = key_field(
             inner, _("wizard_paid_recraft_key_label"), self.cfg.get("recraft_key", ""), padx=PX
@@ -519,18 +426,17 @@ class PaidWizard(tk.Toplevel):
         btns9.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(btns9, _("wizard_paid_recraft_register_btn"), "https://www.recraft.ai/", self)
         link_button(btns9, _("wizard_paid_recraft_key_btn"), "https://www.recraft.ai/profile/api", self)
-        self._divider(inner)
+        divider(inner)
 
         # ══ 10. MiniMax H3 Image（商业）══
-        self._section(inner, "🌀", _("wizard_paid_minimax_section_title"), _("wizard_paid_minimax_section_sub"), PX)
-        self._info_card(
+        section_header(inner, "10", _("wizard_paid_minimax_section_title"), _("wizard_paid_minimax_section_sub"), _TAG)
+        info_card(
             inner,
             [
                 _("wizard_paid_minimax_info_1"),
                 _("wizard_paid_minimax_info_2"),
                 _("wizard_paid_minimax_info_3"),
             ],
-            PX,
         )
         self.mm_var, self.mm_ent = key_field(
             inner, _("wizard_paid_minimax_key_label"), self.cfg.get("minimax_key", ""), padx=PX
@@ -549,13 +455,42 @@ class PaidWizard(tk.Toplevel):
             "https://platform.minimax.io/user-center/basic-information/interface-key",
             self,
         )
-        self._divider(inner)
+        divider(inner)
 
-        # ══ 11. 自动路由与付费预算 ══
-        self._section(inner, "🧭", _("wizard_paid_routing_section_title"), _("wizard_paid_routing_section_sub"), PX)
-        route_card = tk.Frame(inner, bg=C["panel"], highlightbackground=C["sep"], highlightthickness=1)
+        # ══ 11. Stability AI：接口已停服，排在最后；保留下来是为了存量配置还能显示与保存 ══
+        section_header(
+            inner, "11", _("wizard_paid_stability_section_title"), _("wizard_paid_stability_section_sub"), C["warn"]
+        )
+        info_card(
+            inner,
+            [
+                _("wizard_paid_stability_info_1"),
+                _("wizard_paid_stability_info_2"),
+            ],
+        )
+        self.stab_var, self.stab_ent = key_field(
+            inner, _("wizard_paid_stability_key_label"), self.cfg.get("stability_key", ""), padx=PX
+        )
+        stab_values, stab_current = model_choices(
+            STABILITY_TIERS, _stability_tier_names(), self.cfg.get("stability_model", "core")
+        )
+        self.stab_model_var, _box = dropdown_row(
+            inner, _("wizard_paid_stability_model_label"), stab_values, stab_current, width=26
+        )
+        btns11 = tk.Frame(inner, bg=C["bg"])
+        btns11.pack(fill="x", padx=PX, pady=(8, 0))
+        link_button(
+            btns11, _("wizard_paid_stability_notes_btn"), "https://platform.stability.ai/docs/start/release-notes", self
+        )
+        divider(inner)
+
+        # ══ 自动路由与付费预算（设置项，不占接口编号）══
+        section_header(
+            inner, None, _("wizard_paid_routing_section_title"), _("wizard_paid_routing_section_sub"), C["sub"]
+        )
+        route_card = tk.Frame(inner, bg=C["card"], highlightbackground=C["sep"], highlightthickness=1)
         route_card.pack(fill="x", padx=PX, pady=(4, 0))
-        route_inner = tk.Frame(route_card, bg=C["panel"])
+        route_inner = tk.Frame(route_card, bg=C["card"])
         route_inner.pack(fill="x", padx=16, pady=10)
         self.paid_opt_var = tk.BooleanVar(value=bool(self.cfg.get("paid_auto_opt_in", False)))
         tk.Checkbutton(
@@ -563,9 +498,9 @@ class PaidWizard(tk.Toplevel):
             text=_("wizard_paid_routing_opt_in"),
             variable=self.paid_opt_var,
             font=F["btn"],
-            bg=C["panel"],
+            bg=C["card"],
             fg=C["text"],
-            activebackground=C["panel"],
+            activebackground=C["card"],
             activeforeground=C["text"],
             selectcolor=C["entry"],
             anchor="w",
@@ -574,15 +509,15 @@ class PaidWizard(tk.Toplevel):
             route_inner,
             text=_("wizard_paid_routing_opt_in_hint"),
             font=F["small"],
-            bg=C["panel"],
+            bg=C["card"],
             fg=C["text_muted"],
             anchor="w",
             justify="left",
         )
         opt_hint.pack(fill="x", anchor="w", pady=(2, 8))
-        budget_row = tk.Frame(route_inner, bg=C["panel"])
+        budget_row = tk.Frame(route_inner, bg=C["card"])
         budget_row.pack(fill="x")
-        tk.Label(budget_row, text=_("wizard_paid_budget_label"), font=F["body"], bg=C["panel"], fg=C["sub"]).pack(
+        tk.Label(budget_row, text=_("wizard_paid_budget_label"), font=F["body"], bg=C["card"], fg=C["sub"]).pack(
             side="left"
         )
         budget_initial = parse_budget_input(self.cfg.get("paid_daily_budget_usd", 2.0), default=2.0)
@@ -594,20 +529,20 @@ class PaidWizard(tk.Toplevel):
             route_inner,
             text=_("wizard_paid_budget_hint"),
             font=F["small"],
-            bg=C["panel"],
+            bg=C["card"],
             fg=C["text_muted"],
             anchor="w",
             justify="left",
         )
         budget_hint.pack(fill="x", anchor="w", pady=(2, 0))
 
-        overage_row = tk.Frame(route_inner, bg=C["panel"])
+        overage_row = tk.Frame(route_inner, bg=C["card"])
         overage_row.pack(fill="x", pady=(8, 0))
         tk.Label(
             overage_row,
             text=_("wizard_paid_overage_budget_label"),
             font=F["body"],
-            bg=C["panel"],
+            bg=C["card"],
             fg=C["sub"],
         ).pack(side="left")
         overage_initial = parse_budget_input(self.cfg.get("free_overage_daily_budget_usd", 0.0), default=0.0)
@@ -617,33 +552,14 @@ class PaidWizard(tk.Toplevel):
             route_inner,
             text=_("wizard_paid_overage_budget_hint"),
             font=F["small"],
-            bg=C["panel"],
+            bg=C["card"],
             fg=C["text_muted"],
             anchor="w",
             justify="left",
         )
         overage_hint.pack(fill="x", anchor="w", pady=(2, 0))
         bind_wraplength(route_card, [opt_hint, budget_hint, overage_hint], padx_total=32, floor=200)
-
-    def _section(self, parent, icon, title, sub, px=24):
-        f = tk.Frame(parent, bg=C["bg"])
-        f.pack(fill="x", padx=px, pady=(16, 4))
-        tk.Label(f, text=f"{icon} {title}", font=F["h2"], bg=C["bg"], fg=C["text"]).pack(anchor="w")
-        tk.Label(f, text=sub, font=F["body"], bg=C["bg"], fg=C["warn"]).pack(anchor="w")
-
-    def _info_card(self, parent, lines, px=24):
-        card = tk.Frame(parent, bg=C["panel"], highlightbackground=C["sep"], highlightthickness=1)
-        card.pack(fill="x", padx=px, pady=(4, 0))
-        labels = []
-        for line in lines:
-            lbl = tk.Label(
-                card, text=line, font=F["body"], bg=C["panel"], fg=C["text_muted"], anchor="w", justify="left"
-            )
-            lbl.pack(fill="x", anchor="w", padx=16, pady=2)
-            labels.append(lbl)
-        bind_wraplength(card, labels)
-        # 底部留白占位：必须显式用卡片底色，否则按系统默认色渲染成白色竖条
-        tk.Label(card, text="", bg=card.cget("bg")).pack(pady=2)
+        tk.Frame(inner, bg=C["bg"], height=24).pack(fill="x")
 
     def _sync_recraft_style(self):
         """风格下拉只对 Recraft V3 生效：其余模型下禁用，不留可调但无效的控件。
@@ -652,9 +568,6 @@ class PaidWizard(tk.Toplevel):
         """
         is_v3 = self.recraft_model_var.get() == RECRAFT_IMAGE_NAMES.get(RECRAFT_V3, RECRAFT_V3)
         self.recraft_style_box.configure(state="readonly" if is_v3 else "disabled")
-
-    def _divider(self, parent):
-        tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)
 
     def _save(self):
         budget = parse_budget_input(self.budget_var.get())

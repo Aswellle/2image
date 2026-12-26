@@ -1,13 +1,16 @@
 """配置向导的版式一致性（真实 Tk，隔离配置目录）。
 
 · 手填的模型框 / 可选 Key 行与其他输入行同一套外观，位置和其他分区一致
-· 不占接口编号的分区（变体质量模式）用普通标题，不再挂字母徽标
+· 不占接口编号的分区（变体质量模式、自动路由与预算）用普通标题，不再挂徽标
+· 两个向导同一套零件：标题栏写窗口标题，分区带连续编号，说明卡同一组配色
 """
 
 from __future__ import annotations
 
 import tkinter as tk
+from tkinter import font as tkfont
 
+from config.fonts import F
 from config.i18n import STRINGS, _
 from config.settings import DEFAULT_CONFIG
 from config.theme import DARK_THEME as C
@@ -37,8 +40,45 @@ def _rows(entry: tk.Entry) -> tuple[list, int]:
     return slaves, [str(s) for s in slaves].index(str(entry.master.master))
 
 
+def _content_rows(win) -> list:
+    """向导可滚动内容区里按界面顺序排好的各行。"""
+    entry = win.oai_ent if hasattr(win, "oai_ent") else win.sf_entry
+    return _rows(entry)[0]
+
+
+def _badge_of(row):
+    """分区头一行返回它的徽标文字，其余行返回 None。"""
+    kids = row.winfo_children()
+    if kids and isinstance(kids[0], tk.Label) and str(kids[0].cget("bg")) == C["hl_deep"]:
+        return str(kids[0].cget("text")).strip()
+    return None
+
+
+def _numbered_sections(win) -> list[tuple[str, str]]:
+    """带编号徽标的分区：[(徽标文字, 分区标题), …]，按界面顺序。"""
+    return [
+        (_badge_of(row), str(row.winfo_children()[1].cget("text")).strip())
+        for row in _content_rows(win)
+        if _badge_of(row)
+    ]
+
+
 def _rows_between(slaves: list, start: int, end: int) -> list:
     return slaves[start + 1 : end]
+
+
+def _open(cls, app_obj):
+    _real, _cfg_backup = app_obj
+    return cls(_real.root, dict(DEFAULT_CONFIG), lambda _c: None)
+
+
+def _section_widgets(win, badge: str) -> list:
+    """某个编号分区从头到下一个分区头之间的全部控件。"""
+    rows = _content_rows(win)
+    badges = [_badge_of(row) for row in rows]
+    start = badges.index(badge)
+    end = next(i for i in range(start + 1, len(rows)) if badges[i] is not None)
+    return [c for row in rows[start:end] for c in _descendants(row)]
 
 
 def test_openrouter_model_field_matches_the_other_inputs(app):
@@ -120,3 +160,95 @@ def test_checkbox_labels_do_not_repeat_the_indicator():
     starts = [STRINGS[key][lang].lstrip() for key in ("wz_poll_enable", "wz_poll_website") for lang in ("zh-CN", "en")]
     repeated = [text for text in starts if text.startswith(("✅", "☑", "☑️", "✔", "✓"))]
     assert repeated == [], repeated
+
+
+def test_wizard_headers_repeat_the_window_title_in_one_font(app):
+    """标题栏的大标题就是窗口标题，两个向导同一字号。
+
+    免费向导的窗口叫「免费接口配置」，标题栏却写「配置接口密钥」，看不出
+    这里配的是哪一档；付费向导则为同一句话单开了一个文案键。
+    """
+    from ui.wizard_free import ConfigWizard
+    from ui.wizard_paid import PaidWizard
+
+    specs = set()
+    for cls in (ConfigWizard, PaidWizard):
+        w = _open(cls, app)
+        try:
+            header = w.winfo_children()[0]
+            title_lbl = next(c for c in header.winfo_children() if isinstance(c, tk.Label))
+            assert str(title_lbl.cget("text")) == w.title(), cls.__name__
+            actual = tkfont.Font(root=w, font=title_lbl.cget("font")).actual()
+            specs.add((actual["family"], actual["size"], actual["weight"]))
+        finally:
+            _destroy(w)
+    wanted = tkfont.Font(root=app[0].root, font=F["title"]).actual()
+    assert specs == {(wanted["family"], wanted["size"], wanted["weight"])}, specs
+
+
+def test_paid_wizard_numbers_its_sections_and_keeps_the_retired_one_last(app):
+    """付费向导的分区与免费向导同一套编号徽标，连续不跳号。
+
+    此前付费向导用表情符号当分区图标（💡 / 🎨 / 🌲 …），和免费向导的
+    编号对不上；已停服的 Stability 还排在第 2 位，占了最显眼的位置。
+    """
+    from ui.wizard_paid import PaidWizard
+
+    w = _open(PaidWizard, app)
+    try:
+        numbered = _numbered_sections(w)
+        texts = [str(lbl.cget("text")) for lbl in _descendants(w) if isinstance(lbl, tk.Label)]
+    finally:
+        _destroy(w)
+
+    assert [badge for badge, _title in numbered] == [str(n) for n in range(1, 12)], numbered
+    assert numbered[-1][1] == _("wizard_paid_stability_section_title"), numbered[-1]
+    # 自动路由是设置项，不占编号
+    assert any(t.strip() == _("wizard_paid_routing_section_title") for t in texts)
+    assert not [t for t in texts if t.strip() in ("12", "🧭")], "自动路由分区仍在挂编号 / 图标"
+
+
+def test_nano_banana_pro_section_points_to_the_shared_gemini_key(app):
+    """Nano Banana Pro 与免费向导的 Gemini 共用 Key：说明卡交代去处，这里不再放输入框。"""
+    from ui.wizard_paid import PaidWizard
+
+    w = _open(PaidWizard, app)
+    try:
+        widgets = _section_widgets(w, "6")
+        # 窗口销毁后控件查询会抛 TclError，先把要断言的内容取出来
+        entries = [c for c in widgets if isinstance(c, tk.Entry)]
+        buttons = [str(b.cget("text")) for b in widgets if isinstance(b, tk.Button)]
+        card = " ".join(str(lbl.cget("text")) for lbl in widgets if isinstance(lbl, tk.Label))
+    finally:
+        _destroy(w)
+
+    assert entries == [], "Nano Banana Pro 不该有自己的密钥输入框"
+    assert buttons == [_("wizard_paid_nb_key_btn")]
+    assert str(STRINGS["wizard_free_title"]["zh-CN"]).lstrip("🆓 ").strip() in card, card
+
+
+def test_nano_banana_pro_copy_names_the_free_wizard_by_its_window_title():
+    """说明卡按窗口标题指路，两种语言都指得过去。"""
+    for lang in ("zh-CN", "en"):
+        title = STRINGS["wizard_free_title"][lang].lstrip("🆓 ").strip()
+        assert title in STRINGS["wizard_paid_nb_info_1"][lang], (lang, title)
+
+
+def test_paid_info_cards_wear_the_free_wizard_colours(app):
+    """两个向导的说明卡同一组底色与字色（此前付费向导的卡片更深、字更暗）。"""
+    from ui.wizard_free import ConfigWizard
+    from ui.wizard_paid import PaidWizard
+
+    styles = {}
+    for cls in (ConfigWizard, PaidWizard):
+        w = _open(cls, app)
+        try:
+            found = set()
+            for row in _content_rows(w):
+                for lbl in _descendants(row):
+                    if isinstance(lbl, tk.Label) and str(lbl.cget("text")).startswith("•"):
+                        found.add((str(lbl.cget("bg")), str(lbl.cget("fg"))))
+            styles[cls.__name__] = found
+        finally:
+            _destroy(w)
+    assert styles == {"ConfigWizard": {(C["card"], C["sub"])}, "PaidWizard": {(C["card"], C["sub"])}}, styles

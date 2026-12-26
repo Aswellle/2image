@@ -923,7 +923,7 @@ STRINGS = {
     # ── Wizard 配置窗口 ─────────────────────────────────────
     "wizard_free_title": {
         "zh-CN": "🆓 免费接口配置",
-        "en": "🆓 Free API Configuration",
+        "en": "🆓 Free API Keys",
     },
     # ── 词库面板 ────────────────────────────────────────────
     "phrase_title": {
@@ -2048,15 +2048,11 @@ STRINGS = {
     # ── 付费接口向导 (wizard_paid.py) ──────────────────────
     "wizard_paid_title": {
         "zh-CN": "💎 付费接口配置",
-        "en": "💎 Paid API Config",
-    },
-    "wizard_paid_header_title": {
-        "zh-CN": "💎 付费接口配置",
-        "en": "💎 Paid API Config",
+        "en": "💎 Paid API Keys",
     },
     "wizard_paid_header_subtitle": {
-        "zh-CN": "GPT-Image / 豆包 / BFL / Stability / Replicate / xAI 及商业接口（Ideogram / fal.ai / Recraft / MiniMax）",
-        "en": "GPT-Image / Doubao / BFL / Stability / Replicate / xAI and commercial APIs (Ideogram / fal.ai / Recraft / MiniMax)",
+        "zh-CN": "GPT-Image / Nano Banana Pro / 豆包 / BFL / Replicate / xAI，以及商业接口（Ideogram / fal.ai / Recraft / MiniMax）",
+        "en": "GPT-Image / Nano Banana Pro / Doubao / BFL / Replicate / xAI, plus commercial APIs (Ideogram / fal.ai / Recraft / MiniMax)",
     },
     "wizard_paid_btn_save": {
         "zh-CN": "💾 保存配置",
@@ -2067,8 +2063,8 @@ STRINGS = {
         "en": "OpenAI GPT-Image",
     },
     "wizard_paid_openai_section_sub": {
-        "zh-CN": "支持文生图+图生图  |  4 种模型可选  |  按量计费",
-        "en": "Text-to-image + Image-to-image  |  4 models  |  Pay-as-you-go",
+        "zh-CN": "文生图 + 图生图 · 按量计费",
+        "en": "Text-to-image + Image-to-image · Pay-as-you-go",
     },
     "wizard_paid_openai_info_1": {
         "zh-CN": "• 模型族：GPT-Image 2.5 / 2.6（Flare·Sunburst，完整清单见下方「模型」下拉；默认 2.6 Sunburst，2026-11 发布）",
@@ -2111,12 +2107,12 @@ STRINGS = {
         "en": "🔑 Get API Key",
     },
     "wizard_paid_stability_section_title": {
-        "zh-CN": "Stability AI  (Stable Image)",
-        "en": "Stability AI  (Stable Image)",
+        "zh-CN": "Stability AI (Stable Image)",
+        "en": "Stability AI (Stable Image)",
     },
     "wizard_paid_stability_section_sub": {
-        "zh-CN": "⚠ 官方已于 2026-12-10 关停图像 API，请求不再成功",
-        "en": "⚠ The image APIs were retired on 2026-12-10; requests no longer succeed",
+        "zh-CN": "⚠ 图像 API 已于 2026-12-10 关停",
+        "en": "⚠ Image APIs retired 2026-12-10",
     },
     "wizard_paid_stability_info_1": {
         "zh-CN": "• 官方发布说明：图像、3D 与旧版 API 已于 2026-12-10（美东时间 23:59）整体关停",
@@ -2139,12 +2135,12 @@ STRINGS = {
         "en": "📄 Official release notes",
     },
     "wizard_paid_replicate_section_title": {
-        "zh-CN": "Replicate  (FLUX)",
-        "en": "Replicate  (FLUX)",
+        "zh-CN": "Replicate (FLUX)",
+        "en": "Replicate (FLUX)",
     },
     "wizard_paid_replicate_section_sub": {
-        "zh-CN": "FLUX 3.1 / FLUX 3 / FLUX.2 现役  |  社区模型丰富  |  按量计费",
-        "en": "FLUX 3.1 / FLUX 3 / FLUX.2 current  |  Rich community models  |  Pay-as-you-go",
+        "zh-CN": "FLUX 3.1 现役 · 社区模型丰富 · 按量计费",
+        "en": "FLUX 3.1 current · Rich community models · Pay-as-you-go",
     },
     "wizard_paid_replicate_info_1": {
         "zh-CN": "• FLUX 3.1 Image（默认），另有 FLUX 3 / FLUX.2 Pro 与旧版 FLUX 1.1 Pro / 1 Dev 可选",
@@ -2175,8 +2171,8 @@ STRINGS = {
         "en": "Volcengine Doubao Seedream",
     },
     "wizard_paid_ark_section_sub": {
-        "zh-CN": "Seedream 5.5 文生图 (官方最新)  |  原生图生图  |  按量计费",
-        "en": "Seedream 5.5 text-to-image (latest)  |  native image-to-image  |  Pay-as-you-go",
+        "zh-CN": "Seedream 5.5 · 原生图生图 · 按量计费",
+        "en": "Seedream 5.5 · Native I2I · Pay-as-you-go",
     },
     "wizard_paid_ark_info_1": {
         "zh-CN": "• Seedream 5.5（默认）：最新发布，多轮精准编辑 / 原生 RGBA，支持 1K ~ 4K 分辨率",
@@ -2219,8 +2215,8 @@ STRINGS = {
         "en": "Black Forest Labs (FLUX Official)",
     },
     "wizard_paid_bfl_section_sub": {
-        "zh-CN": "FLUX 3.1 / FLUX 3 / FLUX.2  |  最高写实质量  |  按量计费",
-        "en": "FLUX 3.1 / FLUX 3 / FLUX.2  |  Best photorealism  |  Pay-as-you-go",
+        "zh-CN": "FLUX 3.1 现役 · 最高写实质量 · 按量计费",
+        "en": "FLUX 3.1 current · Best photorealism · Pay-as-you-go",
     },
     "wizard_paid_bfl_info_1": {
         "zh-CN": "• FLUX 3.1 Image（默认）：2026-12 最新旗舰，最高 4K，单端点生成+编辑",
@@ -2252,8 +2248,8 @@ STRINGS = {
         "en": "xAI Grok Imagine",
     },
     "wizard_paid_xai_section_sub": {
-        "zh-CN": "文生图  |  2 种模型  |  按张计费",
-        "en": "Text-to-image  |  2 models  |  Pay per image",
+        "zh-CN": "文生图 · 2 种模型 · 按张计费",
+        "en": "Text-to-image · 2 models · Pay per image",
     },
     "wizard_paid_xai_info_1": {
         "zh-CN": "• 模型：grok-imagine-image-2.0（默认）/ grok-imagine-image",
@@ -2279,13 +2275,37 @@ STRINGS = {
         "zh-CN": "🔑 获取 API Key",
         "en": "🔑 Get API Key",
     },
+    "wizard_paid_nb_section_title": {
+        "zh-CN": "Google Gemini Nano Banana Pro",
+        "en": "Google Gemini Nano Banana Pro",
+    },
+    "wizard_paid_nb_section_sub": {
+        "zh-CN": "旗舰画质 · 按张计费",
+        "en": "Flagship quality · Pay per image",
+    },
+    "wizard_paid_nb_info_1": {
+        "zh-CN": "• 与「免费接口配置」里的 Gemini 共用同一个 API Key，无需单独申请；还没填写的话，先到那边填好",
+        "en": "• Shares the Gemini API key from Free API Keys — no separate key needed; enter it there first if you have not yet",
+    },
+    "wizard_paid_nb_info_2": {
+        "zh-CN": "• 画质高于 Nano Banana 系列，单价也更高：官方价 $0.134/张（本应用按 1K 档出图）；在主界面的接口下拉框中选择「💎 Nano Banana Pro」即可使用",
+        "en": "• Higher quality than the Nano Banana models at a higher price: $0.134 per image at the 1K tier this app requests; pick 'Nano Banana Pro' in the main window's provider dropdown to use it",
+    },
+    "wizard_paid_nb_info_3": {
+        "zh-CN": "• 按付费接口计费：自动模式默认不会调用它，需在下方开启「允许自动模式调用付费接口」；每次调用都计入付费日预算",
+        "en": "• Billed as a paid API: Auto mode leaves it out unless 'Allow Auto mode to use configured paid / commercial APIs' is enabled below, and every call counts against the daily paid budget",
+    },
+    "wizard_paid_nb_key_btn": {
+        "zh-CN": "🔑 获取 API Key",
+        "en": "🔑 Get API Key",
+    },
     "wizard_paid_ideogram_section_title": {
         "zh-CN": "Ideogram 4.6",
         "en": "Ideogram 4.6",
     },
     "wizard_paid_ideogram_section_sub": {
-        "zh-CN": "文字入图首选  |  海报 / LOGO / Banner 文字可读  |  按次计费",
-        "en": "Best for text-in-image  |  Readable text in posters / logos / banners  |  Pay-per-use",
+        "zh-CN": "文字入图首选 · 按次计费",
+        "en": "Best for text-in-image · Pay-per-use",
     },
     "wizard_paid_ideogram_info_1": {
         "zh-CN": "• 官方 v2 端点 ideogram-4-6（最新模型），文字渲染与排版为业内第一梯队，最高 4K",
@@ -2320,8 +2340,8 @@ STRINGS = {
         "en": "fal.ai FLUX",
     },
     "wizard_paid_fal_section_sub": {
-        "zh-CN": "写实高清  |  文生图 + 指令式编辑  |  按次计费",
-        "en": "Photoreal  |  Text-to-image + instruction editing  |  Pay-per-use",
+        "zh-CN": "写实高清 · 文生图 + 指令式编辑 · 按次计费",
+        "en": "Photoreal · Text-to-image + instruction editing · Pay-per-use",
     },
     "wizard_paid_fal_info_1": {
         "zh-CN": "• 文生图：FLUX 3.1（默认，2026-12 最新旗舰，1k/2k/4k 档）或 FLUX.2 Pro（支持 seed 与精确尺寸）",
@@ -2352,8 +2372,8 @@ STRINGS = {
         "en": "Recraft V4.1",
     },
     "wizard_paid_recraft_section_sub": {
-        "zh-CN": "设计 / 插画 / 矢量风格  |  品牌 VI  |  按次计费",
-        "en": "Design / illustration / vector styles  |  Brand VI  |  Pay-per-use",
+        "zh-CN": "设计 / 插画 / 矢量风格 · 品牌 VI · 按次计费",
+        "en": "Design / illustration / vector styles · Brand VI · Pay-per-use",
     },
     "wizard_paid_recraft_info_1": {
         "zh-CN": "• 模型：recraftv4_1（默认，$0.035/张）/ recraftv4_1_flash_v2（极速低价，$0.007/张）/ recraftv3（旧版）",
@@ -2400,8 +2420,8 @@ STRINGS = {
         "en": "MiniMax H3 Image",
     },
     "wizard_paid_minimax_section_sub": {
-        "zh-CN": "文生图 + 参考图编辑  |  最高 20MP  |  按量计费",
-        "en": "Text-to-image + reference editing  |  Up to 20MP  |  Usage-based",
+        "zh-CN": "文生图 + 参考图编辑 · 最高 20MP · 按量计费",
+        "en": "Text-to-image + reference editing · Up to 20MP · Usage-based",
     },
     "wizard_paid_minimax_info_1": {
         "zh-CN": "• 模型：MiniMax-H3-Image（默认）/ H3-Image-Highspeed（更快）",
@@ -2461,8 +2481,8 @@ STRINGS = {
         "en": "Free-tier overage budget (USD):",
     },
     "wizard_paid_overage_budget_hint": {
-        "zh-CN": "可能产生按量费用的接口（SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together）单独计入此桶；0 = 不启用（默认）",
-        "en": "Providers that may bill per use (SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together) are counted in this separate bucket; 0 = disabled (default)",
+        "zh-CN": "可能产生按量费用的接口单独计入此桶：硅基流动 / Gemini / OpenRouter / Segmind / ModelsLab / Together / Bria / 通义万相；0 = 不启用（默认）",
+        "en": "Providers that may bill per use are counted in this separate bucket: SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together / Bria / Tongyi Wanxiang; 0 = disabled (default)",
     },
     "wizard_paid_overage_budget_invalid": {
         "zh-CN": "免费档超额预算必须是 ≥ 0 的数字（0 表示不启用）",
@@ -3175,10 +3195,6 @@ STRINGS = {
     "wz_close_msg": {
         "zh-CN": "有未保存的更改，确定关闭？",
         "en": "You have unsaved changes. Close anyway?",
-    },
-    "wz_hdr_title": {
-        "zh-CN": "⚙  配置接口密钥",
-        "en": "⚙  Configure API Keys",
     },
     "wz_hdr_subtitle": {
         "zh-CN": "保存一次即可，下次启动无需重填",

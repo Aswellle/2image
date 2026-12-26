@@ -11,7 +11,7 @@ once a quota is gone (see OVERAGE_PROVIDERS in services/generation/budget.py).
 """
 
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 from typing import Callable
 
 from config.fonts import F
@@ -27,10 +27,20 @@ from config.model_catalog import (
 from config.theme import DARK_THEME as C
 from config.ui_geometry import scaled
 from services.providers.openrouter import DEFAULT_MODEL as OPENROUTER_DEFAULT_MODEL
-from ui.components import bind_follower_wrap, bind_wraplength, wheel_steps
+from ui.components import bind_wraplength
 from ui.components.choice_row import dropdown_row
 from ui.components.key_field import inline_entry, key_field
 from ui.components.link_button import link_button
+from ui.components.wizard_kit import (
+    PADX,
+    action_bar,
+    divider,
+    header_bar,
+    hint,
+    info_card,
+    scroll_area,
+    section_header,
+)
 from ui.model_choice import model_choices, model_id_from_display
 
 
@@ -88,7 +98,7 @@ class ConfigWizard(tk.Toplevel):
             _var.trace("w", lambda *_: setattr(self, "_dirty", True))
 
     # ── 关闭 ──────────────────────────────────────────────────
-    # 滚轮绑定挂在窗口自身（见 _build），随窗口销毁自动失效，无需解绑
+    # 滚轮绑定挂在窗口自身（见 wizard_kit.scroll_area），随窗口销毁自动失效，无需解绑
     def _on_close(self):
         if self._closing:
             return
@@ -111,102 +121,17 @@ class ConfigWizard(tk.Toplevel):
         self.destroy()
 
     def _build(self):
-        PX = 24
-
-        # 底部按钮
-        bot = tk.Frame(self, bg=C["panel"])
-        bot.pack(fill="x", side="bottom")
-        tk.Button(
-            bot,
-            text=_("btn_save_and_start"),
-            font=F["h2"],
-            bg=C["ok"],
-            fg=C["ok_fg"],
-            bd=0,
-            padx=24,
-            pady=10,
-            cursor="hand2",
-            command=self._save,
-        ).pack(side="right", padx=20, pady=12)
-        tk.Button(
-            bot,
-            text=_("btn_skip"),
-            font=F["body"],
-            bg=C["panel"],
-            fg=C["sub"],
-            bd=0,
-            padx=16,
-            pady=10,
-            cursor="hand2",
-            command=self._on_close,
-        ).pack(side="right", pady=12)
-
-        # 标题栏：副标题独占标题下方整行并按行宽折行——高 DPI 缩放
-        # 下标题与副标题同行会超出固定窗宽被 pack 裁剪，堆叠后任意
-        # 缩放/语言都稳健
-        hdr = tk.Frame(self, bg=C["acc"])
-        hdr.pack(fill="x")
-        tk.Label(hdr, text=_("wz_hdr_title"), font=(F["_sans"], 16, "bold"), bg=C["acc"], fg="white").pack(
-            anchor="w", padx=20, pady=(14, 2)
-        )
-        hdr_sub = tk.Label(
-            hdr, text=_("wz_hdr_subtitle"), font=F["body"], bg=C["acc"], fg=C["sub"], anchor="w", justify="left"
-        )
-        hdr_sub.pack(fill="x", padx=20, pady=(0, 10))
-        bind_wraplength(hdr, [hdr_sub], padx_total=40, floor=200)
-
-        # 可滚动内容区
-        fo = tk.Frame(self, bg=C["bg"])
-        fo.pack(fill="both", expand=True)
-        cv = tk.Canvas(fo, bg=C["bg"], bd=0, highlightthickness=0)
-        vsb = ttk.Scrollbar(fo, orient="vertical", command=cv.yview)
-        cv.configure(yscrollcommand=vsb.set)
-        vsb.pack(side="right", fill="y")
-        cv.pack(side="left", fill="both", expand=True)
-        inner = tk.Frame(cv, bg=C["bg"])
-        cwin = cv.create_window((0, 0), window=inner, anchor="nw")
-        inner.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
-        cv.bind("<Configure>", lambda e: cv.itemconfig(cwin, width=e.width))
-
-        _wheel_acc = [0.0]  # 滚轮不足一格的增量累计器
-
-        def _scroll_win(e):
-            if self._closing:
-                return
-            try:
-                steps = wheel_steps(_wheel_acc, e.delta)
-                if steps:
-                    cv.yview_scroll(steps, "units")
-            except tk.TclError:
-                pass
-
-        def _scroll_up(e):
-            if self._closing:
-                return
-            try:
-                cv.yview_scroll(-1, "units")
-            except tk.TclError:
-                pass
-
-        def _scroll_dn(e):
-            if self._closing:
-                return
-            try:
-                cv.yview_scroll(1, "units")
-            except tk.TclError:
-                pass
-
-        # 滚轮绑在窗口自身：bind_all 是进程级的唯一槽位，会冲掉/被冲掉
-        # 其他窗口（统计看板、对比窗）的滚轮绑定
-        self.bind("<MouseWheel>", _scroll_win)
-        self.bind("<Button-4>", _scroll_up)
-        self.bind("<Button-5>", _scroll_dn)
+        PX = PADX
+        # 标题栏写窗口标题：此前是「配置接口密钥」，与窗口标题「免费接口配置」对不上
+        header_bar(self, _("wizard_free_title"), _("wz_hdr_subtitle"), bg=C["acc"], subtitle_fg=C["sub"])
+        action_bar(self, _("btn_save_and_start"), self._save, _("btn_skip"), self._on_close)
+        _canvas, inner = scroll_area(self)
 
         # ════════════════════════════════════════════════════════
         #   1. 硅基流动（强烈推荐）
         # ══════════════════════════════════════════════════════
-        self._section(inner, "1", _("wz_sf_title"), _("wz_sf_tag"), C["ok"], PX)
-        self._info_card(
+        section_header(inner, "1", _("wz_sf_title"), _("wz_sf_tag"), C["ok"], PX)
+        info_card(
             inner,
             [
                 _("wz_sf_info1"),
@@ -220,14 +145,14 @@ class ConfigWizard(tk.Toplevel):
         sf_btns.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(sf_btns, _("wz_sf_register"), "https://cloud.siliconflow.cn/", self)
         link_button(sf_btns, _("wz_sf_get_key"), "https://cloud.siliconflow.cn/account/ak", self)
-        self._hint(inner, _("wz_sf_hint"), PX)
+        hint(inner, _("wz_sf_hint"), PX)
 
         # ══════════════════════════════════════════════════════
         #   2. Pollinations.AI（完全免费，无需 Key）
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "2", _("wz_poll_title"), _("wz_poll_tag"), C["ok"], PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "2", _("wz_poll_title"), _("wz_poll_tag"), C["ok"], PX)
+        info_card(
             inner,
             [
                 _("wz_poll_info1"),
@@ -267,9 +192,9 @@ class ConfigWizard(tk.Toplevel):
         # ══════════════════════════════════════════════════════
         #   3. Cloudflare Workers AI
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "3", _("wz_cf_title"), _("wz_cf_tag"), "#60a5fa", PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "3", _("wz_cf_title"), _("wz_cf_tag"), "#60a5fa", PX)
+        info_card(
             inner,
             [
                 _("wz_cf_info1"),
@@ -293,14 +218,14 @@ class ConfigWizard(tk.Toplevel):
         link_button(cf_btns, _("wz_cf_register"), "https://dash.cloudflare.com", self)
         link_button(cf_btns, _("wz_cf_create_token"), "https://dash.cloudflare.com/profile/api-tokens", self)
         link_button(cf_btns, _("wz_cf_docs"), "https://developers.cloudflare.com/workers-ai/models/", self)
-        self._hint(inner, _("wz_cf_hint"), PX)
+        hint(inner, _("wz_cf_hint"), PX)
 
         # ══════════════════════════════════════════════════════
         #   4. ModelsLab
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "4", _("wz_ml_title"), _("wz_ml_tag"), "#a78bfa", PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "4", _("wz_ml_title"), _("wz_ml_tag"), "#a78bfa", PX)
+        info_card(
             inner,
             [
                 _("wz_ml_info1"),
@@ -315,14 +240,14 @@ class ConfigWizard(tk.Toplevel):
         ml_btns.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(ml_btns, _("wz_ml_register"), "https://modelslab.com", self)
         link_button(ml_btns, _("wz_ml_get_key"), "https://modelslab.com/dashboard/api-keys", self)
-        self._hint(inner, _("wz_ml_hint"), PX)
+        hint(inner, _("wz_ml_hint"), PX)
 
         # ══════════════════════════════════════════════════════
         #   5. Segmind（注册送 $5）
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "5", _("wz_sg_title"), _("wz_sg_tag"), C["gold"], PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "5", _("wz_sg_title"), _("wz_sg_tag"), C["gold"], PX)
+        info_card(
             inner,
             [
                 _("wz_sg_info1"),
@@ -340,9 +265,9 @@ class ConfigWizard(tk.Toplevel):
         # ══════════════════════════════════════════════════════
         #   6. HuggingFace
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "6", _("wz_hf_title"), _("wz_hf_tag"), C["warn"], PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "6", _("wz_hf_title"), _("wz_hf_tag"), C["warn"], PX)
+        info_card(
             inner,
             [
                 _("wz_hf_info1"),
@@ -359,9 +284,9 @@ class ConfigWizard(tk.Toplevel):
         # ══════════════════════════════════════════════════════
         #   7. StableHorde（兜底）
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "7", _("wz_sh_title"), _("wz_sh_tag"), C["sub"], PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "7", _("wz_sh_title"), _("wz_sh_tag"), C["sub"], PX)
+        info_card(
             inner,
             [
                 _("wz_sh_info1"),
@@ -379,10 +304,10 @@ class ConfigWizard(tk.Toplevel):
         # ══════════════════════════════════════════════════════
         #   8. Together AI（v5 新增）
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
+        divider(inner)
         # 弃用提示用警示色：这一档的标签写的是官方弃用日期，不是卖点
-        self._section(inner, "8", _("wz_ta_title"), _("wz_ta_tag"), C["warn"], PX)
-        self._info_card(
+        section_header(inner, "8", _("wz_ta_title"), _("wz_ta_tag"), C["warn"], PX)
+        info_card(
             inner,
             [
                 _("wz_ta_info1"),
@@ -396,14 +321,14 @@ class ConfigWizard(tk.Toplevel):
         ta_btns.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(ta_btns, _("wz_ta_register"), "https://api.together.ai/", self)
         link_button(ta_btns, _("wz_ta_get_key"), "https://api.together.ai/settings/api-keys", self)
-        self._hint(inner, _("wz_ta_hint"), PX)
+        hint(inner, _("wz_ta_hint"), PX)
 
         # ══════════════════════════════════════════════════════
         #   9. Google Gemini Nano Banana（v5 新增，v7 更新）
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "9", _("wz_gm_title"), _("wz_gm_tag"), C["ok"], PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "9", _("wz_gm_title"), _("wz_gm_tag"), C["ok"], PX)
+        info_card(
             inner,
             [
                 _("wz_gm_info1"),
@@ -418,7 +343,7 @@ class ConfigWizard(tk.Toplevel):
         gm_btns.pack(fill="x", padx=PX, pady=(8, 0))
         link_button(gm_btns, _("wz_gm_register"), "https://aistudio.google.com/", self)
         link_button(gm_btns, _("wz_gm_get_key"), "https://aistudio.google.com/app/apikey", self)
-        self._hint(inner, _("wz_gm_hint"), PX)
+        hint(inner, _("wz_gm_hint"), PX)
         self._gemini_name_to_id = {v: k for k, v in GEMINI_IMAGE_NAMES.items()}
         gm_values, gm_current = model_choices(
             GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES, self.cfg.get("gemini_model", GEMINI_IMAGE_DEFAULT)
@@ -428,9 +353,9 @@ class ConfigWizard(tk.Toplevel):
         # ══════════════════════════════════════════════════════
         #   10. 阿里云 DashScope 通义万相（v7 新增）
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "10", _("wz_ds_title"), _("wz_ds_tag"), "#ff6a00", PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "10", _("wz_ds_title"), _("wz_ds_tag"), "#ff6a00", PX)
+        info_card(
             inner,
             [
                 # 默认模型取自目录：目录换代时介绍跟着变，不再写死旧模型名
@@ -456,9 +381,9 @@ class ConfigWizard(tk.Toplevel):
         # ══════════════════════════════════════════════════════
         #   11. Bria AI（v7 新增）
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "11", _("wz_br_title"), _("wz_br_tag"), C["purple_soft"], PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "11", _("wz_br_title"), _("wz_br_tag"), C["purple_soft"], PX)
+        info_card(
             inner,
             [
                 _("wz_br_info1"),
@@ -475,9 +400,9 @@ class ConfigWizard(tk.Toplevel):
         # ══════════════════════════════════════════════════════
         #   12. OpenRouter 统一 Image API
         # ══════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, "12", _("wz_or_title"), _("wz_or_tag"), C["ok"], PX)
-        self._info_card(
+        divider(inner)
+        section_header(inner, "12", _("wz_or_title"), _("wz_or_tag"), C["ok"], PX)
+        info_card(
             inner,
             [
                 _("wz_or_info1"),
@@ -501,8 +426,8 @@ class ConfigWizard(tk.Toplevel):
         # ════════════════════════════════════════════════════════
         #   变体质量模式（设置项，不占接口编号）
         # ════════════════════════════════════════════════════════
-        self._divider(inner)
-        self._section(inner, None, _("wz_qual_title"), _("wz_qual_subtitle"), C["warn"], PX)
+        divider(inner)
+        section_header(inner, None, _("wz_qual_title"), _("wz_qual_subtitle"), C["sub"], PX)
 
         qual_card = tk.Frame(inner, bg=C["card"], highlightbackground=C["sep"], highlightthickness=1)
         qual_card.pack(fill="x", padx=PX, pady=(4, 0))
@@ -536,7 +461,7 @@ class ConfigWizard(tk.Toplevel):
             bind_wraplength(row, [note], padx_total=36)
 
         # ── 启动选项 ────────────────────────────────────────────
-        self._divider(inner)
+        divider(inner)
         opts_f = tk.Frame(inner, bg=C["bg"])
         opts_f.pack(fill="x", padx=PX, pady=(0, 24))
         # 勾选项语义是「下次启动不再显示」，必须与 show_wizard_on_start
@@ -553,49 +478,6 @@ class ConfigWizard(tk.Toplevel):
             activeforeground=C["text"],
             selectcolor=C["entry"],
         ).pack(anchor="w")
-
-    # ── 辅助控件 ───────────────────────────────────────────────
-    def _section(self, parent, num, title, tag, tag_color, px=24):
-        """Numbered provider header, or a plain one when ``num`` is None."""
-        f = tk.Frame(parent, bg=C["bg"])
-        f.pack(fill="x", padx=px, pady=(16, 4))
-        leaders = []
-        if num is not None:
-            badge = tk.Label(f, text=f" {num} ", font=F["btn"], bg=C["hl_deep"], fg="white")
-            badge.pack(side="left")
-            leaders.append(badge)
-            title = f"  {title}"
-        title_lbl = tk.Label(f, text=title, font=F["h1"], bg=C["bg"], fg=C["text"])
-        title_lbl.pack(side="left")
-        tag_lbl = tk.Label(f, text=f"  {tag}", font=F["body"], bg=C["bg"], fg=tag_color, anchor="w", justify="left")
-        tag_lbl.pack(side="left")
-        # 分区标签换行绑定：英文标签更长，不绑定会溢出窗口右缘被裁
-        bind_follower_wrap(f, tag_lbl, [*leaders, title_lbl], extra=28)
-
-    def _info_card(self, parent, lines, px=24):
-        card = tk.Frame(parent, bg=C["card"], highlightbackground=C["sep"], highlightthickness=1)
-        card.pack(fill="x", padx=px, pady=(4, 0))
-        labels = []
-        for line in lines:
-            lbl = tk.Label(card, text=line, font=F["body"], bg=C["card"], fg=C["sub"], anchor="w", justify="left")
-            lbl.pack(fill="x", anchor="w", padx=16, pady=2)
-            labels.append(lbl)
-        bind_wraplength(card, labels)
-        # 底部留白占位：必须显式用卡片底色，否则按系统默认色渲染成白色竖条
-        tk.Label(card, text="", bg=card.cget("bg")).pack(pady=2)
-
-    def _hint(self, parent, text, px=24):
-        # 换行宽度跟随内容区宽度：写死的 740 在窄窗口下比内容区还宽，行尾被裁。
-        # 每条提示各用自己的容器做绑定——同一路径上挂多个 <Configure> 会互相覆盖
-        # （内容区自身的绑定负责滚动区域）
-        box = tk.Frame(parent, bg=C["bg"])
-        box.pack(fill="x", padx=px, pady=(6, 0))
-        lbl = tk.Label(box, text=text, font=F["body_i"], bg=C["bg"], fg=C["warn"], justify="left", anchor="w")
-        lbl.pack(fill="x")
-        bind_wraplength(box, [lbl], padx_total=0)
-
-    def _divider(self, parent):
-        tk.Frame(parent, bg=C["sep"], height=1).pack(fill="x", padx=24, pady=12)
 
     def _save(self):
         self.cfg["sf_key"] = self.sf_var.get().strip()

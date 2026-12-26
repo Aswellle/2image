@@ -75,6 +75,29 @@ def test_wizard_tags_name_the_announced_retirement_dates():
             assert date in text, f"{key}[{lang}] 没有写出官方公布的日期 {date}"
 
 
+# 超额预算提示必须点全每一个可能按量计费的免费档接口（此前漏了 Bria 与通义万相）
+OVERAGE_LABELS = {
+    "siliconflow": ("硅基流动", "SiliconFlow"),
+    "gemini": ("Gemini", "Gemini"),
+    "openrouter": ("OpenRouter", "OpenRouter"),
+    "segmind": ("Segmind", "Segmind"),
+    "modelslab": ("ModelsLab", "ModelsLab"),
+    "together_ai": ("Together", "Together"),
+    "bria_ai": ("Bria", "Bria"),
+    "dashscope_qwen": ("通义万相", "Tongyi Wanxiang"),
+}
+
+
+def test_overage_budget_hint_names_every_overage_provider():
+    from services.generation.budget import OVERAGE_PROVIDERS
+
+    assert set(OVERAGE_LABELS) == set(OVERAGE_PROVIDERS)
+    for lang, index in (("zh-CN", 0), ("en", 1)):
+        text = STRINGS["wizard_paid_overage_budget_hint"][lang]
+        missing = [pid for pid, labels in OVERAGE_LABELS.items() if labels[index] not in text]
+        assert missing == [], (lang, missing)
+
+
 def test_readme_provider_tables_no_longer_promises_retired_quotas():
     root = Path(__file__).resolve().parent.parent
     found = []
