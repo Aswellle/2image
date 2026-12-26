@@ -221,8 +221,9 @@ def test_cloudflare_copy_does_not_promise_a_fixed_image_count():
 
 
 def test_xai_estimate_uses_the_default_model_tier():
-    """默认模型是 2.0 档：预算估算不能按更便宜的基础档取值。"""
+    """默认模型是 2.0 档，且界面多数横图尺寸会请求 2k：预算估算按官方价格矩阵的
+    2.0 + 2k（$0.06）取值，不能按更便宜的基础档或 1k 档取。"""
     from config.model_catalog import XAI_IMAGE_DEFAULT
 
     assert "2.0" in XAI_IMAGE_DEFAULT
-    assert PRICING_USD_PER_IMAGE["xai_grok"] == 0.04
+    assert PRICING_USD_PER_IMAGE["xai_grok"] == 0.06

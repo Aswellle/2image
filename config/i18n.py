@@ -2284,8 +2284,8 @@ STRINGS = {
         "en": "• Aspect-ratio and 1k / 2k resolution control, auto-matched to the selected size",
     },
     "wizard_paid_xai_info_3": {
-        "zh-CN": "• 按张计费（约 $0.02–0.04/张）；如有赠送额度，以 xAI 控制台的账单页为准",
-        "en": "• Per-image billing (~$0.02–0.04/image); any promotional credits are shown on the xAI console billing page",
+        "zh-CN": "• 按张计费：grok-imagine-image $0.02/张；2.0 按分辨率 $0.04（1k）/ $0.06（2k）；如有赠送额度，以 xAI 控制台的账单页为准",
+        "en": "• Per-image billing: grok-imagine-image $0.02; 2.0 costs $0.04 (1k) / $0.06 (2k) by resolution; any promotional credits are shown on the xAI console billing page",
     },
     "wizard_paid_xai_key_label": {
         "zh-CN": "xAI API Key:",
