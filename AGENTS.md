@@ -52,7 +52,7 @@ main.py  (entry: DPI → fonts → legacy-data migration → DB init → tk.Tk �
               ├── wizard_llm.py      ← LLM credentials for prompt assistant (separate from image wizards)
               ├── wizard_paid.py     ← paid API key config
               ├── about_dialog.py    ← About window + state-machine update flow
-              ├── components/        ← toast notifications, state label widgets
+              ├── components/        ← toast notifications, shared widgets (wizard parts, key rows, dropdowns, links)
               ├── history/           ← sidebar thumbnail pipeline
               └── stats_dashboard.py ← yearly heatmap and statistics（查询在后台线程）
 ```
@@ -362,6 +362,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 - `SidebarProtocol` for `ui/sidebar.py`, `MainContentProtocol` for `ui/main_content.py`
 - Toplevel windows (ImageViewerWindow, PromptWizard, PhrasePanel) use lazy singleton pattern: `if self._viewer_win is None: create; else: lift()`
 - Config wizards receive `(parent, cfg, on_save)` — edit a copy, call `on_save(new_cfg)` on commit
+- All three wizards (`wizard_free.py`, `wizard_paid.py`, `wizard_llm.py`) are assembled from `ui/components/wizard_kit.py` (`header_bar` / `scroll_area` / `section_header` / `info_card` / `hint` / `divider` / `action_bar`) plus `key_field.py`, `choice_row.py` and `link_button.py` — build new sections from these instead of hand-rolling rows (`tests/test_wizard_state.py`, `tests/test_wizard_layout.py`, `tests/test_external_link.py` guard it). Numbered sections are providers; settings sections pass `num=None`
 - Panels write to `self.app.pt` (main Text widget) for prompt insertion
 - Panels read from `self.app.cfg` for API keys and settings
 
@@ -523,7 +524,7 @@ manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
    - Raise `ValueError` on missing key; call `validate_image_url()` before downloading any URL from the API response
 2. No manual registration needed — `services/providers/__init__.py` auto-discovers via `pkgutil.iter_modules`
 3. Add config key to `DEFAULT_CONFIG` in `config/settings.py`
-4. Add wizard UI card in `ui/wizard_free.py` or `ui/wizard_paid.py`, then register the stable ID in `WIZARD_CONFIGURED` (`services/providers/__init__.py`) — this is what makes missing-key prompts and the img2img dropdown agree with reality (`tests/test_registry_consistency.py` locks both)
+4. Add a numbered section in `ui/wizard_free.py` or `ui/wizard_paid.py` (`section_header` → `info_card` → `key_field` → `dropdown_row` where the family has a catalog → `link_button`s), then register the stable ID in `WIZARD_CONFIGURED` (`services/providers/__init__.py`) — this is what makes missing-key prompts and the img2img dropdown agree with reality (`tests/test_registry_consistency.py` locks both)
 5. If commercial tier: use `try/except ImportError` wrapper in `__init__.py` (see `ideogram.py` pattern) so app starts even if import fails
 6. Add the stable ID to `services/generation/scenes.py::ROUTES` if it should participate in scene-based smart routing; key availability, paid opt-in and daily budget gating are applied automatically by `services/generation/router.py`
 
