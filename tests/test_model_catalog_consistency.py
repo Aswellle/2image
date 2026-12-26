@@ -162,6 +162,7 @@ def test_retired_model_ids_absent_from_wizards():
         "gpt-image-1",
         "gpt-image-1-mini",
         "gpt-image-1.5",
+        "gpt-image-2",
         "doubao-seedream-4-0-t2i",
         "doubao-seedream-4-5-251128",
         "doubao-seedream-4-0-250828",

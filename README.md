@@ -138,7 +138,7 @@ python main.py
 
 | 接口 | 特点 | 定价参考 |
 |---|---|---|
-| **💎 OpenAI GPT-Image** | gpt-image-2 默认（2.5 / 2.6 Flare·Sunburst 可选），文生图与参考图编辑 | 按次计费 |
+| **💎 OpenAI GPT-Image** | gpt-image-2.6-sunburst 默认（2.5 / 2.6 Flare·Sunburst 可选），文生图与参考图编辑 | 按次计费 |
 | **💎 Nano Banana Pro** | Gemini 3 Pro Image，高画质文生图与图生图，复用 Gemini Key | 按量计费 |
 | **💎 Black Forest Labs FLUX** | 官方 FLUX.2 单端点文生图与图生图（flux-2-pro 默认） | 按量计费 |
 | **💎 Stability AI** | SD3.5-large / core，支持图生图与「变化强度」控制 | 按积分计费 |

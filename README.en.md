@@ -139,7 +139,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 
 | API | Features | Pricing |
 |---|---|---|
-| **💎 OpenAI GPT-Image** | gpt-image-2 default (2.5 / 2.6 Flare·Sunburst optional), text-to-image & reference image editing | Per-request |
+| **💎 OpenAI GPT-Image** | gpt-image-2.6-sunburst default (2.5 / 2.6 Flare·Sunburst optional), text-to-image & reference image editing | Per-request |
 | **💎 Nano Banana Pro** | Gemini 3 Pro Image, high-quality text-to-image and img2img, reuses Gemini key | Pay-per-use |
 | **💎 Black Forest Labs FLUX** | Official FLUX.2 single endpoint for text-to-image & img2img (flux-2-pro default) | Pay-per-use |
 | **💎 Stability AI** | SD3.5-large / core, supports img2img with a "strength" control | Per-credit |

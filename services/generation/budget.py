@@ -30,7 +30,7 @@ SPEND_FILE = os.path.join(APP_DIR, "spend.json")
 # 近似值，偏高取整 —— 预算守卫宁可早停。新付费供应商接入时在此补一行；
 # 模型换代时同步校准锚点名与单价（v2.10 校准：FLUX.2 单价高于 1.1 代）。
 PRICING_USD_PER_IMAGE: dict[str, float] = {
-    "openai_image": 0.05,  # gpt-image-2
+    "openai_image": 0.05,  # gpt-image-2.6-sunburst（1024²：medium $0.043、high $0.053）
     "stability_ai": 0.04,  # core
     "replicate_flux": 0.06,  # flux-2-pro
     # provider 文档口径：基础版 $0.02、2.0 版 $0.04；默认模型是 2.0，按高的取

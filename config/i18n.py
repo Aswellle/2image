@@ -2079,20 +2079,20 @@ STRINGS = {
         "en": "OpenAI GPT-Image",
     },
     "wizard_paid_openai_section_sub": {
-        "zh-CN": "支持文生图+图生图  |  5 种模型可选  |  按量计费",
-        "en": "Text-to-image + Image-to-image  |  5 models  |  Pay-as-you-go",
+        "zh-CN": "支持文生图+图生图  |  4 种模型可选  |  按量计费",
+        "en": "Text-to-image + Image-to-image  |  4 models  |  Pay-as-you-go",
     },
     "wizard_paid_openai_info_1": {
-        "zh-CN": "• 模型族：GPT-Image 2 / 2.5 / 2.6（完整清单见下方「模型」下拉，2.6 为 2026-11 最新）",
-        "en": "• Model family: GPT-Image 2 / 2.5 / 2.6 (full list in the Model dropdown; 2.6 is the newest, Nov 2026)",
+        "zh-CN": "• 模型族：GPT-Image 2.5 / 2.6（Flare·Sunburst，完整清单见下方「模型」下拉；默认 2.6 Sunburst，2026-11 发布）",
+        "en": "• Model family: GPT-Image 2.5 / 2.6 (Flare·Sunburst, full list in the Model dropdown; 2.6 Sunburst is the default, released Nov 2026)",
     },
     "wizard_paid_openai_info_2": {
-        "zh-CN": "• GPT-Image 2+ 支持任意分辨率（16 的倍数，长边 ≤3840）",
-        "en": "• GPT-Image 2+ supports any resolution (multiple of 16, long edge ≤3840)",
+        "zh-CN": "• 支持任意分辨率（16 的倍数，长边 ≤3840）",
+        "en": "• Supports any resolution (multiple of 16, long edge ≤3840)",
     },
     "wizard_paid_openai_info_3": {
-        "zh-CN": "• quality=auto/low/medium/high  |  支持图生图",
-        "en": "• quality=auto/low/medium/high  |  Image-to-image supported",
+        "zh-CN": "• 画质 auto/low/medium/high/xhigh/max（xhigh、max 单价明显更高）  |  支持图生图",
+        "en": "• Quality auto/low/medium/high/xhigh/max (xhigh and max cost noticeably more)  |  Image-to-image supported",
     },
     "wizard_paid_openai_info_4": {
         "zh-CN": "• 首次使用可能需要在 OpenAI 后台完成 Organization Verification",

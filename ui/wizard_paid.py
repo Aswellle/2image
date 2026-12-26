@@ -264,7 +264,7 @@ class PaidWizard(tk.Toplevel):
             textvariable=self.gpt_image_quality_var,
             width=12,
             state="readonly",
-            values=["auto", "low", "medium", "high"],
+            values=["auto", "low", "medium", "high", "xhigh", "max"],
         ).pack(side="left", padx=(6, 20))
 
         btns1 = tk.Frame(inner, bg=C["bg"])

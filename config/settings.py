@@ -129,7 +129,7 @@ DEFAULT_CONFIG: dict = {
     "bria_key": "",  # Bria AI API Key
     # ── 付费模型偏好 ───────────────────────────────────────────
     "gpt_image_model": GPT_IMAGE_DEFAULT,  # 可选值见 config.model_catalog
-    "gpt_image_quality": "auto",  # low | medium | high | auto
+    "gpt_image_quality": "auto",  # low | medium | high | xhigh | max | auto
     "stability_model": "core",
     "dashscope_model": DASHSCOPE_DEFAULT,  # 可选值见 config.model_catalog（通义万相）
     "xai_model": XAI_IMAGE_DEFAULT,  # 可选值见 config.model_catalog（Grok Imagine）

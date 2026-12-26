@@ -1,12 +1,12 @@
 """
 services/providers/openai_image.py — OpenAI GPT-Image（文生图 + 图生图）
 
-支持模型族（可选值与默认见 config.model_catalog，2026-11 官方在册）：
-- gpt-image-2：平衡款稳定默认
-- gpt-image-2.5-flare / 2.5-sunburst：快速 / 最强特化
-- gpt-image-2.6-flare / 2.6-sunburst：极速 / 最强·新（2026-11-04 发布）
+支持模型族（可选值与默认见 config.model_catalog，2026-12-26 官方在册）：
+- gpt-image-2.6-flare / 2.6-sunburst：快速迭代 / 细节精修（2026-11-04 发布）
+- gpt-image-2.5-flare / 2.5-sunburst：日常快速 / 能力最强
 - 全家族支持任意 WIDTHxHEIGHT（16 的倍数，长边 ≤3840，宽高比 1:3–3:1）
-- 已关停/移除的 gpt-image-1 系（1 / 1-mini / 1.5）不在目录内，
+- 全家族画质可选 low / medium / high / xhigh / max / auto
+- 已关停/弃用的 gpt-image-1 系与 gpt-image-2（2027-02-10 关停）不在目录内，
   存量配置值在入口归一化到默认，请求不会带出旧 ID
 
 与 DALL-E 3 请求/响应的关键差异：
@@ -40,11 +40,11 @@ PROVIDER_INFO = {
     "name": "OpenAI GPT-Image (付费)",
     "category": "paid",
     "config_key": "openai_key",
-    "description": "GPT-Image 系列：2 / 2.5 / 2.6（flare·sunburst）",
+    "description": "GPT-Image 系列：2.5 / 2.6（flare·sunburst）",
     "supports_img2img": True,
 }
 
-# 任意尺寸约束（官方）：两边均为 16 的倍数；长边 ≤3840； 任意尺寸约束（官方）：两边均为 16 的倍数；长边 ≤3840；
+# 任意尺寸约束（官方）：两边均为 16 的倍数；长边 ≤3840；
 # 宽高比 1:3–3:1；总像素 0.65MP–8.3MP。
 _GPT2_MULT = 16
 _GPT2_LONG_MAX = 3840
@@ -53,7 +53,7 @@ _GPT2_MAX_PX = 8_294_400
 
 
 def _gpt2_size(w: int, h: int) -> str:
-    """把请求的 w×h 映射为 gpt-image-2+ 接受的 WIDTHxHEIGHT。
+    """把请求的 w×h 映射为 GPT-Image（自 gpt-image-2 起）接受的 WIDTHxHEIGHT。
 
     约束：
       - 两边均为 16 的倍数
@@ -135,14 +135,15 @@ def try_openai_image(prompt, w, h, seed, cfg, log):
 
     model = cfg.get("gpt_image_model", "").strip()
     if model not in GPT_IMAGE_MODELS:
-        # 目录外的存量值（已关停的 gpt-image-1 / 2026-12-01 移除的 1-mini、
-        # 1.5）与空值都归一化到默认，避免请求直接 404；下拉为只读，
+        # 目录外的存量值（已关停的 gpt-image-1 / 1-mini / 1.5，2027-02-10
+        # 关停的 gpt-image-2）与空值都归一化到默认，避免请求直接 404；下拉为只读，
         # 目录外值只会来自旧版本配置
         if model:
             log(f"[OpenAI] 模型 {model!r} 不在目录，已归一化到默认 {GPT_IMAGE_DEFAULT}")
         model = GPT_IMAGE_DEFAULT
     quality = _normalize_quality(str(cfg.get("gpt_image_quality", "auto") or "auto"))
-    if quality not in {"auto", "low", "medium", "high"}:
+    # 2.5 / 2.6 的 Flare·Sunburst 支持 xhigh 与 max；目录里已没有只到 high 的旧型号
+    if quality not in {"auto", "low", "medium", "high", "xhigh", "max"}:
         # 手改配置/旧值（standard/hd 已归一化）之外的脏值回落 auto，
         # 避免把非法枚举发给 API 换来一次 400。
         quality = "auto"

@@ -18,7 +18,6 @@ from config.model_catalog import (
     ARK_SEEDREAM_50_FLASH,
     ARK_SEEDREAM_50_PRO,
     ARK_SEEDREAM_55_T2I,
-    GPT_IMAGE_2,
     GPT_IMAGE_DEFAULT,
     GPT_IMAGE_NAMES,
     GPT_IMAGE_MODELS,
@@ -43,23 +42,23 @@ class TestModelCatalog:
     """验证 model_catalog 常量完整性"""
 
     def test_gpt_image_models_complete(self):
-        """GPT-Image 目录应为 2/2.5/2.6 五个在册型号（旧 1 系已移除）"""
-        assert GPT_IMAGE_2 in GPT_IMAGE_MODELS
+        """GPT-Image 目录应为 2.5 / 2.6 的四个 Flare·Sunburst 型号（旧型号已移除）"""
         assert GPT_IMAGE_25_FLARE in GPT_IMAGE_MODELS
         assert GPT_IMAGE_25_SUNBURST in GPT_IMAGE_MODELS
         assert GPT_IMAGE_26_FLARE in GPT_IMAGE_MODELS
         assert GPT_IMAGE_26_SUNBURST in GPT_IMAGE_MODELS
-        assert len(GPT_IMAGE_MODELS) == 5
+        assert len(GPT_IMAGE_MODELS) == 4
 
     def test_gpt_image_retired_models_removed(self):
-        """已关停/即将移除的 gpt-image-1 系不得再出现在目录"""
+        """已关停的 gpt-image-1 系与 2027-02-10 关停的 gpt-image-2 不得再出现在目录"""
         assert "gpt-image-1" not in GPT_IMAGE_MODELS
         assert "gpt-image-1-mini" not in GPT_IMAGE_MODELS
         assert "gpt-image-1.5" not in GPT_IMAGE_MODELS
+        assert "gpt-image-2" not in GPT_IMAGE_MODELS
 
-    def test_gpt_image_default_is_v2(self):
-        """默认模型应为 gpt-image-2"""
-        assert GPT_IMAGE_DEFAULT == GPT_IMAGE_2
+    def test_gpt_image_default_is_26_sunburst(self):
+        """默认模型为官方弃用表列为 gpt-image-2 首选替代的 2.6 Sunburst"""
+        assert GPT_IMAGE_DEFAULT == GPT_IMAGE_26_SUNBURST
 
     def test_gpt_image_names_complete(self):
         """所有 GPT-Image 型号都应有可读名称"""
@@ -257,7 +256,7 @@ class TestOpenAIGPTImage25:
 
     @patch("services.providers.openai_image._get_session")
     def test_gpt_image_25_26_any_size(self, mock_session):
-        """GPT-Image 2.5 / 2.6 型号请求应带任意尺寸（gpt-image-2+ 家族）"""
+        """GPT-Image 2.5 / 2.6 型号请求应带任意尺寸（自 gpt-image-2 起的家族规则）"""
         from services.providers.openai_image import _gpt2_size, try_openai_image
 
         mock_resp = MagicMock()
@@ -274,7 +273,7 @@ class TestOpenAIGPTImage25:
 
     @patch("services.providers.openai_image._get_session")
     def test_stale_gpt_image_1_normalized(self, mock_session):
-        """存量 gpt-image-1 系配置值应归一化到默认（旧 ID 已关停/移除）"""
+        """存量旧型号配置值应归一化到默认（旧 ID 已关停/移除）"""
         from services.providers.openai_image import try_openai_image
         from config.model_catalog import GPT_IMAGE_DEFAULT
 
@@ -283,11 +282,32 @@ class TestOpenAIGPTImage25:
         mock_resp.json.return_value = {"data": [{"b64_json": base64.b64encode(b"img").decode()}]}
         mock_session.return_value.post.return_value = mock_resp
 
-        for stale in ("gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5"):
+        for stale in ("gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5", "gpt-image-2", "gpt-image-2-2026-04-21"):
             cfg = {"openai_key": "test-key", "gpt_image_model": stale}
             try_openai_image("a cat", 512, 512, 42, cfg, lambda m: None)
             body = mock_session.return_value.post.call_args.kwargs.get("json") or {}
             assert body.get("model") == GPT_IMAGE_DEFAULT
+
+    @patch("services.providers.openai_image._get_session")
+    def test_new_quality_tiers_are_forwarded(self, mock_session):
+        """2.5 / 2.6 的 Flare·Sunburst 支持 xhigh 与 max，不得被回落成 auto。"""
+        from services.providers.openai_image import try_openai_image
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"data": [{"b64_json": base64.b64encode(b"img").decode()}]}
+        mock_session.return_value.post.return_value = mock_resp
+
+        for quality in ("xhigh", "max", "high", "low"):
+            cfg = {"openai_key": "test-key", "gpt_image_quality": quality}
+            try_openai_image("a cat", 512, 512, 42, cfg, lambda m: None)
+            body = mock_session.return_value.post.call_args.kwargs.get("json") or {}
+            assert body.get("quality") == quality
+        # 目录外的脏值仍回落 auto，不把非法枚举发给 API
+        cfg = {"openai_key": "test-key", "gpt_image_quality": "ultra"}
+        try_openai_image("a cat", 512, 512, 42, cfg, lambda m: None)
+        body = mock_session.return_value.post.call_args.kwargs.get("json") or {}
+        assert body.get("quality") == "auto"
 
 
 # ── Gemini Nano Banana 版本选择测试 ────────────────────────────────────────

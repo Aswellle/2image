@@ -17,8 +17,8 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
     退役时需发版更新目录——这是接受已知维护成本的有意选择，不是遗漏。
 
 模型状态以各家官方文档/模型表核实为准（括注为最近一次核对时间）：
-  · OpenAI deprecations 页（gpt-image-1 已于 2026-10-23 关停，
-    1-mini / 1.5 将于 2026-12-01 移除，2.6 系 2026-11-04 发布）
+  · OpenAI deprecations 页与图像生成指南（2026-12-26：gpt-image-1 系已关停，
+    gpt-image-2 于 2027-02-10 关停已移除，目录只留 2.5 / 2.6 的 Flare·Sunburst）
   · Gemini API 模型页与 deprecations 页（2026-12-26：nano-banana-3 为最新
     旗舰，2.5-flash-image 2027-03-15 关停已移除）
   · 火山方舟模型表（Seedream 正式 ID 带日期快照，"-t2i" 后缀仅 3.0 时代有效）
@@ -32,31 +32,30 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
 from __future__ import annotations
 
 # ── OpenAI GPT-Image 家族（provider: services/providers/openai_image.py）──────
-# gpt-image-2 支持任意尺寸（16 的倍数，长边 ≤3840）；2.5/2.6 为特化变体。
-# gpt-image-1（2026-10-23 关停）、gpt-image-1-mini / 1.5（2026-12-01 移除）
-# 已从目录移除，存量配置值由 provider 归一化到默认。
-GPT_IMAGE_2 = "gpt-image-2"
+# 2026-12-26 按 OpenAI deprecations 页与图像生成指南核对：gpt-image-2 与
+# gpt-image-2-2026-04-21 已列为 Deprecated，2027-02-10 关停，官方替代是
+# gpt-image-2.6-sunburst 或 gpt-image-2.6-flare；gpt-image-1 系此前已关停。
+# 全家族支持任意尺寸（16 的倍数，长边 ≤3840）与 xhigh / max 画质档。
+# 移除的型号不再出现在目录，存量配置值由 provider 归一化到默认。
 GPT_IMAGE_25_FLARE = "gpt-image-2.5-flare"
 GPT_IMAGE_25_SUNBURST = "gpt-image-2.5-sunburst"
 GPT_IMAGE_26_FLARE = "gpt-image-2.6-flare"
 GPT_IMAGE_26_SUNBURST = "gpt-image-2.6-sunburst"
 
 GPT_IMAGE_MODELS = [
-    GPT_IMAGE_2,
-    GPT_IMAGE_25_FLARE,
-    GPT_IMAGE_25_SUNBURST,
-    GPT_IMAGE_26_FLARE,
     GPT_IMAGE_26_SUNBURST,
+    GPT_IMAGE_26_FLARE,
+    GPT_IMAGE_25_SUNBURST,
+    GPT_IMAGE_25_FLARE,
 ]
-GPT_IMAGE_DEFAULT = GPT_IMAGE_2  # 平衡款稳定默认；2.5/2.6 为特化变体
+GPT_IMAGE_DEFAULT = GPT_IMAGE_26_SUNBURST  # 官方弃用表列为 gpt-image-2 的首选替代
 
-# 人类可读名称映射
+# 人类可读名称映射（括注取官方模型页的定位描述）
 GPT_IMAGE_NAMES: dict[str, str] = {
-    GPT_IMAGE_2: "GPT-Image 2",
-    GPT_IMAGE_25_FLARE: "GPT-Image 2.5 Flare (快速)",
-    GPT_IMAGE_25_SUNBURST: "GPT-Image 2.5 Sunburst (最强)",
-    GPT_IMAGE_26_FLARE: "GPT-Image 2.6 Flare (极速)",
-    GPT_IMAGE_26_SUNBURST: "GPT-Image 2.6 Sunburst (最强·新)",
+    GPT_IMAGE_26_SUNBURST: "GPT-Image 2.6 Sunburst (细节精修·推荐)",
+    GPT_IMAGE_26_FLARE: "GPT-Image 2.6 Flare (快速迭代)",
+    GPT_IMAGE_25_SUNBURST: "GPT-Image 2.5 Sunburst (能力最强)",
+    GPT_IMAGE_25_FLARE: "GPT-Image 2.5 Flare (日常·快速)",
 }
 
 # ── Google Gemini 图像家族（provider: services/providers/gemini.py）──────────

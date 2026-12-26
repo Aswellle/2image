@@ -29,8 +29,8 @@ def test_openai_image_missing_key_raises_valueerror():
         try_openai_image("test prompt", 1024, 1024, 42, {"openai_key": ""}, print)
 
 
-# ── gpt-image-2 任意尺寸约束（TC gpt-image-2）───────────────────────────────
-# gpt-image-2 只接受「双 16 倍数 / 长边≤3840 / 宽高比 1:3–3:1 / 0.65–8.3MP」的尺寸。
+# ── GPT-Image 任意尺寸约束（自 gpt-image-2 起，2.5 / 2.6 沿用）─────────────
+# GPT-Image 2 系起只接受「双 16 倍数 / 长边≤3840 / 宽高比 1:3–3:1 / 0.65–8.3MP」的尺寸。
 # App 提供的小尺寸与 1920x1080 等不满足约束，必须在 provider 内收敛为合法值。
 
 
@@ -52,7 +52,7 @@ def test_gpt2_size_square_stays_1024():
     "w,h", [(512, 512), (768, 768), (1024, 576), (1280, 720), (1920, 1080), (576, 1024), (720, 1280), (768, 1024)]
 )
 def test_gpt2_size_produces_valid_size(w, h):
-    """Every size offered in the UI must be converged to a valid gpt-image-2 size."""
+    """Every size offered in the UI must be converged to a valid GPT-Image size."""
     from services.providers.openai_image import _gpt2_size
 
     _assert_gpt2_size(_gpt2_size(w, h))
