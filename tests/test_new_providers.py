@@ -541,6 +541,129 @@ class TestSiliconFlowLayout:
         assert bodies[3]["num_inference_steps"] == 30
 
 
+# ── Pollinations：匿名 Classic 与带 Key 的 gen 接口 ─────────────────────────
+
+
+class TestPollinationsChannels:
+    """官方文档：匿名 Classic 只有一个模型（sana），每个 IP 至少间隔 45 秒；
+    带 Key 走 gen.pollinations.ai（2026-12-26 核对，并实测响应头 x-model-used）"""
+
+    KEY = "sk-fake-key-for-tests-only"
+
+    @staticmethod
+    def _image_response(status=200):
+        resp = MagicMock(status_code=status)
+        resp.headers = {"Content-Type": "image/jpeg"}
+        resp.url = "https://image.pollinations.ai/prompt/a%20cat"
+        return resp
+
+    def _run(self, cfg, responses, calls):
+        import services.providers.pollinations as mod
+
+        sess_calls = calls
+
+        def fake_get(url, params, headers=None):
+            sess_calls.append({"url": url, "params": params, "headers": headers})
+            return responses.pop(0)
+
+        error = None
+        data = None
+        with (
+            patch(f"{mod.__name__}._get_checked", side_effect=fake_get),
+            patch(f"{mod.__name__}._validate_image_url", return_value=True),
+            patch(f"{mod.__name__}._read_bounded", return_value=b"x" * 4096),
+            patch("time.sleep"),
+        ):
+            try:
+                data = mod.try_pollinations("a cat", 1920, 1080, 7, cfg, lambda _m: None)
+            except Exception as exc:  # noqa: BLE001 - 断言由调用方按类型检查
+                error = exc
+        return data, error
+
+    def test_anonymous_channel_is_single_model_sana(self):
+        calls = []
+        data, error = self._run({}, [self._image_response()], calls)
+        assert error is None and data[1] == "Pollinations/sana"
+        call = calls[0]
+        assert call["url"].startswith("https://image.pollinations.ai/prompt/")
+        assert call["headers"] is None  # 匿名通道不带 Authorization
+        # 只传文档参数表里的 width / height / seed
+        assert set(call["params"]) == {"width", "height", "seed"}
+        # 出图压进 768×768 面积并保持横图比例
+        assert call["params"]["width"] == 1024 and call["params"]["height"] == 576
+
+    def test_anonymous_interval_matches_official_limit(self):
+        from services.providers import pollinations as mod
+
+        assert mod._CLASSIC_INTERVAL >= 45.0
+        assert mod._CLASSIC_MODEL == "sana"
+
+    def test_fit_area_keeps_ratio_and_area_cap(self):
+        from services.providers.pollinations import _fit_area
+
+        assert _fit_area(1024, 1024, 768) == (768, 768)
+        assert _fit_area(512, 512, 768) == (512, 512)
+        portrait = _fit_area(720, 1280, 768)
+        assert portrait[0] < portrait[1] and portrait[0] * portrait[1] <= 768 * 768
+
+    def test_anonymous_402_waits_for_retry_after_then_succeeds(self):
+        limited = MagicMock(status_code=402)
+        limited.headers = {"Retry-After": "30"}
+        calls = []
+        data, error = self._run({}, [limited, self._image_response()], calls)
+        assert error is None and data
+        assert len(calls) == 2
+
+    def test_keyed_channel_uses_gen_api_with_bearer(self):
+        calls = []
+        data, error = self._run({"pollinations_key": self.KEY}, [self._image_response()], calls)
+        assert error is None and data[1] == "Pollinations/z-image-turbo"
+        call = calls[0]
+        assert call["url"].startswith("https://gen.pollinations.ai/image/")
+        assert call["headers"] == {"Authorization": f"Bearer {self.KEY}"}
+        assert call["params"]["model"] == "tongyi-mai/z-image-turbo"
+        assert "key" not in call["params"]  # Key 不进 URL
+        # gen 接口自行缩放，尺寸沿用原来的长边 1280、64 对齐的上限（1080 → 704）
+        assert call["params"]["width"] == 1280 and call["params"]["height"] == 704
+
+    def test_keyed_hq_chain_prefers_flux2_klein(self):
+        calls = []
+        self._run({"pollinations_key": self.KEY, "variant_hq": True}, [self._image_response()], calls)
+        assert calls[0]["params"]["model"] == "black-forest-labs/flux.2-klein-4b"
+
+    def test_keyed_402_is_quota_not_rate_limit(self):
+        from services.generation.errors import ProviderQuotaError
+
+        limited = MagicMock(status_code=402)
+        limited.headers = {"Retry-After": "10"}
+        calls = []
+        _, error = self._run({"pollinations_key": self.KEY}, [limited, limited, limited, limited], calls)
+        assert isinstance(error, ProviderQuotaError)
+        assert len(calls) == 1  # 余额不足不重试
+
+    def test_keyed_401_names_the_key_console(self):
+        from services.generation.errors import ProviderAuthError
+
+        denied = MagicMock(status_code=401)
+        denied.headers = {}
+        _, error = self._run({"pollinations_key": self.KEY}, [denied], [])
+        assert isinstance(error, ProviderAuthError)
+        assert "enter.pollinations.ai" in str(error)
+
+    def test_authorization_header_is_not_forwarded_to_redirect_targets(self):
+        import services.providers.pollinations as mod
+
+        redirect = MagicMock(status_code=302)
+        redirect.headers = {"Location": "https://cdn.example.com/a.jpeg"}
+        final = self._image_response()
+        with patch(f"{mod.__name__}._secure_get", side_effect=[redirect, final]) as secure:
+            mod._get_checked("https://gen.pollinations.ai/image/a", {"model": "m"}, {"Authorization": "Bearer k"})
+        first, second = secure.call_args_list
+        assert first.kwargs["headers"] == {"Authorization": "Bearer k"}
+        assert second.kwargs["headers"] is None
+        assert second.args[1] == "https://cdn.example.com/a.jpeg"
+
+
 # ── Provider 注册表测试 ─────────────────────────────────────────────────────
 
 

@@ -122,7 +122,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 
 | API | Model | Free Tier | API Key Required |
 |---|---|---|---|
-| **Pollinations.AI** | FLUX · Turbo · SANA (verified anonymous list; GPTImage in HQ mode) | No fixed daily quota; anonymous calls rate-limited | ❌ No registration needed |
+| **Pollinations.AI** | Anonymous: single model SANA (768 px class); with a key the gen API: Z-Image-Turbo · FLUX.1-schnell · MOSS-Image (HQ tier prefers FLUX.2 Klein) | Anonymous: at most one image per IP every 45 s; the key channel uses your Pollinations balance | ❌ No registration needed |
 | **SiliconFlow** ⭐ | Kolors (free) · Z-Image-Turbo; HQ tier Qwen-Image / Z-Image / MOSS-Image | Free credits on signup; paid models billed per image | ✅ Free registration |
 | **Google Gemini** | Nano Banana family (Nano Banana 3 by default; 2.1 / 2 / 2 Lite / Pro switchable) | No free tier for image models in the official API: billing required, pay per image | ✅ Free registration |
 | **Tongyi Wanxiang (DashScope)** | wan2.6-t2i (default, sync protocol) · wan2.5-t2i (legacy async) | Free tier for new Alibaba Cloud users | ✅ Free registration |

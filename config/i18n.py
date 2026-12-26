@@ -3205,20 +3205,20 @@ STRINGS = {
         "en": "Pollinations.AI",
     },
     "wz_poll_tag": {
-        "zh-CN": "🆓 完全免费 · 无需注册 · 无需 Key · FLUX 高质量",
-        "en": "🆓 Completely free · no signup · no key · high-quality FLUX",
+        "zh-CN": "🆓 免费 · 无需注册 · 无需 Key · 匿名限速较严",
+        "en": "🆓 Free · no signup · no key · anonymous rate limits apply",
     },
     "wz_poll_info1": {
-        "zh-CN": "• 完全开源的生成平台（柏林团队），基于 FLUX.1 模型，质量优秀",
-        "en": "• Fully open-source generator (Berlin-based team) built on FLUX.1 with excellent quality",
+        "zh-CN": "• 开源的生成平台；匿名通道是单一模型（sana），出图压进 768×768 像素面积",
+        "en": "• Open-source generator; the anonymous channel serves a single model (sana) within a 768×768 pixel area",
     },
     "wz_poll_info2": {
-        "zh-CN": "• 无需注册、无需 API Key，直接启用即可使用",
-        "en": "• No signup or API key required — enable and use",
+        "zh-CN": "• 无需注册即可使用，但每个 IP 至少间隔 45 秒一张；偶尔返回 503，程序会按 Retry-After 自动等待重试",
+        "en": "• Works without signup, but at most one image per IP every 45 seconds; occasional 503s are retried automatically after Retry-After",
     },
     "wz_poll_info3": {
-        "zh-CN": "• v2 HQ变体模式：开启 enhance=true（AI 自动丰富提示词），提升画面细节",
-        "en": "• HQ variant mode sets enhance=true (AI enriches the prompt) for finer detail",
+        "zh-CN": "• 填写 Key 后改走 gen.pollinations.ai：默认 Z-Image-Turbo，高质量档优先 FLUX.2 Klein / FLUX 1.1 Pro，模型更多、限速更宽（消耗 Pollinations 余额）",
+        "en": "• With a key, requests go to gen.pollinations.ai instead: Z-Image-Turbo by default, FLUX.2 Klein / FLUX 1.1 Pro first in HQ mode — more models, wider limits (uses your Pollinations balance)",
     },
     "wz_poll_enable": {
         "zh-CN": "✅ 启用 Pollinations.AI（无需配置，直接使用）",
@@ -3233,8 +3233,8 @@ STRINGS = {
         "en": "🌐 Website: pollinations.ai",
     },
     "wz_poll_key_label": {
-        "zh-CN": "Pollinations Key（可选，遇 401 再填）:",
-        "en": "Pollinations key (optional — fill in only on 401):",
+        "zh-CN": "Pollinations Key（可选，填写后走 gen 接口）:",
+        "en": "Pollinations key (optional — switches requests to the gen API):",
     },
     "wz_cf_title": {
         "zh-CN": "Cloudflare Workers AI",
@@ -3599,8 +3599,8 @@ STRINGS = {
         "en": "🎨 High quality (recommended)",
     },
     "wz_qual_high_desc": {
-        "zh-CN": "硅基流动优先 Qwen-Image / Z-Image / MOSS-Image，Pollinations 开启 enhance，效果更佳，耗时稍长",
-        "en": "SiliconFlow prefers Qwen-Image / Z-Image / MOSS-Image and Pollinations enables enhance — better results, slightly slower",
+        "zh-CN": "硅基流动优先 Qwen-Image / Z-Image / MOSS-Image，带 Key 的 Pollinations 优先 FLUX.2 Klein，效果更佳，耗时稍长",
+        "en": "SiliconFlow prefers Qwen-Image / Z-Image / MOSS-Image; Pollinations with a key prefers FLUX.2 Klein — better results, slightly slower",
     },
     "wz_qual_std": {
         "zh-CN": "⚡ 标准模式",

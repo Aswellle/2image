@@ -121,7 +121,7 @@ python main.py
 
 | 接口 | 模型 | 免费额度 | 是否需要 Key |
 |---|---|---|---|
-| **Pollinations.AI** | FLUX · Turbo · SANA（匿名层实测名单，高质量档含 GPTImage） | 无固定日配额，匿名调用有频率限制 | ❌ 无需注册 |
+| **Pollinations.AI** | 匿名：单模型 SANA（768 像素级）；填 Key 后走 gen 接口：Z-Image-Turbo · FLUX.1-schnell · MOSS-Image（高质量档优先 FLUX.2 Klein） | 匿名每个 IP 至少间隔 45 秒一张；Key 通道消耗 Pollinations 余额 | ❌ 无需注册 |
 | **硅基流动 SiliconFlow** ⭐ | Kolors（免费）· Z-Image-Turbo；高质量档 Qwen-Image / Z-Image / MOSS-Image | 注册送免费额度；付费模型按张计费 | ✅ 免费注册 |
 | **Google Gemini** | Nano Banana 系列（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换） | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
 | **通义万相（DashScope）** | wan2.6-t2i（默认，同步协议）· wan2.5-t2i（旧异步协议） | 阿里云新用户免费额度 | ✅ 免费注册 |
