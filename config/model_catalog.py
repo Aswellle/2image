@@ -25,7 +25,8 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
   · BFL 官方 OpenAPI 与发行说明（2026-12-26：FLUX 3.1 Image 为最新旗舰，
     FLUX.1 系归入 Previous Generation，flux-1.0 端点已弃用）
   · docs.x.ai 模型页（grok-imagine-image-quality 已不在册）
-  · 阿里云百炼文生图 API（wan2.6 走同步协议，wan2.5 及以下旧异步）
+  · 阿里云百炼模型页、价格页与万相 2.7 API 参考（2026-12-26：wan2.7-image
+    为最新一代，仅它和 wan2.7-image-pro 带北京地域 50 张免费额度）
 
 注意：这是 config 层的纯常量模块，不得 import services/ui，防止依赖环。
 """
@@ -211,23 +212,33 @@ XAI_IMAGE_NAMES: dict[str, str] = {
 }
 
 # ── 阿里云百炼 通义万相（provider: services/providers/dashscope_qwen.py）──────
-# 2026-11-22 校准：wan2.6-t2i 已上线（官方推荐纯文生图优先，支持
-# 同步/异步调用），为默认；wan2.5 走旧异步协议作次要档；wan2.1 系已
-# 列入阿里云「停止新购及服务下线」公告，退役——存量配置归一化到默认。
-# （maas 域名 + workspace 子域），接入需另行改造。
-# wanx2.1 系列已列入阿里云「停止新购及服务下线」公告，保留为 legacy。
-DASHSCOPE_WAN26 = "wan2.6-t2i"  # 万相 2.6 文生图（同步协议，官方推荐）
-DASHSCOPE_WAN25 = "wan2.5-t2i"  # 万相 2.5（旧异步协议，紧邻次要）
+# 2026-12-26 对照百炼官方模型页、价格页与万相 2.7 API 参考：
+#   · wan2.7-image 与 wan2.7-image-pro（图像生成与编辑）是最新一代；仅北京
+#     地域各有 50 张免费额度（自开通百炼或模型发布之日起 90 天内，以较晚者
+#     为准），之后 ¥0.2 / ¥0.5 每张——wan2.7-image 为默认
+#   · wan2.6-t2i（¥0.2/张）是上一代纯文生图，所有地域均无免费额度
+#   · wan2.5-t2i-preview（¥0.2/张）只支持旧异步协议；官方 ID 带 -preview
+#     后缀，存量配置里的 wan2.5-t2i 由 provider 映射过去
+#   · wan2.1 系已列入阿里云「停止新购及服务下线」公告，退役——存量配置
+#     归一化到默认
+DASHSCOPE_WAN27 = "wan2.7-image"  # 万相 2.7 图像生成（同步协议，含北京地域免费额度）
+DASHSCOPE_WAN27_PRO = "wan2.7-image-pro"  # 万相 2.7 旗舰版（文生图最高 4096²）
+DASHSCOPE_WAN26 = "wan2.6-t2i"  # 万相 2.6 文生图（同步协议）
+DASHSCOPE_WAN25 = "wan2.5-t2i-preview"  # 万相 2.5 Preview（旧异步协议）
 
 DASHSCOPE_MODELS = [
+    DASHSCOPE_WAN27,
+    DASHSCOPE_WAN27_PRO,
     DASHSCOPE_WAN26,
     DASHSCOPE_WAN25,
 ]
-DASHSCOPE_DEFAULT = DASHSCOPE_WAN26
+DASHSCOPE_DEFAULT = DASHSCOPE_WAN27
 
 DASHSCOPE_NAMES: dict[str, str] = {
-    DASHSCOPE_WAN26: "通义万相 2.6 (推荐)",
-    DASHSCOPE_WAN25: "通义万相 2.5 (旧异步协议)",
+    DASHSCOPE_WAN27: "通义万相 2.7 (推荐)",
+    DASHSCOPE_WAN27_PRO: "通义万相 2.7 Pro (旗舰)",
+    DASHSCOPE_WAN26: "通义万相 2.6 (上一代)",
+    DASHSCOPE_WAN25: "通义万相 2.5 Preview (旧异步协议)",
 }
 
 # ── Recraft（provider: services/providers/recraft.py）────────────────────────

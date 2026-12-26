@@ -799,6 +799,7 @@ class ConfigWizard(tk.Toplevel):
                 _("wz_ds_info1", model=DASHSCOPE_DEFAULT),
                 _("wz_ds_info2"),
                 _("wz_ds_info3"),
+                _("wz_ds_info4"),
             ],
             PX,
         )

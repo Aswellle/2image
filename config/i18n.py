@@ -3495,20 +3495,24 @@ STRINGS = {
         "en": "Alibaba Tongyi Wanxiang (DashScope)",
     },
     "wz_ds_tag": {
-        "zh-CN": "🆓 新用户免费额度 · 国内直连速度快",
-        "en": "🆓 Free credits for new users · fast direct connection in China",
+        "zh-CN": "🆓 wan2.7 赠 50 张免费额度 · 国内直连速度快",
+        "en": "🆓 50 free images on wan2.7 · fast direct connection in China",
     },
     "wz_ds_info1": {
-        "zh-CN": "• 阿里云百炼 DashScope 平台，默认模型 {model}，可在下方「模型」下拉切换；新用户有免费调用额度",
-        "en": "• Alibaba Cloud Model Studio (DashScope); default model {model}, switchable in the Model dropdown below; free quota for new users",
+        "zh-CN": "• 阿里云百炼 DashScope 平台，默认模型 {model}（最新一代），可在下方「模型」下拉切换",
+        "en": "• Alibaba Cloud Model Studio (DashScope); default model {model} (latest generation), switchable in the Model dropdown below",
     },
     "wz_ds_info2": {
         "zh-CN": "• 国内网络直连，无需代理，速度稳定",
         "en": "• Direct connection within China — no proxy needed, stable speed",
     },
     "wz_ds_info3": {
-        "zh-CN": "• 默认模型直接同步返回图片；旧版 wan2.5 仍是提交后轮询，通常 10~30 秒出图",
-        "en": "• The default model returns the image synchronously; legacy wan2.5 still submits and polls, usually 10–30 s",
+        "zh-CN": "• 免费额度仅限北京地域：wan2.7 两款各赠 50 张（自开通百炼或模型发布之日起 90 天内，以较晚者为准），之后 ¥0.2 / ¥0.5 每张；wan2.6 与 wan2.5 无免费额度",
+        "en": "• Free quota applies to the Beijing region only: 50 images each for the two wan2.7 models (within 90 days of activating Model Studio or the model release, whichever is later), then ¥0.2 / ¥0.5 per image; wan2.6 and wan2.5 have no free quota",
+    },
+    "wz_ds_info4": {
+        "zh-CN": "• wan2.7 与 wan2.6 直接同步返回图片；旧版 wan2.5 仍是提交后轮询，官方称通常需要 1~2 分钟",
+        "en": "• wan2.7 and wan2.6 return the image synchronously; legacy wan2.5 still submits and polls, which the official docs put at 1–2 minutes",
     },
     "wz_ds_model_label": {
         "zh-CN": "模型:",

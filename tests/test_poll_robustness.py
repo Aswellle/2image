@@ -14,8 +14,8 @@ from services.generation.errors import ProviderInvalidResponseError
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"x" * 2048
 
-# 默认模型 wan2.6 走同步协议；轮询容错针对 2.5 的提交-轮询协议
-DASHSCOPE_ASYNC_CFG = {"dashscope_key": "sk", "dashscope_model": "wan2.5-t2i"}
+# 默认模型 wan2.7 走同步协议；轮询容错针对 wan2.5-t2i-preview 的提交-轮询协议
+DASHSCOPE_ASYNC_CFG = {"dashscope_key": "sk", "dashscope_model": "wan2.5-t2i-preview"}
 
 
 def _timeout():

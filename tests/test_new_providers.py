@@ -374,7 +374,7 @@ class TestGeminiNanoBanana:
 
 
 class TestDashscopeHonor:
-    """通义万相无 UI 族策略：目录外手改值按原样请求。"""
+    """通义万相：旧写法映射到官方 ID，目录外手改值归一化到默认。"""
 
     @staticmethod
     def _mock_session():
@@ -394,7 +394,8 @@ class TestDashscopeHonor:
 
     @patch("services.providers.dashscope_qwen._safe_get_image", return_value=b"\x89PNG" + b"\x00" * 50)
     @patch("services.providers.dashscope_qwen._get_session")
-    def test_wan25_async_honored(self, mock_session, _img):
+    def test_legacy_wan25_id_maps_to_the_official_preview_id(self, mock_session, _img):
+        """存量配置里的 wan2.5-t2i 映射为官方 ID，仍走旧异步协议。"""
         from services.providers.dashscope_qwen import try_dashscope_qwen
 
         mock_session.return_value = self._mock_session()
@@ -402,12 +403,14 @@ class TestDashscopeHonor:
         with patch("services.providers.dashscope_qwen.time.sleep"):
             try_dashscope_qwen("a cat", 1024, 1024, 42, cfg, lambda m: None)
         body = mock_session.return_value.post.call_args.kwargs["json"]
-        assert body["model"] == "wan2.5-t2i"  # 旧异步协议按配置送出
+        assert body["model"] == "wan2.5-t2i-preview"
+        assert body["parameters"]["size"] == "1280*1280"  # 1024² 低于总像素下限，等比放大
+        assert body["parameters"]["n"] == 1  # 官方默认 4 张且按张计费
 
     @patch("services.providers.dashscope_qwen._safe_get_image", return_value=b"\x89PNG" + b"\x00" * 50)
     @patch("services.providers.dashscope_qwen._get_session")
     def test_retired_model_normalized(self, mock_session, _img):
-        """已下线的 wan2.1 系归一化到 wan2.6 默认并走同步端点"""
+        """已下线的 wan2.1 系归一化到目录默认 wan2.7-image 并走同步端点"""
         from config.model_catalog import DASHSCOPE_DEFAULT
         from services.providers.dashscope_qwen import try_dashscope_qwen
 
@@ -425,7 +428,7 @@ class TestDashscopeHonor:
         try_dashscope_qwen("a cat", 1280, 1280, 42, cfg, lambda m: None)
         body = sess.post.call_args.kwargs["json"]
         assert body["model"] == DASHSCOPE_DEFAULT  # 归一化
-        assert "messages" in body["input"]  # wan2.6 同步结构
+        assert "messages" in body["input"]  # 同步协议的 messages 结构
 
     @patch("services.providers.dashscope_qwen._safe_get_image", return_value=b"\x89PNG" + b"\x00" * 50)
     @patch("services.providers.dashscope_qwen._get_session")
@@ -446,7 +449,7 @@ class TestDashscopeHonor:
         cfg = {"dashscope_key": "test-key", "dashscope_model": ""}
         try_dashscope_qwen("a cat", 1280, 1280, 42, cfg, lambda m: None)
         body = sess.post.call_args.kwargs["json"]
-        assert body["model"] == DASHSCOPE_DEFAULT  # 默认 wan2.6，走同步端点
+        assert body["model"] == DASHSCOPE_DEFAULT  # 默认 wan2.7-image，走同步端点
 
 
 class TestOpenRouterNanoBanana3:

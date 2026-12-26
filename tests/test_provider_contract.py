@@ -231,7 +231,7 @@ class TestReplicate:
             mod.try_replicate("cat", 1024, 1024, 1, {}, lambda s: None)
 
 
-# ── DashScope 通义万相（异步任务）──────────────────────────────
+# ── DashScope 通义万相（wan2.7 / 2.6 同步，wan2.5-t2i-preview 异步）──────
 
 
 class TestDashscope:
@@ -239,10 +239,10 @@ class TestDashscope:
     CFG = {"dashscope_key": "sk-ali-test"}
 
     def test_success_flow(self):
-        """wan2.5（旧异步协议）：提交 + 轮询 + 下载"""
+        """wan2.5-t2i-preview（旧异步协议）：提交 + 轮询 + 下载；尺寸与张数按官方约束下发"""
         import services.providers.dashscope_qwen as mod
 
-        cfg = {**self.CFG, "dashscope_model": "wan2.5-t2i"}
+        cfg = {**self.CFG, "dashscope_model": "wan2.5-t2i-preview"}
         submit = _resp(200, {"output": {"task_id": "task-1"}})
         poll = _resp(
             200, {"output": {"task_status": "SUCCEEDED", "results": [{"url": "https://cdn.example.com/a.png"}]}}
@@ -253,9 +253,17 @@ class TestDashscope:
             patch.object(mod.time, "sleep"),
             patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
         ):
-            data, used = mod.try_dashscope_qwen("cat", 1024, 1024, 1, cfg, lambda s: None)
+            data, used = mod.try_dashscope_qwen("cat", 2560, 1440, 1, cfg, lambda s: None)
         assert data == PNG_BYTES and "DashScope" in used
-        assert used == "DashScope/wan2.5-t2i"  # 标注实际模型而非旧 Qwen 名称
+        assert used == "DashScope/wan2.5-t2i-preview"  # 标注实际模型而非旧 Qwen 名称
+        assert sess.post.call_args.args[0].endswith("/text2image/image-synthesis")
+        assert sess.post.call_args.kwargs["json"]["parameters"] == {
+            "size": "1920*1080",  # 2560×1440 超出总像素上限 1440²：等比缩小，仍是 16:9
+            "n": 1,  # 官方默认 4 张且按张计费
+            "seed": 1,
+            "watermark": False,
+            "prompt_extend": False,  # 默认开启；改写可能触发审核误报
+        }
 
     def test_401(self):
         import services.providers.dashscope_qwen as mod
@@ -267,13 +275,13 @@ class TestDashscope:
     def test_submit_500(self):
         import services.providers.dashscope_qwen as mod
 
-        cfg = {**self.CFG, "dashscope_model": "wan2.5-t2i"}
+        cfg = {**self.CFG, "dashscope_model": "wan2.5-t2i-preview"}
         with patch(f"{self.MOD}._get_session", return_value=_fake_session(post=_resp(500))):
             with pytest.raises(ValueError, match="提交失败"):
                 mod.try_dashscope_qwen("cat", 1024, 1024, 1, cfg, lambda s: None)
 
     def test_sync_wan26_shape(self):
-        """wan2.6（同步协议）：multimodal 端点 + messages 结构 + 官方尺寸档"""
+        """wan2.6（同步协议）：multimodal 端点 + messages 结构 + 关闭 prompt_extend"""
         import services.providers.dashscope_qwen as mod
 
         sync = _resp(
@@ -289,7 +297,9 @@ class TestDashscope:
             patch(f"{self.MOD}._get_session", return_value=sess),
             patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES) as img,
         ):
-            data, used = mod.try_dashscope_qwen("cat", 1280, 1280, 1, self.CFG, lambda s: None)
+            data, used = mod.try_dashscope_qwen(
+                "cat", 1280, 1280, 1, {**self.CFG, "dashscope_model": "wan2.6-t2i"}, lambda s: None
+            )
         assert data == PNG_BYTES and "DashScope" in used
         assert used == "DashScope/wan2.6-t2i"
         body = sess.post.call_args.kwargs["json"]
@@ -312,7 +322,7 @@ class TestDashscope:
     def test_task_failed(self):
         import services.providers.dashscope_qwen as mod
 
-        cfg = {**self.CFG, "dashscope_model": "wan2.5-t2i"}
+        cfg = {**self.CFG, "dashscope_model": "wan2.5-t2i-preview"}
         submit = _resp(200, {"output": {"task_id": "task-1"}})
         poll = _resp(200, {"output": {"task_status": "FAILED", "message": "content policy"}})
         sess = _fake_session(post=submit, get=poll)
@@ -325,6 +335,75 @@ class TestDashscope:
 
         with pytest.raises(ValueError, match="DashScope"):
             mod.try_dashscope_qwen("cat", 1024, 1024, 1, {}, lambda s: None)
+
+
+class TestDashscopeWan27:
+    """wan2.7-image / wan2.7-image-pro：同步协议，size 按官方约束给自由尺寸。"""
+
+    MOD = "services.providers.dashscope_qwen"
+    CFG = {"dashscope_key": "sk-ali-test"}
+    SYNC = {
+        "output": {"choices": [{"message": {"content": [{"type": "image", "image": "https://cdn.example.com/a.png"}]}}]}
+    }
+    # 官方约束：(总像素下限的边长, 总像素上限的边长, 宽高比上限)
+    BOUNDS = {
+        "wan2.7-image": (768, 2048, 8),
+        "wan2.7-image-pro": (768, 4096, 8),
+        "wan2.6-t2i": (1280, 1440, 4),
+        "wan2.5-t2i-preview": (1280, 1440, 4),
+    }
+
+    def _post(self, cfg, w=1920, h=1080, seed=7):
+        import services.providers.dashscope_qwen as mod
+
+        sess = _fake_session(post=_resp(200, self.SYNC))
+        with (
+            patch(f"{self.MOD}._get_session", return_value=sess),
+            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
+        ):
+            out = mod.try_dashscope_qwen("cat", w, h, seed, cfg, lambda s: None)
+        return sess.post.call_args, out
+
+    def test_default_is_wan27_with_the_requested_size(self):
+        call, (data, used) = self._post(self.CFG)
+        assert data == PNG_BYTES and used == "DashScope/wan2.7-image"
+        assert call.args[0].endswith("/multimodal-generation/generation")
+        body = call.kwargs["json"]
+        assert body["model"] == "wan2.7-image"
+        assert body["input"]["messages"][0]["content"][0]["text"] == "cat"
+        # wan2.7 的官方参数表里没有 prompt_extend：不下发
+        assert body["parameters"] == {"size": "1920*1080", "n": 1, "watermark": False, "seed": 7}
+
+    @pytest.mark.parametrize(
+        ("model", "w", "h", "size"),
+        [
+            ("wan2.7-image", 4096, 4096, "2048*2048"),  # 标准版上限 2048²
+            ("wan2.7-image-pro", 4096, 4096, "4096*4096"),  # 旗舰版文生图上限 4096²
+            ("wan2.7-image", 512, 512, "768*768"),  # 低于下限 768²：等比放大
+            ("wan2.7-image-pro", 8192, 4096, "5792*2896"),  # 超出上限：等比缩小，仍是 2:1
+            ("wan2.7-image", 8000, 1, "2173*272"),  # 宽高比越界：压回 8:1 以内
+            ("wan2.6-t2i", 2560, 1440, "1920*1080"),  # 2.6 同样支持约束内的自由尺寸
+            ("wan2.6-t2i", 1024, 8192, "720*2880"),  # 2.6 的宽高比上限是 4:1
+            ("wan2.6-t2i", 768, 2700, "768*2700"),  # 官方示例尺寸原样下发
+        ],
+    )
+    def test_size_follows_the_official_pixel_budget(self, model, w, h, size):
+        call, (data, used) = self._post({**self.CFG, "dashscope_model": model}, w, h)
+        assert data == PNG_BYTES and used == f"DashScope/{model}"
+        assert call.kwargs["json"]["model"] == model
+        assert call.kwargs["json"]["parameters"]["size"] == size
+
+    @pytest.mark.parametrize("model", ["wan2.5-t2i-preview", "wan2.6-t2i", "wan2.7-image", "wan2.7-image-pro"])
+    def test_extreme_requests_stay_inside_the_official_budget(self, model):
+        """宽高比与总像素同时越界时，先压比例再缩放，结果仍落在官方区间内。"""
+        from services.providers.dashscope_qwen import _fit_size
+
+        lo, hi, ratio = self.BOUNDS[model]
+        for w in (1, 7, 64, 511, 1024, 1440, 2048, 4096, 8000, 8192):
+            for h in (1, 7, 64, 511, 1024, 1440, 2048, 4096, 8000, 8192):
+                sw, sh = (int(v) for v in _fit_size(model, w, h).split("*"))
+                assert lo * lo <= sw * sh <= hi * hi, (w, h)
+                assert max(sw, sh) <= min(sw, sh) * ratio, (w, h)
 
 
 # ── MiniMax ────────────────────────────────────────────────────

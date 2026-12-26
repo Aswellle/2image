@@ -124,7 +124,7 @@ python main.py
 | **Pollinations.AI** | 匿名：单模型 SANA（768 像素级）；填 Key 后走 gen 接口：Z-Image-Turbo · FLUX.1-schnell · MOSS-Image（高质量档优先 FLUX.2 Klein） | 匿名每个 IP 至少间隔 45 秒一张；Key 通道消耗 Pollinations 余额 | ❌ 无需注册 |
 | **硅基流动 SiliconFlow** ⭐ | Kolors（免费）· Z-Image-Turbo；高质量档 Qwen-Image / Z-Image / MOSS-Image | 注册送免费额度；付费模型按张计费 | ✅ 免费注册 |
 | **Google Gemini** | Nano Banana 系列（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换） | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
-| **通义万相（DashScope）** | wan2.6-t2i（默认，同步协议）· wan2.5-t2i（旧异步协议） | 阿里云新用户免费额度 | ✅ 免费注册 |
+| **通义万相（DashScope）** | wan2.7-image（默认）· wan2.7-image-pro · wan2.6-t2i（同步协议）· wan2.5-t2i-preview（旧异步协议） | 北京地域 wan2.7 两款各赠 50 张（90 天内），之后 ¥0.2 / ¥0.5 每张；2.6 / 2.5 无免费额度 | ✅ 免费注册 |
 | **Bria AI Fibo** | Fibo | 注册送 100 次调用 | ✅ 免费注册 |
 | **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell；高质量档 FLUX.2 [klein] 9B / FLUX.2 [dev] | 1 万 Neurons/天（Klein 4B 约 95 张 1024² 图） | ✅ 免费注册 |
 | **HuggingFace** | Stable Diffusion 3 Medium | 免费推理 API | ✅ 免费注册 |

@@ -177,6 +177,7 @@ def test_retired_model_ids_absent_from_wizards():
         "doubao-seededit-3-0-i2i",
         "wanx2.1-t2i-turbo",
         "wanx2.1-t2i-plus",
+        "wan2.5-t2i",  # 官方 ID 是 wan2.5-t2i-preview
         "grok-imagine-image-quality",
         "gemini-2.5-flash-image",
         "gemini-2.5-flash-image-preview",

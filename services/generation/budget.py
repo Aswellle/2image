@@ -62,7 +62,7 @@ OVERAGE_PROVIDERS: frozenset[str] = frozenset(
         "modelslab",
         "together_ai",
         "bria_ai",  # 100 次免费调用用完后按量计费
-        "dashscope_qwen",  # 新用户免费额度用完后按量计费
+        "dashscope_qwen",  # wan2.7 的 50 张免费额度用完后按张计费
     }
 )
 

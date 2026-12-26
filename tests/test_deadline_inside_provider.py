@@ -321,10 +321,10 @@ def test_real_polling_providers_stop_at_the_task_deadline(module_name, fn_name, 
     sess = MagicMock()
     sess.post.side_effect = [accepted] + [pending] * 500
     sess.get.return_value = pending
-    # 万相默认模型（wan2.6）是同步协议；wan2.5 走「提交 + 轮询」
+    # 万相默认模型（wan2.7）是同步协议；wan2.5-t2i-preview 走「提交 + 轮询」
     cfg = {
         keys: "x-test",
-        "dashscope_model": "wan2.5-t2i",
+        "dashscope_model": "wan2.5-t2i-preview",
         "paid_daily_budget_usd": 0,
         "free_overage_daily_budget_usd": 0,
     }
