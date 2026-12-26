@@ -29,7 +29,7 @@ from __future__ import annotations
 # 同 model_catalog 的 zh-CN 单语策略：主受众 zh，en 走状态栏概述。
 # 新增错误码子类时必须在本表补条目，否则日志 next= 为 "-"。
 NEXT_STEP_BY_CODE: dict[str, str] = {
-    "not_configured": "在「🆓 免费配置」或「💎 付费接口配置」中填写该接口的 API Key",
+    "not_configured": "在「免费接口配置」或「付费接口配置」中填写该接口的 API Key",
     "auth_failed": "打开配置向导重新粘贴该接口的 API Key，确认账号有效且 Key 未被重置",
     "quota_exhausted": "前往该接口的控制台充值，或等待调度器自动尝试其他接口",
     "rate_limited": "等待约 30 秒再试；批量任务会自动退避重试",

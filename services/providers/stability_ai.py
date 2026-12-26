@@ -70,7 +70,7 @@ def _parse_response(resp, model, log):
 def try_stability_ai(prompt, w, h, seed, cfg, log):
     key = cfg.get("stability_key", "").strip()
     if not key:
-        raise ProviderConfigError("需要 Stability AI API Key，请在「💎 付费接口配置」中填写")
+        raise ProviderConfigError("需要 Stability AI API Key，请在「付费接口配置」中填写")
 
     ref_image = cfg.get("_ref_image")  # bytes or None
     strength = cfg.get("_ref_strength", 0.6)

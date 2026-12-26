@@ -113,7 +113,7 @@ def _wait_turn() -> None:
 def try_minimax_image(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
     key = cfg.get("minimax_key", "").strip()
     if not key:
-        raise ProviderConfigError("需要 MiniMax API Key，请在「💎 付费接口配置」中填写")
+        raise ProviderConfigError("需要 MiniMax API Key，请在「付费接口配置」中填写")
 
     headers = {
         "Authorization": f"Bearer {key}",

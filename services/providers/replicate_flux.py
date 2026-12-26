@@ -171,7 +171,7 @@ def _size_tag(body_input: dict) -> str:
 def try_replicate(prompt, w, h, seed, cfg, log):
     key = cfg.get("replicate_key", "").strip()
     if not key:
-        raise ProviderConfigError("需要 Replicate API Token，请在「💎 付费接口配置」中填写")
+        raise ProviderConfigError("需要 Replicate API Token，请在「付费接口配置」中填写")
     slug = cfg.get("replicate_model", MODEL_DEFAULT)
     if slug not in _MODELS:
         # 下拉为只读，目录外值（含旧下拉无效项与已移除的 flux-pro）归一化到默认

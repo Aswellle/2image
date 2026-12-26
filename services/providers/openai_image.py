@@ -136,7 +136,7 @@ GPT_IMAGE_QUALITIES = ("auto", "low", "medium", "high", "xhigh", "max")
 def try_openai_image(prompt, w, h, seed, cfg, log):
     key = cfg.get("openai_key", "").strip()
     if not key:
-        raise ProviderConfigError("需要 OpenAI API Key，请在「💎 付费接口配置」中填写")
+        raise ProviderConfigError("需要 OpenAI API Key，请在「付费接口配置」中填写")
 
     model = cfg.get("gpt_image_model", "").strip()
     if model not in GPT_IMAGE_MODELS:

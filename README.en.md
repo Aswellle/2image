@@ -50,13 +50,13 @@ Just describe the scene you want, and 2image automatically calls the most suitab
 ## ✨ Key Features
 
 ### 🎯 One Interface, 23 Selectable APIs
-Directly select from all 23 image generation services (12 free + 6 paid + 5 commercial) on the main interface, covering Pollinations, SiliconFlow, Gemini Nano Banana, Tongyi Wanxiang, Bria AI, OpenAI GPT-Image, Black Forest Labs FLUX, Ideogram, fal.ai FLUX 3.1, Recraft, MiniMax H3, Doubao Seedream and more. **Start with services that require no API key, then optionally configure free, paid or commercial APIs** — every API has a key entry and model picker in the Free or Paid setup wizard, so no manual config-file editing is needed. Generation tries available services in priority order.
+Directly select from all 23 image generation services (12 free + 6 paid + 5 commercial) on the main interface, covering Pollinations, SiliconFlow, Gemini Nano Banana, Tongyi Wanxiang, Bria AI, OpenAI GPT-Image, Black Forest Labs FLUX, Ideogram, fal.ai FLUX 3.1, Recraft, MiniMax H3, Doubao Seedream and more. **Start with services that require no API key, then optionally configure free, paid or commercial APIs** — every API has a key entry and model picker in the Free API Keys or Paid API Keys wizard, so no manual config-file editing is needed. Generation tries available services in priority order.
 
 ### 🆓 Zero-Cost Start
 **Pollinations.AI works without registration** — ready out of the box. Anonymous calls are subject to rate limits. After registering a few services with free tiers, you can unlock more high-quality models to cover everyday creative needs.
 
 ### 🧠 Smart Routing, One-Click Optimal
-Once services are configured, entering "banner design" prioritizes Ideogram (excellent for text-in-image); entering "e-commerce product photo" prioritizes fal.ai FLUX 3.1 (photorealistic HD). Different scenes try suitable models in priority order, or you can manually specify an API. Single-image, batch and sequential-queue Auto modes share the same routing, and prompt templates are prioritized by their mapped scene. Paid and commercial APIs stay out of Auto mode by default; enable them (and set a daily USD budget) under "Paid API Setup → Auto routing & paid budget". Once enabled, prompts without a matched scene also try paid APIs after the free ones.
+Once services are configured, entering "banner design" prioritizes Ideogram (excellent for text-in-image); entering "e-commerce product photo" prioritizes fal.ai FLUX 3.1 (photorealistic HD). Different scenes try suitable models in priority order, or you can manually specify an API. Single-image, batch and sequential-queue Auto modes share the same routing, and prompt templates are prioritized by their mapped scene. Paid and commercial APIs stay out of Auto mode by default; enable them (and set a daily USD budget) under "Paid API Keys → Auto routing & paid budget". Once enabled, prompts without a matched scene also try paid APIs after the free ones. For APIs that may bill per use once a free quota runs out (such as SiliconFlow, Gemini, OpenRouter, Segmind, ModelsLab, Together, Bria and Tongyi Wanxiang), a separate free-tier overage budget can be set (off by default).
 
 ### 🖼 Image-to-Image (img2img)
 After uploading a reference image, the program shows only the img2img-capable APIs that have configuration entries — currently 8: Stability AI (with a "strength" slider to control modification intensity), Nano Banana Pro, Black Forest Labs FLUX, the Gemini Nano Banana family, OpenAI GPT-Image, Doubao Seedream, fal.ai FLUX 3.1, and MiniMax H3 (native reference editing via `/v1/images/edits`). Batch variant and queue modes automatically lock to img2img to prevent the reference image from being ignored.
@@ -148,7 +148,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 
 ### Commercial APIs
 
-These services appear in the main UI dropdown at the same level as free / paid APIs, with key entry and model selection in the Paid API setup wizard — no custom configuration entry points required.
+These services appear in the main UI dropdown at the same level as free / paid APIs, with key entry and model selection in the Paid API Keys wizard — no custom configuration entry points required.
 
 | API | Features |
 |---|---|
@@ -213,7 +213,7 @@ def try_my_api(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
     return image_bytes, "My API"
 ```
 
-Once saved, the API appears automatically in the main dropdown; free APIs also join the auto-routing fallback chain, while paid and commercial APIs join after auto-routing is enabled in the setup wizard. Availability is derived from `config_key`, no manual registration needed.
+Once saved, the API appears automatically in the main dropdown; free APIs also join the auto-routing fallback chain, while paid and commercial APIs join after auto-routing is enabled in the Paid API Keys wizard. Availability is derived from `config_key`, no manual registration needed.
 
 To complete the integration:
 

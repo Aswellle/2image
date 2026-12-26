@@ -112,7 +112,7 @@ def _get_checked(url: str, params: dict | None, headers: dict | None = None):
 def try_pollinations(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
     """线程安全地调用 Pollinations.AI，遵守各通道的官方限速。"""
     if not cfg.get("pollinations_enabled", True):
-        raise ProviderConfigError("Pollinations.AI 已在「🆓 免费配置」中关闭")
+        raise ProviderConfigError("Pollinations.AI 已在「免费接口配置」中关闭")
     hq_mode = bool(cfg.get("variant_hq", False))
     mode_tag = "HQ变体" if hq_mode else "标准"
 

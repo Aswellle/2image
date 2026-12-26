@@ -1,19 +1,23 @@
-"""配置向导的版式一致性（真实 Tk，隔离配置目录）。
+"""配置向导的版式与文案一致性（真实 Tk，隔离配置目录）。
 
 · 手填的模型框 / 可选 Key 行与其他输入行同一套外观，位置和其他分区一致
-· 不占接口编号的分区（变体质量模式、自动路由与预算）用普通标题，不再挂徽标
+· 不占接口编号的分区（变体质量模式、自动路由与付费预算）用普通标题，不再挂徽标
 · 两个向导同一套零件：标题栏写窗口标题，分区带连续编号，说明卡同一组配色
+· 提到向导的句子一律用窗口标题，不另起叫法
 """
 
 from __future__ import annotations
 
 import tkinter as tk
+from pathlib import Path
 from tkinter import font as tkfont
 
 from config.fonts import F
 from config.i18n import STRINGS, _
 from config.settings import DEFAULT_CONFIG
 from config.theme import DARK_THEME as C
+
+_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _descendants(widget):
@@ -252,3 +256,59 @@ def test_paid_info_cards_wear_the_free_wizard_colours(app):
         finally:
             _destroy(w)
     assert styles == {"ConfigWizard": {(C["card"], C["sub"])}, "PaidWizard": {(C["card"], C["sub"])}}, styles
+
+
+# ── 向导的叫法 ──────────────────────────────────────────────────────
+# 窗口标题是「免费接口配置」「付费接口配置」/ Free API Keys / Paid API Keys。
+# 只有工具栏上两个按钮为了省宽度用简称（「免费配置」「付费配置」）。
+WIZARD_NAME_ALLOWLIST = {"btn_free_config", "btn_paid_config", "wizard_free_title", "wizard_paid_title"}
+LEGACY_WIZARD_NAMES = (
+    "Free Config",
+    "Paid Config",
+    "Provider Setup",
+    "Paid API Setup",
+    "Free API Configuration",
+    "Paid API Config",
+    "free settings",
+    "paid-provider settings",
+    "Free setup",
+    "free provider wizard",
+    "「🆓 免费配置」",
+    "「💎 付费配置」",
+    "「免费配置」",
+    "「付费配置」",
+    "「💎 付费接口配置」",
+    "「🆓 免费接口配置」",
+)
+
+
+def test_messages_call_the_wizards_by_their_window_titles():
+    """提到向导的文案统一用窗口标题。
+
+    此前同一个向导在各类消息里有七八种叫法：Free Config / Paid Config /
+    Free API Configuration / Paid API Setup / free settings /
+    paid-provider settings，中文则是「免费配置」「付费接口配置」混用，用户
+    要自己猜指的是不是同一个窗口。
+    """
+    found = []
+    for key, locales in STRINGS.items():
+        if key in WIZARD_NAME_ALLOWLIST:
+            continue
+        for lang, text in locales.items():
+            found += [f"{key}[{lang}]: {name}" for name in LEGACY_WIZARD_NAMES if name in text]
+    assert found == [], found
+
+
+def test_provider_errors_call_the_wizards_by_their_window_titles():
+    """不经文案表、直接写在 provider 与错误码表里的中文提示同样。"""
+    found = []
+    for path in sorted((_ROOT / "services").rglob("*.py")):
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            found += [
+                f"{path.relative_to(_ROOT)}:{lineno}: {name}"
+                for name in LEGACY_WIZARD_NAMES
+                if name.startswith("「") and name in line
+            ]
+    assert found == [], found

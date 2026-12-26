@@ -128,8 +128,8 @@ STRINGS = {
         "en": "This page could not be opened in a browser.\n\nCopy this address into your browser:\n{url}",
     },
     "btn_skip": {
-        "zh-CN": "跳过（稍后在「🆓 免费配置 / 💎 付费配置」中配置）",
-        "en": "Skip (configure later in Free / Paid API Keys)",
+        "zh-CN": "跳过（稍后在「免费接口配置 / 付费接口配置」中配置）",
+        "en": "Skip (configure later in Free API Keys or Paid API Keys)",
     },
     "btn_save_and_start": {
         "zh-CN": "✅  保存并开始使用",
@@ -181,19 +181,19 @@ STRINGS = {
     },
     "menu_free_config": {
         "zh-CN": "🆓  免费接口配置…",
-        "en": "🆓  Free Provider Setup…",
+        "en": "🆓  Free API Keys…",
     },
     "menu_paid_config": {
         "zh-CN": "💎  付费接口配置…",
-        "en": "💎  Paid Provider Setup…",
+        "en": "💎  Paid API Keys…",
     },
     "menu_free_links": {
-        "zh-CN": "🌐  免费接口注册链接",
-        "en": "🌐  Free Provider Sign-up Links",
+        "zh-CN": "🌐  免费接口：注册 / 取 Key",
+        "en": "🌐  Free APIs: sign up / get a key",
     },
     "menu_paid_links": {
-        "zh-CN": "🌐  付费接口注册链接",
-        "en": "🌐  Paid Provider Sign-up Links",
+        "zh-CN": "🌐  付费接口：注册 / 取 Key",
+        "en": "🌐  Paid APIs: sign up / get a key",
     },
     "menu_switch_variants": {
         "zh-CN": "🧩  切换到变体生成",
@@ -221,7 +221,7 @@ STRINGS = {
     },
     "settings_show_wizard": {
         "zh-CN": "启动时显示免费接口配置向导",
-        "en": "Show free provider wizard on startup",
+        "en": "Show Free API Keys on startup",
     },
     "settings_saved": {
         "zh-CN": "✅ 已保存！",
@@ -378,16 +378,16 @@ STRINGS = {
         "en": "Daily budget exhausted",
     },
     "dlg_budget_exhausted_body": {
-        "zh-CN": "今日付费估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请在「💎 付费接口配置 → 自动路由与付费预算」中调高日预算。",
-        "en": "Today's estimated paid spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the daily budget in Paid API Setup → Auto routing & paid budget.",
+        "zh-CN": "今日付费估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请在「付费接口配置 → 自动路由与付费预算」中调高日预算。",
+        "en": "Today's estimated paid spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the daily budget in Paid API Keys → Auto routing & paid budget.",
     },
     "dlg_overage_budget_exhausted_title": {
         "zh-CN": "免费档超额预算已用尽",
         "en": "Free-tier overage budget exhausted",
     },
     "dlg_overage_budget_exhausted_body": {
-        "zh-CN": "今日免费档超额估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请在「💎 付费接口配置 → 自动路由与付费预算」中调高免费档超额预算。",
-        "en": "Today's estimated free-tier overage spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the free-tier overage budget in Paid API Setup → Auto routing & paid budget.",
+        "zh-CN": "今日免费档超额估算消耗已达 ${spent}（上限 ${limit}）。\n如需继续使用 {provider}，请在「付费接口配置 → 自动路由与付费预算」中调高免费档超额预算。",
+        "en": "Today's estimated free-tier overage spend has reached ${spent} (limit ${limit}).\nTo keep using {provider}, raise the free-tier overage budget in Paid API Keys → Auto routing & paid budget.",
     },
     "dlg_task_busy_body": {
         "zh-CN": "已有生成任务正在进行，请等待完成或先取消后再试。",
@@ -410,8 +410,8 @@ STRINGS = {
         "en": "Batch generation does not support img2img mode.\nSwitch to text-to-image first.",
     },
     "err_next_not_configured": {
-        "zh-CN": "在「🆓 免费配置」或「💎 付费接口配置」中填写该接口的 API Key",
-        "en": "Fill in this provider's API key in 🆓 Free Config or 💎 Paid Config",
+        "zh-CN": "在「免费接口配置」或「付费接口配置」中填写该接口的 API Key",
+        "en": "Fill in this provider's API key in Free API Keys or Paid API Keys",
     },
     "err_next_auth_failed": {
         "zh-CN": "打开配置向导重新粘贴该接口的 API Key，确认账号有效且 Key 未被重置",
@@ -736,8 +736,8 @@ STRINGS = {
         "en": "Too many requests. Please wait 30 seconds.",
     },
     "err_api_key": {
-        "zh-CN": "API Key 无效或已过期，请在「🆓 免费配置」或「💎 付费配置」中检查",
-        "en": "Invalid or expired API Key. Check it in Free / Paid API Keys.",
+        "zh-CN": "API Key 无效或已过期，请在「免费接口配置」或「付费接口配置」中检查",
+        "en": "Invalid or expired API Key. Check it in Free API Keys or Paid API Keys.",
     },
     "err_balance": {
         "zh-CN": "API 账户余额不足，请充值",
@@ -990,8 +990,8 @@ STRINGS = {
         "en": 'This prompt assistant preset needs a DeepSeek API key.\n\nEnter your DeepSeek API key in "AI Prompt Assistant · Model key settings", or switch back to the "SiliconFlow auto" preset.',
     },
     "pa_need_key": {
-        "zh-CN": "提示词助手需要配置 API Key。\n\n推荐：在「🆓 免费配置」中填写「硅基流动」API Key。\n注册地址：https://cloud.siliconflow.cn",
-        "en": 'The prompt assistant needs an API key.\n\nRecommended: enter your SiliconFlow API key under "🆓 Free setup".\nSign up at https://cloud.siliconflow.cn',
+        "zh-CN": "提示词助手需要配置 API Key。\n\n推荐：在「免费接口配置」中填写「硅基流动」API Key。\n注册地址：https://cloud.siliconflow.cn",
+        "en": 'The prompt assistant needs an API key.\n\nRecommended: enter your SiliconFlow API key under "Free API Keys".\nSign up at https://cloud.siliconflow.cn',
     },
     "pa_timeout": {
         "zh-CN": "{label} 请求超时，请稍后重试",
@@ -1022,8 +1022,8 @@ STRINGS = {
         "en": "{label} returned too little text, try another preset",
     },
     "pa_sf_key_rejected": {
-        "zh-CN": "API Key 无效或权限不足 (HTTP {status})，请在「免费配置」中重新填写硅基流动 Key。",
-        "en": 'API key is invalid or unauthorized (HTTP {status}). Re-enter your SiliconFlow key under "Free setup".',
+        "zh-CN": "API Key 无效或权限不足 (HTTP {status})，请在「免费接口配置」中重新填写硅基流动 Key。",
+        "en": 'API key is invalid or unauthorized (HTTP {status}). Re-enter your SiliconFlow key under "Free API Keys".',
     },
     "pa_all_failed": {
         "zh-CN": "提示词助手：硅基流动所有候选模型均不可用。\n\n可能原因：\n  · 网络问题（请检查代理/防火墙）\n  · 账号余额不足（请登录 siliconflow.cn 充值）\n  · 当前套餐不包含所选模型\n\n候选模型列表：\n",
@@ -1334,12 +1334,12 @@ STRINGS = {
         "en": "⚠ No image-to-image providers available, please configure keys first",
     },
     "i2i_no_available_body": {
-        "zh-CN": "暂无可用图生图接口：请先在配置向导中填写支持图生图的接口密钥；若只配置了付费接口，还需在「付费接口配置 → 自动路由与付费预算」中开启付费 opt-in。",
-        "en": "No img2img provider is available: configure a key for an img2img-capable provider first; if you only configured paid providers, also enable the paid opt-in under Paid API Setup → Auto routing & paid budget.",
+        "zh-CN": "暂无可用图生图接口：请先在密钥配置向导中填写支持图生图的接口密钥；若只配置了付费接口，还需在「付费接口配置 → 自动路由与付费预算」中允许自动模式调用付费接口",
+        "en": "No img2img provider is available: configure a key for an img2img-capable provider first; if you only configured paid providers, also allow Auto mode to use paid APIs under Paid API Keys → Auto routing & paid budget",
     },
     "err_no_available_providers": {
-        "zh-CN": "没有可用的生图接口：请先在配置向导中填写至少一个接口的密钥，或在免费配置中启用 Pollinations。",
-        "en": "No usable image provider: configure at least one provider key, or enable Pollinations in the free settings.",
+        "zh-CN": "没有可用的生图接口：请先在「免费接口配置」或「付费接口配置」中填写至少一个接口的密钥，或在「免费接口配置」中启用 Pollinations。",
+        "en": "No usable image provider: configure at least one provider key in Free API Keys or Paid API Keys, or enable Pollinations in Free API Keys.",
     },
     "i2i_available_providers": {
         "zh-CN": "✓ 可用接口 ({n})",
@@ -3661,11 +3661,11 @@ STRINGS = {
     },
     "err_budget_exhausted_runtime": {
         "zh-CN": "今日付费预算已用尽，已阻止本次付费调用。可在「付费接口配置」中调高日预算，或等待明日重置。",
-        "en": "Today's paid budget is exhausted, so this paid request was blocked. Raise the daily budget in the paid-provider settings or wait until tomorrow.",
+        "en": "Today's paid budget is exhausted, so this paid request was blocked. Raise the daily budget in Paid API Keys or wait until tomorrow.",
     },
     "err_overage_budget_exhausted_runtime": {
         "zh-CN": "今日免费档超额预算已用尽，已阻止本次调用。可在「付费接口配置」中调高免费档超额预算，或等待明日重置。",
-        "en": "Today's free-tier overage budget is exhausted, so this request was blocked. Raise the overage budget in the paid-provider settings or wait until tomorrow.",
+        "en": "Today's free-tier overage budget is exhausted, so this request was blocked. Raise the overage budget in Paid API Keys or wait until tomorrow.",
     },
     "err_timeout_detail": {
         "zh-CN": "⏰ 生成超时：{detail}",
