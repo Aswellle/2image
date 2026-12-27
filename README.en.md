@@ -3,7 +3,7 @@
 <img src="https://raw.githubusercontent.com/Aswellle/2image/main/assets/logo.png" alt="2image" width="200" />
 
 <h1>2image</h1>
-<p><strong>Desktop AI Image Generator · 22 Built-in Free, Paid & Commercial Image Generation Services</strong></p>
+<p><strong>Desktop AI Image Generator · 21 Built-in Free, Paid & Commercial Image Generation Services</strong></p>
 
 <p>
   One tool, all the major free, paid and commercial image generation APIs — minimal barrier to creation.<br/>
@@ -49,8 +49,8 @@ Just describe the scene you want, and 2image automatically calls the most suitab
 
 ## ✨ Key Features
 
-### 🎯 One Interface, 22 Selectable APIs
-Directly select from all 22 image generation services (11 free + 6 paid + 5 commercial) on the main interface, covering Pollinations, SiliconFlow, Gemini Nano Banana, Tongyi Wanxiang, Bria AI, OpenAI GPT-Image, Black Forest Labs FLUX, Ideogram, fal.ai FLUX 3.1, Recraft, MiniMax H3, Doubao Seedream and more. **Start with services that require no API key, then optionally configure free, paid or commercial APIs** — every API has a key entry and model picker in the Free API Keys or Paid API Keys wizard, so no manual config-file editing is needed. Generation tries available services in priority order.
+### 🎯 One Interface, 21 Selectable APIs
+Directly select from all 21 image generation services (11 free + 5 paid + 5 commercial) on the main interface, covering Pollinations, SiliconFlow, Gemini Nano Banana, Tongyi Wanxiang, Bria AI, OpenAI GPT-Image, Black Forest Labs FLUX, Ideogram, fal.ai FLUX 3.1, Recraft, MiniMax H3, Doubao Seedream and more. **Start with services that require no API key, then optionally configure free, paid or commercial APIs** — every API has a key entry and model picker in the Free API Keys or Paid API Keys wizard, so no manual config-file editing is needed. Generation tries available services in priority order.
 
 ### 🆓 Zero-Cost Start
 **Pollinations.AI works without registration** — ready out of the box. Anonymous calls are subject to rate limits. After registering a few services with free tiers, you can unlock more high-quality models to cover everyday creative needs.
@@ -59,7 +59,7 @@ Directly select from all 22 image generation services (11 free + 6 paid + 5 comm
 Once services are configured, entering "banner design" prioritizes Ideogram (excellent for text-in-image); entering "e-commerce product photo" prioritizes fal.ai FLUX 3.1 (photorealistic HD). Different scenes try suitable models in priority order, or you can manually specify an API. Single-image, batch and sequential-queue Auto modes share the same routing, and prompt templates are prioritized by their mapped scene. Paid and commercial APIs stay out of Auto mode by default; enable them (and set a daily USD budget) under "Paid API Keys → Auto routing & paid budget". Once enabled, prompts without a matched scene also try paid APIs after the free ones. For APIs that may bill per use once a free quota runs out (such as SiliconFlow, Gemini, OpenRouter, Segmind, ModelsLab, Bria and Tongyi Wanxiang), a separate free-tier overage budget can be set (off by default).
 
 ### 🖼 Image-to-Image (img2img)
-After uploading a reference image, the program shows only the img2img-capable APIs that have configuration entries — currently 8: Stability AI (with a "strength" slider to control modification intensity), Nano Banana Pro, Black Forest Labs FLUX, the Gemini Nano Banana family, OpenAI GPT-Image, Doubao Seedream, fal.ai FLUX 3.1, and MiniMax H3 (native reference editing via `/v1/images/edits`). Batch variant and queue modes automatically lock to img2img to prevent the reference image from being ignored.
+After uploading a reference image, the program shows only the img2img-capable APIs that have configuration entries — currently 7: Nano Banana Pro, Black Forest Labs FLUX, the Gemini Nano Banana family, OpenAI GPT-Image, Doubao Seedream, fal.ai FLUX 3.1, and MiniMax H3 (native reference editing via `/v1/images/edits`). Batch variant and queue modes automatically lock to img2img to prevent the reference image from being ignored.
 
 ### 🎲 Batch Variants — 6 Images at Once
 Automatically generates multiple seed variants from the same prompt, compare and pick the best one — greatly improves creative efficiency. Supports standard mode and higher-quality mode (more steps / better models).
@@ -141,7 +141,6 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 | **💎 OpenAI GPT-Image** | gpt-image-2.6-sunburst default (2.5 / 2.6 Flare·Sunburst optional), text-to-image & reference image editing | Per-request |
 | **💎 Nano Banana Pro** | Gemini 3 Pro Image, high-quality text-to-image and img2img, reuses Gemini key | Pay-per-use |
 | **💎 Black Forest Labs FLUX** | Official FLUX 3.1 single endpoint for text-to-image & img2img (flux-3.1-image default), with FLUX 3 / 3 Klein and FLUX.2 Pro / Max / Flex optional | Pay-per-use |
-| **💎 Stability AI** | SD3.5-large / core, supports img2img with a "strength" control | Per-credit |
 | **💎 Replicate FLUX** | black-forest-labs/flux-3.1-image officially hosted (default), with FLUX 3 / FLUX.2 Pro and legacy 1.1 Pro / 1 Dev optional | Per-request |
 | **💎 xAI Grok Imagine** | grok-imagine-image-2.0, with aspect-ratio & resolution controls | Per-request |
 
@@ -168,7 +167,7 @@ main.py
   └─ services/        Service layer
   │   ├─ application/ App controllers: generation · menu · settings
   │   ├─ generation/  Orchestration · retry · budget · cancellation · download
-  │   ├─ providers/   22 API implementations (auto-discovered via pkgutil, no manual registration)
+  │   ├─ providers/   21 API implementations (auto-discovered via pkgutil, no manual registration)
   │   ├─ updater/     In-app self-update (manifest validation / integrity gates / rollback)
   │   └─ Prompt assistant · phrase library · translation · logging
   └─ ui/              Presentation layer: Tkinter dark theme, decoupled via Protocol interfaces

@@ -114,9 +114,9 @@ def test_menu_registration_links_agree_with_the_wizards():
     # 每个菜单项都指向向导同一分区里的某个按钮地址
     wrong = {title: url for title, url in listed.items() if url not in sections.get(title, set())}
     assert wrong == {}, wrong
-    # 向导里每个带链接的编号分区都在菜单里（已停服的 Stability 除外）
+    # 向导里每个带链接的编号分区都在菜单里
     missing = sorted(title for title, urls in sections.items() if urls and title not in listed)
-    assert missing == ["wizard_paid_stability_section_title"], missing
+    assert missing == [], missing
 
 
 def _cascades(menu) -> list[tuple[str, object]]:

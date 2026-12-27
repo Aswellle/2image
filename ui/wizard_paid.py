@@ -64,11 +64,7 @@ from ui.components.wizard_kit import (
 )
 from ui.model_choice import model_choices, model_id_from_display
 
-# Stability 的模型档位，与 services.providers.stability_ai._EP 的键一致。接口已停服，
-# 保留下来是为了存量配置还能照常显示与保存
-STABILITY_TIERS = ("core", "ultra", "sd3.5-large")
-
-# 分区标签的统一字色：与标题栏同属紫色系。停服提示单独用警示色
+# 分区标签的统一字色：与标题栏同属紫色系
 _TAG = C["purple_soft"]
 
 
@@ -85,22 +81,13 @@ def _quality_names() -> dict[str, str]:
     }
 
 
-def _stability_tier_names() -> dict[str, str]:
-    """Stability 模型档位的内部取值 → 界面文案。"""
-    return {
-        "core": _("wizard_tier_core"),
-        "ultra": _("wizard_tier_ultra"),
-        "sd3.5-large": _("wizard_tier_sd35"),
-    }
-
-
 def _inverted(names: dict[str, str]) -> dict[str, str]:
     """界面文案 → 内部取值，供 model_id_from_display 把下拉选项写回配置。"""
     return {label: value for value, label in names.items()}
 
 
 class PaidWizard(tk.Toplevel):
-    """Paid & commercial provider setup window (OpenAI / Stability / Replicate / xAI / BFL / Doubao / Ideogram / fal / Recraft / MiniMax)."""
+    """Paid & commercial provider setup window (OpenAI / Replicate / xAI / BFL / Doubao / Ideogram / fal / Recraft / MiniMax)."""
 
     def __init__(self, parent: tk.Tk, cfg: dict, on_save: Callable[[dict], None]):
         super().__init__(parent)
@@ -127,8 +114,6 @@ class PaidWizard(tk.Toplevel):
             self.oai_var,
             self.gpt_image_model_var,
             self.gpt_image_quality_var,
-            self.stab_var,
-            self.stab_model_var,
             self.repl_var,
             self.repl_model_var,
             self.ark_var,
@@ -457,33 +442,6 @@ class PaidWizard(tk.Toplevel):
         )
         divider(inner)
 
-        # ══ 11. Stability AI：接口已停服，排在最后；保留下来是为了存量配置还能显示与保存 ══
-        section_header(
-            inner, "11", _("wizard_paid_stability_section_title"), _("wizard_paid_stability_section_sub"), C["warn"]
-        )
-        info_card(
-            inner,
-            [
-                _("wizard_paid_stability_info_1"),
-                _("wizard_paid_stability_info_2"),
-            ],
-        )
-        self.stab_var, self.stab_ent = key_field(
-            inner, _("wizard_paid_stability_key_label"), self.cfg.get("stability_key", ""), padx=PX
-        )
-        stab_values, stab_current = model_choices(
-            STABILITY_TIERS, _stability_tier_names(), self.cfg.get("stability_model", "core")
-        )
-        self.stab_model_var, _box = dropdown_row(
-            inner, _("wizard_paid_stability_model_label"), stab_values, stab_current, width=26
-        )
-        btns11 = tk.Frame(inner, bg=C["bg"])
-        btns11.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(
-            btns11, _("wizard_paid_stability_notes_btn"), "https://platform.stability.ai/docs/start/release-notes", self
-        )
-        divider(inner)
-
         # ══ 自动路由与付费预算（设置项，不占接口编号）══
         section_header(
             inner, None, _("wizard_paid_routing_section_title"), _("wizard_paid_routing_section_sub"), C["sub"]
@@ -584,10 +542,6 @@ class PaidWizard(tk.Toplevel):
         )
         self.cfg["gpt_image_quality"] = model_id_from_display(
             self.gpt_image_quality_var.get(), _inverted(_quality_names()), "auto"
-        )
-        self.cfg["stability_key"] = self.stab_var.get().strip()
-        self.cfg["stability_model"] = model_id_from_display(
-            self.stab_model_var.get(), _inverted(_stability_tier_names()), "core"
         )
         self.cfg["replicate_key"] = self.repl_var.get().strip()
         self.cfg["replicate_model"] = model_id_from_display(

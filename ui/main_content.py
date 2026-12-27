@@ -66,7 +66,6 @@ _I2I_SHORT_LABELS: dict[str, str] = {
     "gemini_nano_banana_pro": "Nano Banana Pro",
     "minimax_image": "MiniMax",
     "openai_image": "GPT-Image",
-    "stability_ai": "Stability AI",
     "volcengine_ark": "Seedream",
 }
 
@@ -1355,8 +1354,8 @@ class MainContent:
         self._ref_hint_rows: list = []
 
         # 强度滑杆只对消费 _ref_strength 的接口有意义（manifest 能力位
-        # ref_strength，当前仅 Stability SD3 图生图）；选定不支持的接口
-        # 时整行收起，避免可调但无效的哑控件。
+        # ref_strength）：选定不支持的接口时整行收起，避免可调但无效的哑控件。
+        # 当前没有接口声明这个能力位，整行保持收起；接口在 manifest 里声明后自动出现。
         self.pv.trace("w", lambda *_: self._update_strength_row())
         self._update_strength_row()
 

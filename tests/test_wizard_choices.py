@@ -1,8 +1,7 @@
-"""付费向导的下拉：画质 / 档位显示可读文案并保存内部取值；Recraft 风格只对 V3 可用。
+"""付费向导的下拉：画质显示可读文案并保存内部取值；Recraft 风格只对 V3 可用。
 
-此前画质与档位下拉直接列出内部取值（xhigh、very_low、sd3.5-large），旁边再
-放一行「core= fastest」式的对照提示；Recraft 的风格下拉在所有模型下都能调，
-而只有 V3 会读它。
+此前画质下拉直接列出内部取值（xhigh、very_low），旁边再放一行对照提示；
+Recraft 的风格下拉在所有模型下都能调，而只有 V3 会读它。
 """
 
 from __future__ import annotations
@@ -17,13 +16,11 @@ from config.model_catalog import RECRAFT_DEFAULT, RECRAFT_IMAGE_NAMES, RECRAFT_V
 from config.settings import DEFAULT_CONFIG
 from services.providers.ideogram import IDEOGRAM_QUALITIES
 from services.providers.openai_image import GPT_IMAGE_QUALITIES
-from services.providers.stability_ai import _EP as STABILITY_ENDPOINTS
 
-# (配置键, 向导里的 StringVar 属性名, 内部取值, 默认值, 文案映射的种类)
+# (配置键, 向导里的 StringVar 属性名, 内部取值, 默认值)
 CHOICE_ROWS = [
-    ("gpt_image_quality", "gpt_image_quality_var", GPT_IMAGE_QUALITIES, "auto", "quality"),
-    ("ideogram_quality", "ideo_quality_var", IDEOGRAM_QUALITIES, "medium", "quality"),
-    ("stability_model", "stab_model_var", tuple(STABILITY_ENDPOINTS), "core", "tier"),
+    ("gpt_image_quality", "gpt_image_quality_var", GPT_IMAGE_QUALITIES, "auto"),
+    ("ideogram_quality", "ideo_quality_var", IDEOGRAM_QUALITIES, "medium"),
 ]
 
 
@@ -55,10 +52,10 @@ def _open_paid(app_obj, cfg, monkeypatch):
     return win, saved
 
 
-def _names(kind: str) -> dict[str, str]:
+def _names() -> dict[str, str]:
     from ui import wizard_paid
 
-    return wizard_paid._quality_names() if kind == "quality" else wizard_paid._stability_tier_names()
+    return wizard_paid._quality_names()
 
 
 @pytest.fixture(autouse=True)
@@ -67,17 +64,17 @@ def _no_disk_write(monkeypatch):
 
 
 @pytest.mark.parametrize("lang", ["zh-CN", "en"])
-@pytest.mark.parametrize("cfg_key", ["gpt_image_quality", "ideogram_quality", "stability_model"])
+@pytest.mark.parametrize("cfg_key", ["gpt_image_quality", "ideogram_quality"])
 def test_choice_dropdowns_show_readable_labels(app, monkeypatch, lang, cfg_key):
     """下拉列出的是译文而不是内部取值，顺序与 provider 接受的枚举一致。"""
-    _key, var_name, tokens, default, kind = next(row for row in CHOICE_ROWS if row[0] == cfg_key)
+    _key, var_name, tokens, default = next(row for row in CHOICE_ROWS if row[0] == cfg_key)
     set_language(lang)
     try:
         real, _cfg_backup = app
         win, _saved = _open_paid(real, dict(DEFAULT_CONFIG), monkeypatch)
         try:
             box = _combobox_for(win, getattr(win, var_name))
-            names = _names(kind)
+            names = _names()
             assert list(box.cget("values")) == [names[token] for token in tokens]
             assert getattr(win, var_name).get() == names[default]
             # 没有哪个档位漏掉文案、原样露出内部取值
@@ -88,14 +85,14 @@ def test_choice_dropdowns_show_readable_labels(app, monkeypatch, lang, cfg_key):
         set_language("zh-CN")
 
 
-@pytest.mark.parametrize("cfg_key", ["gpt_image_quality", "ideogram_quality", "stability_model"])
+@pytest.mark.parametrize("cfg_key", ["gpt_image_quality", "ideogram_quality"])
 def test_choice_dropdowns_save_the_internal_value(app, monkeypatch, cfg_key):
     """选中的是译文，写回配置的必须是对应的内部取值。"""
-    _key, var_name, tokens, _default, kind = next(row for row in CHOICE_ROWS if row[0] == cfg_key)
+    _key, var_name, tokens, _default = next(row for row in CHOICE_ROWS if row[0] == cfg_key)
     real, _cfg_backup = app
     win, saved = _open_paid(real, dict(DEFAULT_CONFIG), monkeypatch)
     try:
-        getattr(win, var_name).set(_names(kind)[tokens[-1]])
+        getattr(win, var_name).set(_names()[tokens[-1]])
         win._save()
     finally:
         _destroy(win)
@@ -105,7 +102,7 @@ def test_choice_dropdowns_save_the_internal_value(app, monkeypatch, cfg_key):
 @pytest.mark.parametrize(("cfg_key", "custom"), [("gpt_image_quality", "hd"), ("ideogram_quality", "turbo")])
 def test_choice_dropdowns_keep_a_hand_edited_value(app, monkeypatch, cfg_key, custom):
     """手改配置里的目录外取值照旧显示、照旧写回，不被悄悄换成默认档。"""
-    _key, var_name, _tokens, _default, _kind = next(row for row in CHOICE_ROWS if row[0] == cfg_key)
+    _key, var_name, _tokens, _default = next(row for row in CHOICE_ROWS if row[0] == cfg_key)
     real, _cfg_backup = app
     win, saved = _open_paid(real, dict(DEFAULT_CONFIG, **{cfg_key: custom}), monkeypatch)
     try:
@@ -116,13 +113,6 @@ def test_choice_dropdowns_keep_a_hand_edited_value(app, monkeypatch, cfg_key, cu
     finally:
         _destroy(win)
     assert saved[cfg_key] == custom
-
-
-def test_stability_tiers_match_the_provider_endpoints():
-    """向导列出的档位必须都是 provider 认识的端点。"""
-    from ui.wizard_paid import STABILITY_TIERS
-
-    assert STABILITY_TIERS == tuple(STABILITY_ENDPOINTS)
 
 
 def test_recraft_style_dropdown_only_enables_for_v3(app, monkeypatch):

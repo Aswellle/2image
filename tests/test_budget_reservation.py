@@ -197,7 +197,6 @@ BILLABLE_PROVIDERS = [
             ("dashscope_qwen", "try_dashscope_qwen", "dashscope_key"),
             ("bria_ai", "try_bria_ai", "bria_key"),
             ("openai_image", "try_openai_image", "openai_key"),
-            ("stability_ai", "try_stability_ai", "stability_key"),
             ("replicate_flux", "try_replicate", "replicate_key"),
             ("xai_grok", "try_xai_grok", "xai_key"),
             ("ideogram", "try_ideogram", "ideogram_key"),

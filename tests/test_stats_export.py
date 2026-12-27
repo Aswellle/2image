@@ -45,6 +45,20 @@ def test_build_stats_csv_sections_and_values(tmp_path):
     assert any("夜景" in r for r in flat)  # 标签
 
 
+def test_csv_names_a_retired_provider_instead_of_its_raw_id(tmp_path):
+    """已退役的付费接口没有 manifest 了：成本分区仍写展示名，不露出 stable id。"""
+    repository.add_entry("a", "", "/tmp/a.png", "StabilityAI/core")
+    from services.stats_export import build_stats_csv
+
+    out = tmp_path / "retired.csv"
+    build_stats_csv(str(out))
+    with open(out, "r", encoding="utf-8-sig", newline="") as f:
+        rows = [r for r in csv.reader(f) if r]
+    cost_rows = [r for r in rows if len(r) == 3 and r[0] == "Stability AI"]
+    assert cost_rows == [["Stability AI", "1", "0.04"]], cost_rows
+    assert not any("stability_ai" in cell for r in rows for cell in r)
+
+
 def test_csv_escapes_formula_injection(tmp_path):
     """供应商串/标签以 = + - @ 开头时前置单引号，防表格公式执行。"""
     repository.add_entry("x", "", "/tmp/x.png", '=HYPERLINK("http://evil","x")')

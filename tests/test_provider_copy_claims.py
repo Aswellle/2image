@@ -47,12 +47,6 @@ STALE_CLAIMS = (
     "25 free Credits",
 )
 
-# 官方已公布弃用 / 关停日期的接口：向导标签必须带日期的提示，直到该接口被移除
-# （2026-12-26 对照官方页面：Stability AI 发布说明）
-RETIREMENT_NOTICES = {
-    "wizard_paid_stability_section_sub": "2026-12-10",
-}
-
 
 def _offenders(text: str) -> list[str]:
     return [claim for claim in STALE_CLAIMS if claim in text]
@@ -66,12 +60,6 @@ def test_wizard_copy_no_longer_promises_retired_quotas():
         for lang, text in locales.items():
             found += [f"{key}[{lang}]: {claim}" for claim in _offenders(text)]
     assert found == [], found
-
-
-def test_wizard_tags_name_the_announced_retirement_dates():
-    for key, date in RETIREMENT_NOTICES.items():
-        for lang, text in STRINGS[key].items():
-            assert date in text, f"{key}[{lang}] 没有写出官方公布的日期 {date}"
 
 
 # 超额预算提示必须点全每一个可能按量计费的免费档接口（此前漏了 Bria 与通义万相）

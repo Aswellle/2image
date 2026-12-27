@@ -16,7 +16,7 @@ from config.theme import DARK_THEME as C
 
 # 接口菜单里的「注册 / 取 Key」链接。标签直接沿用向导的分区标题，地址取自该分区
 # 里的链接按钮——菜单此前只列了一部分接口，还有两条硬编码的英文标签，另外
-# 单抄的一份文案里带着额度说法。顺序与向导一致；已停服的 Stability 不再列出。
+# 单抄的一份文案里带着额度说法。顺序与向导一致。
 # tests/test_external_link.py 守着这里与向导不漂移。
 API_LINKS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (

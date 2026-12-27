@@ -220,16 +220,19 @@ def test_xai_estimate_uses_the_default_model_tier():
 
 # 已退役接口：模块与注册表项都已移除，名称仍要能解析回原 stable id——历史记录与
 # 旧配置里存的是名称
-RETIRED_PROVIDER_NAMES = {
+RETIRED_PROVIDER_ALIASES = {
     "together_ai": ("Together AI (FLUX Free·免费)", "Together AI FLUX.1-schnell (按量计费)"),
+    "stability_ai": ("💎 Stability AI",),
 }
 
 
 def test_retired_provider_names_still_resolve_to_their_ids():
-    from services.generation.provider_manifest import resolve_provider_id
+    from services.generation.provider_manifest import RETIRED_PROVIDER_NAMES, resolve_provider_id
     from services.providers import ALL_PROVIDERS
 
-    for retired, names in RETIRED_PROVIDER_NAMES.items():
+    # 退役登记完整：每个退役接口都有别名，也有一个给历史费用估算用的展示名
+    assert set(RETIRED_PROVIDER_ALIASES) == set(RETIRED_PROVIDER_NAMES)
+    for retired, names in RETIRED_PROVIDER_ALIASES.items():
         assert retired not in ALL_PROVIDERS
         for name in names:
             assert resolve_provider_id(name) == retired, name

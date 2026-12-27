@@ -126,7 +126,6 @@ def test_gemini_429_still_backs_off_and_retries():
 
 PAID_CASES = [
     ("openai_image", "try_openai_image", {"openai_key": "sk-test"}),
-    ("stability_ai", "try_stability_ai", {"stability_key": "sk-test"}),
     ("replicate_flux", "try_replicate", {"replicate_key": "sk-test"}),
     ("xai_grok", "try_xai_grok", {"xai_key": "xai-test"}),
     ("ideogram", "try_ideogram", {"ideogram_key": "sk-test"}),

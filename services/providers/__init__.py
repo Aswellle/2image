@@ -60,7 +60,6 @@ WIZARD_CONFIGURED: set[str] = {
     "replicate_flux",
     "segmind",
     "siliconflow",
-    "stability_ai",
     "stablehorde",
     "volcengine_ark",
     "xai_grok",

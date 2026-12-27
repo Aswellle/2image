@@ -107,7 +107,6 @@ DEFAULT_CONFIG: dict = {
     "openrouter_model": "google/gemini-nano-banana-3",  # OpenRouter 公开模型表在册的最新图像模型（2026-12-26 核对）
     # ── 付费接口 ──────────────────────────────────────────────
     "openai_key": "",
-    "stability_key": "",
     "replicate_key": "",
     # ── 付费接口（v5 新增）────────────────────────────────────
     "xai_key": "",  # xAI Grok Imagine（注册送 $25）
@@ -131,7 +130,6 @@ DEFAULT_CONFIG: dict = {
     # ── 付费模型偏好 ───────────────────────────────────────────
     "gpt_image_model": GPT_IMAGE_DEFAULT,  # 可选值见 config.model_catalog
     "gpt_image_quality": "auto",  # low | medium | high | xhigh | max | auto
-    "stability_model": "core",
     "dashscope_model": DASHSCOPE_DEFAULT,  # 可选值见 config.model_catalog（通义万相）
     "xai_model": XAI_IMAGE_DEFAULT,  # 可选值见 config.model_catalog（Grok Imagine）
     "replicate_model": "flux-3.1-image",  # 须与 services.providers.replicate_flux.MODEL_ORDER[0] 一致

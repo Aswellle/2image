@@ -31,7 +31,7 @@ SPEND_FILE = os.path.join(APP_DIR, "spend.json")
 # 模型换代时同步校准锚点名与单价（v2.10 校准：FLUX.2 单价高于 1.1 代）。
 PRICING_USD_PER_IMAGE: dict[str, float] = {
     "openai_image": 0.05,  # gpt-image-2.6-sunburst（1024²：medium $0.043、high $0.053）
-    "stability_ai": 0.04,  # core
+    "stability_ai": 0.04,  # 已退役：单价只用于历史记录与当日台账的费用估算
     "replicate_flux": 0.06,  # flux-3.1-image（quality 档 1MP $0.03、2MP $0.042、4MP $0.06）
     # 官方价格矩阵：基础版各档 $0.02；默认的 2.0 按分辨率计价——1k $0.04、2k $0.06，
     # 界面多数横图尺寸会请求 2k，按高的取
@@ -47,6 +47,11 @@ PRICING_USD_PER_IMAGE: dict[str, float] = {
 
 # 不在定价表中的付费接口按此兜底估算
 FALLBACK_ESTIMATE = 0.05
+
+# 已退役的付费/商业接口：模块与注册表项都已移除，不再参与路由与预算拦截，但
+# 历史记录与当天台账（spend.json 只留当天）里可能还有它们的条目——累计与
+# 估算仍按付费口径计入，否则一次升级会让「今日已花」和累计估算凭空变少。
+RETIRED_PAID_PROVIDERS: frozenset[str] = frozenset({"stability_ai"})
 
 # ── 免费档超额计费（独立预算桶）─────────────────────────────────
 # 以下接口按 free 分类（自动路由默认可用），可能产生按量费用：多数有
@@ -81,6 +86,7 @@ _DISPLAY_PREFIX_TO_ID: dict[str, str] = {
     "Cloudflare/": "cloudflare_ai",
     # 已退役接口的展示串前缀保留：历史记录的费用估算、按接口筛选仍要用
     "TogetherAI/": "together_ai",
+    "StabilityAI/": "stability_ai",
     "OpenRouter/": "openrouter",
     "HuggingFace/": "huggingface",
     "StableHorde/": "stablehorde",
@@ -89,7 +95,6 @@ _DISPLAY_PREFIX_TO_ID: dict[str, str] = {
     "BriaAI/": "bria_ai",
     "DashScope/": "dashscope_qwen",
     "OpenAI/": "openai_image",
-    "StabilityAI/": "stability_ai",
     "Replicate/": "replicate_flux",
     "xAI/": "xai_grok",
     "BFL/": "bfl_flux",
@@ -137,8 +142,8 @@ def estimate_history_cost() -> dict:
 
     history.provider 存展示串（provider 自定义格式，可带 "/模型" 后缀），
     经 _DISPLAY_PREFIX_TO_ID 最长前缀映射回 stable id 再查单价表；
-    免费接口计 0。台账（spend.json）只保留当天，历史花费只能这样
-    估算——返回值是参考值，不是账单依据。
+    免费接口计 0，已退役的付费接口照常计入。台账（spend.json）只保留
+    当天，历史花费只能这样估算——返回值是参考值，不是账单依据。
 
     Returns
     -------
@@ -159,7 +164,7 @@ def estimate_history_cost() -> dict:
     total_usd = 0.0
     paid_count = 0
     for pid, cnt in by_id.items():
-        if not is_paid(pid):
+        if not is_billed_as_paid(pid):
             continue
         usd = estimate_cost(pid) * cnt
         paid_count += cnt
@@ -181,6 +186,15 @@ def is_paid(provider_id: str) -> bool:
     from services.providers import ALL_PROVIDERS, FREE_PROVIDERS
 
     return provider_id in ALL_PROVIDERS and provider_id not in FREE_PROVIDERS
+
+
+def is_billed_as_paid(provider_id: str) -> bool:
+    """是否按付费口径计费：现役付费/商业接口，加上已退役的付费接口。
+
+    只用于汇总台账与历史记录（今日已花、累计估算）；路由与预算拦截仍看
+    is_paid——已退役的接口不会再发出请求。
+    """
+    return is_paid(provider_id) or provider_id in RETIRED_PAID_PROVIDERS
 
 
 def _today() -> str:
@@ -245,8 +259,8 @@ def _bucket_total(predicate) -> float:
 
 
 def spent_today(cfg: dict | None = None) -> float:
-    """今日已记录的付费/商业估算消耗（USD），不含免费档超额桶。"""
-    return _bucket_total(is_paid)
+    """今日已记录的付费/商业估算消耗（USD），不含免费档超额桶；已退役付费接口的当日条目照常计入。"""
+    return _bucket_total(is_billed_as_paid)
 
 
 def spent_today_overage(cfg: dict | None = None) -> float:
@@ -268,7 +282,7 @@ def _bucket(provider_id: str, cfg: dict) -> str | None:
 
 
 def _total_in(day: dict, bucket: str) -> float:
-    members = is_paid if bucket == "paid" else (lambda pid: pid in OVERAGE_PROVIDERS)
+    members = is_billed_as_paid if bucket == "paid" else (lambda pid: pid in OVERAGE_PROVIDERS)
     return float(sum(value for pid, value in day.items() if members(pid)))
 
 

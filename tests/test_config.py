@@ -103,6 +103,26 @@ def test_load_config_missing_keys_backfilled_from_defaults():
         os.unlink(tmp)
 
 
+def test_load_and_save_keep_keys_of_retired_providers(tmp_path):
+    """已退役接口的键不再有默认值：用户配置里的残留值原样保留，不删也不改。
+
+    load_config 只用默认值补缺、不按默认值裁剪；save_config 写回的是同一份字典。
+    """
+    cfg_file = tmp_path / "config.json"
+    leftovers = {"together_key": "tk-leftover", "stability_key": "sk-leftover", "stability_model": "ultra"}
+    cfg_file.write_text(json.dumps({"config_version": 2, "sf_key": "abc", **leftovers}), encoding="utf-8")
+    with patch("config.settings.CONFIG_FILE", str(cfg_file)), patch("config.settings.APP_DIR", str(tmp_path)):
+        from config.settings import DEFAULT_CONFIG, load_config, save_config
+
+        for key in leftovers:
+            assert key not in DEFAULT_CONFIG
+        cfg = load_config()
+        assert {key: cfg[key] for key in leftovers} == leftovers
+        save_config(cfg)
+        reloaded = load_config()
+    assert {key: reloaded[key] for key in leftovers} == leftovers
+
+
 def test_save_config_atomic_write_creates_valid_json():
     """save_config must produce a valid JSON file."""
     with tempfile.TemporaryDirectory() as tmpdir:

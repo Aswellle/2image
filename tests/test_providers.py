@@ -113,7 +113,6 @@ _PROVIDER_KEY_CASES = [
     ("services.providers.cloudflare_ai", "try_cloudflare_ai", {"cf_account_id": "", "cf_api_token": ""}),
     ("services.providers.segmind", "try_segmind", {"segmind_key": ""}),
     ("services.providers.replicate_flux", "try_replicate", {"replicate_key": ""}),
-    ("services.providers.stability_ai", "try_stability_ai", {"stability_key": ""}),
     ("services.providers.xai_grok", "try_xai_grok", {"xai_key": ""}),
     ("services.providers.openrouter", "try_openrouter", {"openrouter_key": ""}),
     ("services.providers.fal_flux", "try_fal_flux", {"fal_key": ""}),

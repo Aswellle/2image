@@ -1326,8 +1326,8 @@ STRINGS = {
         "en": "Strength",
     },
     "strength_description": {
-        "zh-CN": "变化强度仅适用于 Stability AI：0.1–0.3 尽量保留原图；0.4–0.6 平衡改动；0.7–0.9 按提示词重绘更多。\n其他接口会使用参考图，但不读取此数值。",
-        "en": "Strength only applies to Stability AI: 0.1–0.3 preserves original; 0.4–0.6 balanced; 0.7–0.9 more redraw.\nOther providers use the reference image but ignore this value.",
+        "zh-CN": "变化强度：0.1–0.3 尽量保留原图；0.4–0.6 平衡改动；0.7–0.9 按提示词重绘更多。\n仅对支持该参数的接口生效；其他接口会使用参考图，但不读取此数值。",
+        "en": "Strength: 0.1–0.3 preserves original; 0.4–0.6 balanced; 0.7–0.9 more redraw.\nApplies only to providers that support it; other providers use the reference image but ignore this value.",
     },
     "i2i_no_providers": {
         "zh-CN": "⚠ 暂无可用图生图接口，请先配置密钥",
@@ -2058,34 +2058,6 @@ STRINGS = {
         "zh-CN": "🔑 获取 API Key",
         "en": "🔑 Get API Key",
     },
-    "wizard_paid_stability_section_title": {
-        "zh-CN": "Stability AI (Stable Image)",
-        "en": "Stability AI (Stable Image)",
-    },
-    "wizard_paid_stability_section_sub": {
-        "zh-CN": "⚠ 图像 API 已于 2026-12-10 关停",
-        "en": "⚠ Image APIs retired 2026-12-10",
-    },
-    "wizard_paid_stability_info_1": {
-        "zh-CN": "• 官方发布说明：图像、3D 与旧版 API 已于 2026-12-10（美东时间 23:59）整体关停",
-        "en": "• Per the official release notes, the image, 3D and legacy APIs were retired on December 10, 2026 at 11:59 PM EST",
-    },
-    "wizard_paid_stability_info_2": {
-        "zh-CN": "• 已保存的 Key 与模型档位会原样保留，但配置后也无法出图",
-        "en": "• A saved key and model tier are left in place, but they can no longer produce images",
-    },
-    "wizard_paid_stability_key_label": {
-        "zh-CN": "Stability AI API Key:",
-        "en": "Stability AI API Key:",
-    },
-    "wizard_paid_stability_model_label": {
-        "zh-CN": "模型档位:",
-        "en": "Model Tier:",
-    },
-    "wizard_paid_stability_notes_btn": {
-        "zh-CN": "📄 查看官方发布说明",
-        "en": "📄 Official release notes",
-    },
     "wizard_paid_replicate_section_title": {
         "zh-CN": "Replicate (FLUX)",
         "en": "Replicate (FLUX)",
@@ -2467,18 +2439,6 @@ STRINGS = {
     "wizard_choice_max": {
         "zh-CN": "最高",
         "en": "Max",
-    },
-    "wizard_tier_core": {
-        "zh-CN": "Core（最快）",
-        "en": "Core (fastest)",
-    },
-    "wizard_tier_ultra": {
-        "zh-CN": "Ultra（最佳画质）",
-        "en": "Ultra (best quality)",
-    },
-    "wizard_tier_sd35": {
-        "zh-CN": "SD3.5 Large（文字渲染强）",
-        "en": "SD3.5 Large (strong text rendering)",
     },
     "wizard_save_failed": {
         "zh-CN": "保存配置失败：{err}",

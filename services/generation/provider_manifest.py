@@ -124,15 +124,6 @@ PAID_MANIFESTS: dict[str, ProviderManifest] = {
         supports_img2img=True,
         capabilities={"text2image", "img2img", "edit"},
     ),
-    "stability_ai": ProviderManifest(
-        id="stability_ai",
-        name="💎 Stability AI",
-        category="paid",
-        config_key="stability_key",
-        description="Stability AI Core",
-        supports_img2img=True,
-        capabilities={"text2image", "img2img", "ref_strength"},
-    ),
     "replicate_flux": ProviderManifest(
         id="replicate_flux",
         name="💎 Replicate FLUX",
@@ -237,18 +228,26 @@ LEGACY_NAME_TO_ID: dict[str, str] = {
     # 已退役接口的别名保留：历史记录与旧配置里存的是名称，仍要能解析回原 stable id
     "Together AI (FLUX Free·免费)": "together_ai",
     "Together AI FLUX.1-schnell (按量计费)": "together_ai",
+    "💎 Stability AI": "stability_ai",
     "💎 Black Forest Labs FLUX": "bfl_flux",
     "💎 Nano Banana Pro (Gemini 3 Pro Image)": "gemini_nano_banana_pro",
     "💎 Nano Banana Pro": "gemini_nano_banana_pro",
     "💎 MiniMax Image": "minimax_image",
     "💎 OpenAI GPT-Image": "openai_image",
     "💎 Replicate FLUX": "replicate_flux",
-    "💎 Stability AI": "stability_ai",
     "💎 xAI Grok Imagine": "xai_grok",
     "fal.ai FLUX Ultra (高质量)": "fal_flux",
     "fal.ai FLUX.2 Pro (高质量)": "fal_flux",
     "Ideogram v4 (文字入图)": "ideogram",
     "Recraft v3/v4 (设计/插画)": "recraft",
+}
+
+
+# 已退役接口的展示名：模块与 manifest 都已移除，这里只剩一个名字，供历史记录的
+# 费用估算按人话列出。退役一个接口时在这里和上面的别名表各补一条
+RETIRED_PROVIDER_NAMES: dict[str, str] = {
+    "together_ai": "Together AI",
+    "stability_ai": "Stability AI",
 }
 
 

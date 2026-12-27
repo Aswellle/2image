@@ -119,68 +119,6 @@ class TestVolcengineArk:
             mod.try_volcengine_ark("cat", 1024, 1024, 1, {}, lambda s: None)
 
 
-# ── Stability AI（无内部重试，错误直接抛出）─────────────────────
-
-
-class TestStabilityAi:
-    MOD = "services.providers.stability_ai"
-    CFG = {"stability_key": "sk-test"}
-
-    def test_success_json_b64(self):
-        import services.providers.stability_ai as mod
-
-        resp = _resp(200, {"artifacts": [{"base64": PNG_B64}]})
-        with patch(f"{self.MOD}._get_session", return_value=_fake_session(post=resp)):
-            data, used = mod.try_stability_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-        assert data == PNG_BYTES and "StabilityAI" in used
-
-    def test_success_direct_image(self):
-        import services.providers.stability_ai as mod
-
-        resp = _resp(200, content=PNG_BYTES, content_type="image/png")
-        with patch(f"{self.MOD}._get_session", return_value=_fake_session(post=resp)):
-            data, _ = mod.try_stability_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-        assert data == PNG_BYTES
-
-    def test_401(self):
-        import services.providers.stability_ai as mod
-
-        with patch(f"{self.MOD}._get_session", return_value=_fake_session(post=_resp(401))):
-            with pytest.raises(ValueError, match="Key"):
-                mod.try_stability_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-
-    def test_402_balance(self):
-        import services.providers.stability_ai as mod
-
-        with patch(f"{self.MOD}._get_session", return_value=_fake_session(post=_resp(402))):
-            with pytest.raises(ValueError, match="余额"):
-                mod.try_stability_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-
-    def test_422_params(self):
-        import services.providers.stability_ai as mod
-
-        with patch(f"{self.MOD}._get_session", return_value=_fake_session(post=_resp(422, {"errors": ["bad"]}))):
-            with pytest.raises(ValueError, match="参数错误"):
-                mod.try_stability_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-
-    def test_500(self):
-        import services.providers.stability_ai as mod
-
-        with patch(f"{self.MOD}._get_session", return_value=_fake_session(post=_resp(500))):
-            with pytest.raises(ValueError, match="500"):
-                mod.try_stability_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-
-    def test_img2img_mode(self):
-        import services.providers.stability_ai as mod
-
-        resp = _resp(200, {"artifacts": [{"base64": PNG_B64}]})
-        sess = _fake_session(post=resp)
-        cfg = {**self.CFG, "_ref_image": PNG_BYTES, "_ref_strength": 0.5}
-        with patch(f"{self.MOD}._get_session", return_value=sess):
-            data, used = mod.try_stability_ai("cat", 1024, 1024, 1, cfg, lambda s: None)
-        assert data == PNG_BYTES and "img2img" in used
-
-
 # ── Replicate FLUX（提交 + 轮询）───────────────────────────────
 
 

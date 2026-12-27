@@ -57,7 +57,6 @@ _PAID_PRIORITY = [
     "gemini_nano_banana_pro",
     "minimax_image",
     "volcengine_ark",
-    "stability_ai",
     "replicate_flux",
     "recraft",
     "ideogram",

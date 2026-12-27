@@ -3,7 +3,7 @@
 <img src="https://raw.githubusercontent.com/Aswellle/2image/main/assets/logo.png" alt="2image" width="200" />
 
 <h1>2image</h1>
-<p><strong>桌面 AI 图片生成器 · 内置 22 个免费、付费及商用生图服务</strong></p>
+<p><strong>桌面 AI 图片生成器 · 内置 21 个免费、付费及商用生图服务</strong></p>
 
 <p>
   一个工具，接入市面上主流的免费、付费与商业生图 API，让创作门槛降到最低。<br/>
@@ -48,8 +48,8 @@
 
 ## ✨ 核心亮点
 
-### 🎯 一个界面，22 个可选接口
-主界面可直接选择全部 22 个生图服务（11 个免费 + 6 个付费 + 5 个商业），覆盖 Pollinations、硅基流动、Gemini Nano Banana、通义万相、Bria AI、OpenAI GPT-Image、Black Forest Labs FLUX、Ideogram、fal.ai FLUX 3.1、Recraft、MiniMax H3 与豆包 Seedream 等。**可先使用无需 Key 的服务，再按需配置免费、付费或商业 API**；所有接口都能在「免费接口配置」或「付费接口配置」向导里填写 Key 与选择模型，无需手改配置文件。生成会按当前优先序列依次尝试可用服务。
+### 🎯 一个界面，21 个可选接口
+主界面可直接选择全部 21 个生图服务（11 个免费 + 5 个付费 + 5 个商业），覆盖 Pollinations、硅基流动、Gemini Nano Banana、通义万相、Bria AI、OpenAI GPT-Image、Black Forest Labs FLUX、Ideogram、fal.ai FLUX 3.1、Recraft、MiniMax H3 与豆包 Seedream 等。**可先使用无需 Key 的服务，再按需配置免费、付费或商业 API**；所有接口都能在「免费接口配置」或「付费接口配置」向导里填写 Key 与选择模型，无需手改配置文件。生成会按当前优先序列依次尝试可用服务。
 
 ### 🆓 零成本起步
 **Pollinations.AI 无需注册即可体验**，开箱即用；匿名调用仍受频率限制。注册几个提供免费额度的服务后，还能解锁更多高质量模型，覆盖日常创作需求。
@@ -58,7 +58,7 @@
 配置可用服务后，输入「banner 设计」会优先排列 Ideogram（擅长文字入图）；输入「电商产品图」会优先排列 fal.ai FLUX 3.1（写实高清）。不同场景按优先序列尝试适合的模型，也可手动指定接口。单图、批量变体与顺序队列的「自动」模式共用同一套路由；提示词助手模板会优先按模板场景排序。付费与商业接口默认不参与「自动」模式，可在「付费接口配置 → 自动路由与付费预算」中开启，并设置每日美元预算上限；开启后，没有匹配场景的提示词也会在免费接口之后尝试付费接口。对免费额度用尽后可能计费的接口（如 SiliconFlow、Gemini、OpenRouter、Segmind、ModelsLab、Bria、通义万相），可另设独立的免费档超额日预算（默认关闭）。
 
 ### 🖼 图生图（img2img）
-上传参考图后，程序会只显示已接入且已有配置入口的图生图接口，当前共 8 个：Stability AI（「变化强度」滑杆控制改动幅度）、Nano Banana Pro、Black Forest Labs FLUX、Gemini Nano Banana 系列、OpenAI GPT-Image、豆包 Seedream、fal.ai FLUX 3.1 与 MiniMax H3（原生参考图编辑）。批量变体和顺序队列会在图生图模式下自动锁定，避免参考图被忽略。
+上传参考图后，程序会只显示已接入且已有配置入口的图生图接口，当前共 7 个：Nano Banana Pro、Black Forest Labs FLUX、Gemini Nano Banana 系列、OpenAI GPT-Image、豆包 Seedream、fal.ai FLUX 3.1 与 MiniMax H3（原生参考图编辑）。批量变体和顺序队列会在图生图模式下自动锁定，避免参考图被忽略。
 
 ### 🎲 批量变体，一次生成 6 张
 同一提示词自动生成多张不同种子的变体，对比挑选最满意的一张，极大提升创作效率。支持标准模式与高质量模式（更高步数 / 更好模型）。
@@ -140,7 +140,6 @@ python main.py
 | **💎 OpenAI GPT-Image** | gpt-image-2.6-sunburst 默认（2.5 / 2.6 Flare·Sunburst 可选），文生图与参考图编辑 | 按次计费 |
 | **💎 Nano Banana Pro** | Gemini 3 Pro Image，高画质文生图与图生图，复用 Gemini Key | 按量计费 |
 | **💎 Black Forest Labs FLUX** | 官方 FLUX 3.1 单端点文生图与图生图（flux-3.1-image 默认），可选 FLUX 3 / 3 Klein 与 FLUX.2 Pro / Max / Flex | 按量计费 |
-| **💎 Stability AI** | SD3.5-large / core，支持图生图与「变化强度」控制 | 按积分计费 |
 | **💎 Replicate FLUX** | black-forest-labs/flux-3.1-image 官方托管（默认），可选 FLUX 3 / FLUX.2 Pro 与旧版 1.1 Pro / 1 Dev | 按次计费 |
 | **💎 xAI Grok Imagine** | grok-imagine-image-2.0，接入宽高比与分辨率控制 | 按次计费 |
 
@@ -167,7 +166,7 @@ main.py
   └─ services/        服务层
   │   ├─ application/ App 控制器：生成 · 菜单 · 设置
   │   ├─ generation/  编排 · 重试 · 预算 · 取消 · 下载
-  │   ├─ providers/   22 个接口实现（pkgutil 自动发现，无需手动注册）
+  │   ├─ providers/   21 个接口实现（pkgutil 自动发现，无需手动注册）
   │   ├─ updater/     应用内自更新（清单校验 / 完整性门禁 / 回滚）
   │   └─ 提示词助手 · 词库 · 翻译 · 日志
   └─ ui/              表现层：Tkinter 暗色主题，通过 Protocol 接口解耦

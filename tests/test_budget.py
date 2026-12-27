@@ -201,6 +201,34 @@ def test_retired_provider_history_still_resolves():
     from services.generation import budget
 
     assert budget.resolve_display_to_id("TogetherAI/FLUX.1-schnell") == "together_ai"
+    assert budget.resolve_display_to_id("StabilityAI/core") == "stability_ai"
+    assert budget.resolve_display_to_id("💎 Stability AI") == "stability_ai"
+
+
+def test_retired_paid_provider_keeps_counting_toward_spend(in_memory_db, tmp_spend):
+    """退役的付费接口已不在注册表里，但历史记录与当天台账的条目照常按付费计入。
+
+    否则一次升级会让「今日已花」与累计估算凭空变少，预算守卫跟着放松。
+    """
+    from data import repository
+    from services.generation import budget
+    from services.providers import ALL_PROVIDERS
+
+    assert "stability_ai" not in ALL_PROVIDERS
+    assert not budget.is_paid("stability_ai")
+    assert budget.is_billed_as_paid("stability_ai")
+    assert not budget.is_billed_as_paid("together_ai")  # 免费档的退役接口不进付费口径
+
+    repository.add_entry("a", "", "/tmp/a.png", "StabilityAI/core")
+    repository.add_entry("b", "", "/tmp/b.png", "StabilityAI/ultra")
+    est = budget.estimate_history_cost()
+    assert est["paid_count"] == 2
+    assert est["total"] == pytest.approx(0.08)
+    assert est["by_provider"]["stability_ai"] == {"count": 2, "usd": 0.08}
+
+    tmp_spend.write_text(json.dumps({budget._today(): {"stability_ai": 0.04}}), encoding="utf-8")
+    assert budget.spent_today({}) == pytest.approx(0.04)
+    assert budget.over_budget({"paid_daily_budget_usd": 0.04})
 
 
 def test_estimate_history_cost_empty(in_memory_db):

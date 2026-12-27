@@ -190,11 +190,11 @@ def test_wizard_headers_repeat_the_window_title_in_one_font(app):
     assert specs == {(wanted["family"], wanted["size"], wanted["weight"])}, specs
 
 
-def test_paid_wizard_numbers_its_sections_and_keeps_the_retired_one_last(app):
+def test_paid_wizard_numbers_its_sections(app):
     """付费向导的分区与免费向导同一套编号徽标，连续不跳号。
 
     此前付费向导用表情符号当分区图标（💡 / 🎨 / 🌲 …），和免费向导的
-    编号对不上；已停服的 Stability 还排在第 2 位，占了最显眼的位置。
+    编号对不上。
     """
     from ui.wizard_paid import PaidWizard
 
@@ -205,11 +205,10 @@ def test_paid_wizard_numbers_its_sections_and_keeps_the_retired_one_last(app):
     finally:
         _destroy(w)
 
-    assert [badge for badge, _title in numbered] == [str(n) for n in range(1, 12)], numbered
-    assert numbered[-1][1] == _("wizard_paid_stability_section_title"), numbered[-1]
+    assert [badge for badge, _title in numbered] == [str(n) for n in range(1, 11)], numbered
     # 自动路由是设置项，不占编号
     assert any(t.strip() == _("wizard_paid_routing_section_title") for t in texts)
-    assert not [t for t in texts if t.strip() in ("12", "🧭")], "自动路由分区仍在挂编号 / 图标"
+    assert not [t for t in texts if t.strip() in ("11", "🧭")], "自动路由分区仍在挂编号 / 图标"
 
 
 def test_nano_banana_pro_section_points_to_the_shared_gemini_key(app):

@@ -46,7 +46,7 @@ def build_stats_csv(path: str) -> int:
     """
     from data.repository import get_generation_streak, get_stats
     from services.generation.budget import estimate_history_cost
-    from services.generation.provider_manifest import ALL_MANIFESTS
+    from services.generation.provider_manifest import ALL_MANIFESTS, RETIRED_PROVIDER_NAMES
 
     stats = get_stats()
     est = estimate_history_cost()
@@ -93,7 +93,7 @@ def build_stats_csv(path: str) -> int:
         w.writerow([_("stats_export_provider"), _("stats_export_images"), _("stats_export_usd")])
         for pid, info in sorted(est["by_provider"].items(), key=lambda kv: -kv[1]["usd"]):
             m = ALL_MANIFESTS.get(pid)
-            w.writerow([_safe_cell(m.name if m else pid), info["count"], info["usd"]])
+            w.writerow([_safe_cell(m.name if m else RETIRED_PROVIDER_NAMES.get(pid, pid)), info["count"], info["usd"]])
             rows += 1
         w.writerow([_("stats_cost_total_num"), est["paid_count"], est["total"]])
 

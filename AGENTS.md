@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Desktop text-to-image generation tool (文字生图工具, app name: **2image**) — a Python + Tkinter application that aggregates 22 AI image generation APIs (free, paid, and commercial tiers) into a unified local GUI. Supports batch variants, AI prompt optimization via LLM (DeepSeek V3), phrase snippet library, translation (any language → English), and full history management with SQLite backend. Runs entirely locally with no server dependencies.
+Desktop text-to-image generation tool (文字生图工具, app name: **2image**) — a Python + Tkinter application that aggregates 21 AI image generation APIs (free, paid, and commercial tiers) into a unified local GUI. Supports batch variants, AI prompt optimization via LLM (DeepSeek V3), phrase snippet library, translation (any language → English), and full history management with SQLite backend. Runs entirely locally with no server dependencies.
 
 - **Language**: Python 3.11+
 - **GUI**: tkinter + ttk (stdlib, no external GUI framework)
@@ -483,7 +483,7 @@ pytest tests/ -v --cov=services --cov=config --cov=data --cov-report=term-missin
 
 ## Provider Quick Reference
 
-Registry auto-discovers 22 active providers（`services/providers/__init__.py`）。
+Registry auto-discovers 21 active providers（`services/providers/__init__.py`）。
 下表的 Tier 是注册表 `category`（决定路由顺序与预算分组），**不等于计费口径**：`free` 档里的 Gemini、ModelsLab、Segmind 实际按量计费或仅付费订阅。向导与报错里的额度 / 赠送文案以各家官方页面为准，过时说法由 `tests/test_provider_copy_claims.py` 拦截；每族模型的可选值只认 `config/model_catalog.py`。
 可用性判断由 `PROVIDER_KEYS` / `OPTIONAL_KEY_PROVIDERS` / `MULTI_KEY_PROVIDERS` 驱动；
 manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
@@ -503,7 +503,6 @@ manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 |Free|阿里云百炼 通义万相|`dashscope_key`|`dashscope_qwen.py`|
 |Free|Bria AI|`bria_key`|`bria_ai.py`|
 |Paid|OpenAI GPT-Image|`openai_key` + `gpt_image_model`|`openai_image.py`|
-|Paid|Stability AI|`stability_key` + `stability_model`|`stability_ai.py`|
 |Paid|Replicate FLUX|`replicate_key` + `replicate_model`|`replicate_flux.py`|
 |Paid|xAI Grok|`xai_key`|`xai_grok.py`|
 |Paid|BFL（FLUX 官方）|`bfl_key` + `bfl_model`|`bfl_flux.py`|
@@ -528,6 +527,10 @@ manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 4. Add a numbered section in `ui/wizard_free.py` or `ui/wizard_paid.py` (`section_header` → `info_card` → `key_field` → `dropdown_row` where the family has a catalog → `link_button`s), then register the stable ID in `WIZARD_CONFIGURED` (`services/providers/__init__.py`) — this is what makes missing-key prompts and the img2img dropdown agree with reality (`tests/test_registry_consistency.py` locks both)
 5. If commercial tier: use `try/except ImportError` wrapper in `__init__.py` (see `ideogram.py` pattern) so app starts even if import fails
 6. Add the stable ID to `services/generation/scenes.py::ROUTES` if it should participate in scene-based smart routing; key availability, paid opt-in and daily budget gating are applied automatically by `services/generation/router.py`
+
+### Retiring a Provider
+
+Delete the module and every registration point (registry whitelist, `WIZARD_CONFIGURED`, `DEFAULT_ORDER`, manifests, `scenes.py::ROUTES`, wizard section, `DEFAULT_CONFIG` keys, wizard copy, provider counts in the docs), but keep what existing data still refers to: the display-name aliases in `LEGACY_NAME_TO_ID`, the history display prefix in `budget._DISPLAY_PREFIX_TO_ID`, an entry in `RETIRED_PROVIDER_NAMES` (`provider_manifest.py`) and — for paid/commercial providers — `RETIRED_PAID_PROVIDERS` (`budget.py`) plus the unit price, so today's ledger and the historical cost estimate keep counting them. Never strip a retired provider's keys from the user's config file: `load_config()` merges the saved keys over the defaults, so leftovers are preserved and simply ignored.
 
 ---
 
