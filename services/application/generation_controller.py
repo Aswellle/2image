@@ -19,7 +19,7 @@ from services.generation.errors import DeadlineExceeded, GenerationCancelled
 from services.image_service import generate_image, save_image_file
 from services.providers import IMG2IMG_PROVIDERS, display_name_for, provider_id_for
 from services.generation import scenes
-from services.generation.router import get_provider_order
+from services.generation.router import dispatch_provider_id, get_provider_order
 from services.translation import needs_translation, translate_to_en
 
 MAX_PROMPT_CHARS = 2000
@@ -83,8 +83,9 @@ class GenerationController:
         if psel.startswith("───"):
             messagebox.showinfo(_("dlg_tip"), _("dlg_pick_specific_provider"), parent=self.app.root)
             return
-        # 下拉框展示 display name，路由/派发需要 stable id
-        psel_id = provider_id_for(psel)
+        # 下拉框展示 display name，路由/派发需要 stable id（免费档 Gemini 选了
+        # Nano Banana Pro 时解析为付费档入口，预检与派发都按付费接口处理）
+        psel_id = dispatch_provider_id(provider_id_for(psel), self.app.cfg)
 
         # Check if provider needs API key + budget guard（单图/变体共用）
         if not self._precheck_provider(psel):
@@ -190,7 +191,8 @@ class GenerationController:
         from services.generation import budget
 
         cfg = self.app.cfg
-        pid = resolve_provider_id(psel)
+        # 免费档 Gemini 选了 Nano Banana Pro 时按付费接口预检（付费日预算）
+        pid = dispatch_provider_id(resolve_provider_id(psel), cfg)
         if pid and budget.is_paid(pid) and budget.over_budget(cfg):
             limit = budget.daily_budget(cfg)
             messagebox.showwarning(
@@ -376,7 +378,7 @@ class GenerationController:
         if psel.startswith("───"):
             messagebox.showinfo(_("dlg_tip"), _("dlg_pick_specific_provider"), parent=self.app.root)
             return
-        psel_id = provider_id_for(psel)
+        psel_id = dispatch_provider_id(provider_id_for(psel), self.app.cfg)
 
         # 变体与单图共用 Key + 预算前置检查，防止批量路径绕过付费阻断
         if not self._precheck_provider(psel):

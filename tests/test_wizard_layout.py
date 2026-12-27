@@ -237,19 +237,20 @@ def test_nano_banana_pro_copy_names_the_free_wizard_by_its_window_title():
         assert title in STRINGS["wizard_paid_nb_info_1"][lang], (lang, title)
 
 
-def test_pro_entry_copy_states_its_budget_bucket_on_both_sides():
-    """双入口只差预算口径：两边说明卡写同一个官方单价，并各写清自己计入哪个预算、另一条入口计入哪个。"""
-    buckets = {"zh-CN": ("付费日预算", "免费档超额日预算"), "en": ("daily paid budget", "free-tier overage budget")}
+def test_pro_entry_copy_states_one_budget_treatment_on_both_sides():
+    """Pro 一律按付费口径：两边说明卡写同一个官方单价与同一个预算口径（付费日预算）。
+
+    此前免费档入口的说明卡写的是「从这里调用 Pro 计入免费档超额日预算、自动模式默认会调用它」，
+    与付费档入口相差一个 opt-in；现在两条入口的派发、预算与历史展示完全一致。
+    """
+    buckets = {"zh-CN": ("付费日预算", "免费档超额"), "en": ("daily paid budget", "overage budget")}
     for lang, (paid_bucket, overage_bucket) in buckets.items():
         paid_card = " ".join(STRINGS[f"wizard_paid_nb_info_{n}"][lang] for n in (2, 3, 4)).lower()
         free_card = " ".join(STRINGS[f"wz_gm_info{n}"][lang] for n in (4, 5)).lower()
         for card in (paid_card, free_card):
             assert "$0.134" in card, (lang, "两边写同一个官方单价")
-        # 付费档入口：自己计入付费日预算，另一条入口计入超额预算；免费档入口对称
-        assert paid_bucket in STRINGS["wizard_paid_nb_info_3"][lang].lower(), lang
-        assert overage_bucket in STRINGS["wizard_paid_nb_info_4"][lang].lower(), lang
-        assert overage_bucket in STRINGS["wz_gm_info4"][lang].lower(), lang
-        assert paid_bucket in STRINGS["wz_gm_info5"][lang].lower(), lang
+            assert paid_bucket in card, (lang, "Pro 计入付费日预算")
+            assert overage_bucket not in card, (lang, "Pro 不再按免费档超额口径计费")
 
 
 def test_paid_info_cards_wear_the_free_wizard_colours(app):

@@ -2220,8 +2220,8 @@ STRINGS = {
         "en": "• Billed as a paid API: Auto mode leaves it out unless 'Allow Auto mode to use configured paid / commercial APIs' is enabled below, and every call counts against the daily paid budget",
     },
     "wizard_paid_nb_info_4": {
-        "zh-CN": "• 同一个模型也能从「免费接口配置」的 Gemini 图像模型下拉里调用：出图与单价和这里相同，但那边计入免费档超额日预算（默认不启用），自动模式默认会调用它",
-        "en": "• The same model can also be reached by picking Nano Banana Pro in the Gemini Image model dropdown under 'Free API Keys': same image and price, but that path counts against the free-tier overage budget (off by default) and Auto mode uses it by default",
+        "zh-CN": "• 同一个模型也能从「免费接口配置」的 Gemini 图像模型下拉里调用：出图、单价与预算口径都和这里相同，任选其一即可",
+        "en": "• The same model can also be reached by picking Nano Banana Pro in the Gemini Image model dropdown under 'Free API Keys': same image, price and budget treatment — use either",
     },
     "wizard_paid_nb_key_btn": {
         "zh-CN": "🔑 获取 API Key",
@@ -2409,8 +2409,8 @@ STRINGS = {
         "en": "Free-tier overage budget (USD):",
     },
     "wizard_paid_overage_budget_hint": {
-        "zh-CN": "可能产生按量费用的接口单独计入此桶：硅基流动 / Gemini / OpenRouter / Segmind / ModelsLab / Bria / 通义万相；0 = 不启用（默认）",
-        "en": "Providers that may bill per use are counted in this separate bucket: SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Bria / Tongyi Wanxiang; 0 = disabled (default)",
+        "zh-CN": "可能产生按量费用的接口单独计入此桶：硅基流动 / Gemini（图像模型选 Nano Banana Pro 时按付费接口计费）/ OpenRouter / Segmind / ModelsLab / Bria / 通义万相；0 = 不启用（默认）",
+        "en": "Providers that may bill per use are counted in this separate bucket: SiliconFlow / Gemini (billed as a paid API while Nano Banana Pro is its image model) / OpenRouter / Segmind / ModelsLab / Bria / Tongyi Wanxiang; 0 = disabled (default)",
     },
     "wizard_paid_overage_budget_invalid": {
         "zh-CN": "免费档超额预算必须是 ≥ 0 的数字（0 表示不启用）",
@@ -3383,12 +3383,12 @@ STRINGS = {
         "en": "• Img2img supported (the reference image is passed automatically in img2img mode)",
     },
     "wz_gm_info4": {
-        "zh-CN": "• 同一个 Key 也可调用 Nano Banana Pro（在下方「图像模型」下拉中选择）：画质更高，官方价 $0.134/张；从这里调用 Pro 计入免费档超额日预算（默认不启用），自动模式默认会调用它",
-        "en": "• The same key also covers Nano Banana Pro (choose it in the Image model dropdown below): higher quality at $0.134 per image; Pro picked here counts against the free-tier overage budget (off by default) and Auto mode uses it by default",
+        "zh-CN": "• 同一个 Key 也可调用 Nano Banana Pro（在下方「图像模型」下拉中选择）：画质更高，官方价 $0.134/张；选了 Pro 之后这个接口按付费接口计费——每次调用都计入付费日预算，自动模式要先在「付费接口配置」里允许才会调用它",
+        "en": "• The same key also covers Nano Banana Pro (choose it in the Image model dropdown below): higher quality at $0.134 per image; with Pro selected this API is billed as a paid one — every call counts against the daily paid budget, and Auto mode only uses it once allowed under 'Paid API Keys'",
     },
     "wz_gm_info5": {
-        "zh-CN": "• 主界面的「💎 Nano Banana Pro」调用的是同一个模型，出图与单价相同，但计入付费日预算，且要在「付费接口配置」里允许后才参与自动模式",
-        "en": "• 'Nano Banana Pro' in the main window calls the same model and produces the same image at the same price, but counts against the daily paid budget and only joins Auto mode once allowed under 'Paid API Keys'",
+        "zh-CN": "• 主界面的「💎 Nano Banana Pro」调用的是同一个模型：出图、单价与预算口径都和在这里选 Pro 相同，任选其一即可",
+        "en": "• 'Nano Banana Pro' in the main window calls the same model: same image, price and budget treatment as picking Pro here — use either",
     },
     "wz_gm_key_label": {
         "zh-CN": "Gemini API Key:",

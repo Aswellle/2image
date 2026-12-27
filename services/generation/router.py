@@ -6,6 +6,7 @@ services/generation/scenes.py，过滤与健康感知排序在此统一执行：
 
   1. 场景路由（模板 ID > 关键词推断）给出候选及其产品优先级
   2. _filter_available：key 可用性（免费+付费）+ PAY-001 付费 opt-in
+     （免费档 Gemini 选了 Nano Banana Pro 时先解析为付费档入口）
   3. _demote_unhealthy：按熔断状态/延迟将不健康接口降级到队尾
      （OPEN 的接口保留在末尾 —— cooldown 过后仍可作最后兜底，
       熔断期间由 orchestrator 负责跳过）
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import logging
 
+from config.model_catalog import GEMINI_NB_PRO
 from services.generation import scenes
 from services.generation.provider_health import get_health_registry, HealthState
 from services.generation.provider_manifest import (
@@ -82,6 +84,19 @@ def _has_key(name: str, cfg: dict) -> bool:
     return bool(str(cfg.get(key, "") or "").strip())
 
 
+def dispatch_provider_id(provider_id: str, cfg: dict | None) -> str:
+    """这个接口 id 在当前配置下实际派发给哪条入口；其余情况原样返回。
+
+    Nano Banana Pro 有两条入口（免费档 Gemini 的下拉里可选 Pro，付费档另有
+    独立入口），调用的是同一个按张计费的模型。免费档选了 Pro 之后，这条
+    入口一律按付费口径：自动路由、显式选择与 generate_image 的兜底链都先
+    经过这里，Pro 就不会再从免费档入口绕开付费 opt-in 与付费日预算。
+    """
+    if provider_id == "gemini" and (cfg or {}).get("gemini_model") == GEMINI_NB_PRO:
+        return "gemini_nano_banana_pro"
+    return provider_id
+
+
 def _filter_available(order: list, cfg: dict, allow_paid: bool | None = None) -> list:
     """过滤掉当前配置下不可用的接口。
 
@@ -91,13 +106,19 @@ def _filter_available(order: list, cfg: dict, allow_paid: bool | None = None) ->
       2. 付费/商业接口仅在用户显式 opt-in（cfg["paid_auto_opt_in"]）时
          才进入自动路由；显式下拉选择不受此限制。
       3. 付费日预算用尽时，付费接口同样被剔除（静默降级到免费）。
+      4. 免费档 Gemini 选了 Nano Banana Pro 时按付费档入口处理（见
+         dispatch_provider_id）：排位沿用它在场景里的位置，与序列里已有的
+         付费档入口去重，opt-in 与付费日预算照常适用。
     """
     from services.generation import budget
 
     if allow_paid is None:
         allow_paid = bool(cfg.get("paid_auto_opt_in", False))
     result = []
-    for name in order:
+    for candidate in order:
+        name = dispatch_provider_id(candidate, cfg)
+        if name in result:
+            continue
         if not _has_key(name, cfg):
             continue
         if name not in _FREE_PROVIDERS and not allow_paid:

@@ -32,7 +32,7 @@ from ui.button_states import set_enabled
 from ui.error_text import short_error_text
 from services.providers import provider_id_for
 from services.generation.errors import format_error_record
-from services.generation.router import get_provider_order
+from services.generation.router import dispatch_provider_id, get_provider_order
 
 
 _STATUS = {
@@ -73,7 +73,8 @@ def _order_for_item(item: "_QueueItem", cfg: dict) -> list:
     才按提示词做场景路由，避免队列与主界面行为不一致。
     """
     if item.porder is not None:
-        return list(item.porder)
+        # 免费档 Gemini 选了 Nano Banana Pro 时按付费档入口执行，与单图、变体的显式选择一致
+        return [dispatch_provider_id(pid, cfg) for pid in item.porder]
     return get_provider_order(item.prompt, cfg, template_id=getattr(item, "template_id", ""))
 
 

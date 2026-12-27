@@ -40,6 +40,7 @@ from services.generation.errors import (
     classify_http_error,
 )
 from services.generation.orchestrator import GenerationOrchestrator
+from services.generation.router import dispatch_provider_id
 from services.logger import log_to_file
 from services.providers import ALL_PROVIDERS, DEFAULT_ORDER
 from services.providers._net import (
@@ -67,6 +68,16 @@ _REJECTED_BY_SERVER = (
 def _provider_id_of(fn: Callable) -> str | None:
     """注册表里这个接口函数对应的 stable id（直接包装原始函数时用来反查）。"""
     return next((pid for pid, registered in ALL_PROVIDERS.items() if registered is fn), None)
+
+
+def _dispatch_order(order: list, cfg: dict) -> list:
+    """把接口顺序解析成实际派发的入口 id 并去重（见 router.dispatch_provider_id）。"""
+    resolved: list = []
+    for name in order:
+        pid = dispatch_provider_id(name, cfg)
+        if pid not in resolved:
+            resolved.append(pid)
+    return resolved
 
 
 def _past_deadline() -> bool:
@@ -286,7 +297,10 @@ def generate_image(
         eff_cfg["_cancel_check"] = token.throw_if_cancelled
         eff_cfg["_cancel_wait"] = token.wait
 
-    order = list(DEFAULT_ORDER if provider_order is None else provider_order)
+    # Nano Banana Pro 一律按付费口径：免费档 Gemini 的下拉里选了 Pro 时，
+    # gemini 在派发前解析为付费档入口——预算预占、兜底链的 opt-in 判断与
+    # 历史展示串都跟着走付费档（见 router.dispatch_provider_id）
+    order = _dispatch_order(list(DEFAULT_ORDER if provider_order is None else provider_order), cfg)
 
     from services.providers import (
         FREE_PROVIDERS,
@@ -295,6 +309,12 @@ def generate_image(
         OPTIONAL_KEY_PROVIDERS,
         PROVIDER_KEYS,
     )
+
+    # 未指定顺序时走默认免费链：其中被解析成付费档入口的 Gemini 只在用户
+    # 允许自动模式调用付费接口、且付费预算未用尽时保留
+    if provider_order is None:
+        _paid_ok = bool(cfg.get("paid_auto_opt_in")) and not _budget.over_budget(cfg)
+        order = [name for name in order if name in FREE_PROVIDERS or _paid_ok]
 
     # 图生图能力护栏：即使调用方传入了纯文生图接口，也绝不把参考图
     # 静默丢掉后退化成文生图。显式选择且全部不支持时直接给出可操作错误；
@@ -335,7 +355,12 @@ def generate_image(
     # 过滤未配置 Key / 未开启付费 opt-in / 超预算的接口——防止显式选择
     # 免费接口失败后，自动回退链产生未授权的付费调用。
     # 图生图只追加支持参考图的接口：否则参考图会被静默忽略。
-    for name, fn in ALL_PROVIDERS.items():
+    # 免费档选了 Pro 的 Gemini 在这里同样按付费接口处理，不会以免费档的
+    # 身份被追加进兜底链。
+    for raw_name, fn in ALL_PROVIDERS.items():
+        name = dispatch_provider_id(raw_name, cfg)
+        if name != raw_name:
+            fn = ALL_PROVIDERS.get(name)
         if name in providers or fn is None:
             continue
         if only_img2img and name not in IMG2IMG_PROVIDERS:
@@ -398,13 +423,13 @@ def generate_image(
                 limit = _budget.daily_budget(cfg)
                 if total and limit > 0:
                     log_to_file(
-                        f"💰 付费消耗估算 +${_budget.estimate_cost(used, cfg):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
+                        f"💰 付费消耗估算 +${_budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
                     )
             elif used in _budget.OVERAGE_PROVIDERS:
                 limit = _budget.overage_daily_budget(cfg)
                 if total and limit > 0:
                     log_to_file(
-                        f"🆓 免费档超额估算 +${_budget.estimate_cost(used, cfg):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
+                        f"🆓 免费档超额估算 +${_budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
                     )
         except Exception:
             pass  # 预算记录失败绝不影响生成结果
