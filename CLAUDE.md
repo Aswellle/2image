@@ -79,7 +79,7 @@ Intended dependency direction is `ui → services → data → config`. One deli
 | `services/translation/` | zh→en via MyMemory, rate-limited and cancellable |
 | `services/prompt_assistant.py` | Structured wizard input → bounded English prompt (SiliconFlow/DeepSeek/HF) |
 | `services/phrase_library.py` | Phrase library storage |
-| `config/model_catalog.py` | Single source for per-family model lists and defaults |
+| `config/model_catalog.py` | Single source for per-family model lists and defaults; display names are language-neutral official names, the localized "Recommended" marker is appended by `ui/model_choice.py` |
 
 `services/smart_router.py` is a **backward-compat shim only** — production code imports `services.generation.router`. Likewise `services/generation/job_queue.py` is a state-machine/metrics library whose `_process_job` is a placeholder; the real sequential queue is `ui/queue_panel.py`.
 

@@ -377,7 +377,7 @@ Fallback order is `DEFAULT_ORDER`, test-locked to `FREE_PROVIDERS`; paid/commerc
 |`config/fonts.py`|Font loading/caching, `F` dict, `init_fonts()`|
 |`config/theme.py`|`DARK_THEME` (single dark theme), `tag_color()`, global `C`|
 |`config/i18n.py`|`_(key)` translation function, `STRINGS` dict (2 locales), `init_language()`|
-|`config/model_catalog.py`|每族图像模型「可选值+默认值+可读名称」唯一来源（OpenAI/Gemini/MiniMax/Ark/BFL/xAI/DashScope），被 settings 默认值、provider 兜底与向导下拉共同引用；一致性由 `tests/test_model_catalog_consistency.py` 锁定|
+|`config/model_catalog.py`|每族图像模型「可选值+默认值+可读名称」唯一来源（OpenAI/Gemini/MiniMax/Ark/BFL/xAI/DashScope），被 settings 默认值、provider 兜底与向导下拉共同引用；一致性由 `tests/test_model_catalog_consistency.py` 锁定。显示名是中性的官方英文名（provider 会把它写进历史记录与日志），「推荐」标记由 `ui/model_choice.py` 按当前语言追加到各族默认型号上，型号定位写在向导说明卡里（`tests/test_model_choice_labels.py`）|
 |`data/repository.py`|SQLite schema (`history` table: id, timestamp, prompt, translated, image_path, provider, nickname, favorited), tags via junction table (`entry_tags`), full CRUD API, stats, heatmap（`idx_history_day` / `idx_history_provider` / `idx_history_year` / `idx_history_favorited` 覆盖索引）, JSON→SQLite migration, `_set_test_db()` for in-memory testing|
 |`services/image_service.py`|`generate_image()` — iterates providers in order, catches `ValueError`, falls back; `save_image_file()` — saves bytes to disk|
 |`services/generation/router.py`|`get_provider_order()` — 生产路由入口：场景/模板优先、可用性与预算过滤、付费 opt-in、健康降级、图生图能力过滤|
