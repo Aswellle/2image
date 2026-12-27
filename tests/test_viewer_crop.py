@@ -145,8 +145,13 @@ def test_overwrite_save_retries_while_the_target_is_briefly_locked(tmp_path, mon
 
     attempts: list = []
     real_replace = os.replace
+    target = os.path.normcase(os.path.abspath(str(dest)))
 
     def _flaky_replace(src_path, dst_path):
+        # os.replace 是进程级的：全量运行时别的线程可能正好在替换别的文件，
+        # 那些调用与本用例无关，照常放行、不计数
+        if os.path.normcase(os.path.abspath(dst_path)) != target:
+            return real_replace(src_path, dst_path)
         attempts.append(1)
         if len(attempts) <= 2:
             raise PermissionError(13, "Access is denied")
@@ -175,8 +180,13 @@ def test_overwrite_save_gives_up_after_bounded_retries_and_keeps_the_original(tm
         img = opened.convert("RGBA")
 
     attempts: list = []
+    real_replace = os.replace
+    target = os.path.normcase(os.path.abspath(str(dest)))
 
     def _always_denied(src_path, dst_path):
+        # 与上一条用例同理：只拦截目标文件，别的线程替换别的文件照常放行
+        if os.path.normcase(os.path.abspath(dst_path)) != target:
+            return real_replace(src_path, dst_path)
         attempts.append(1)
         raise PermissionError(13, "Access is denied")
 
