@@ -155,6 +155,48 @@ def test_estimate_cost_overage_uses_conservative_value():
     assert budget.estimate_cost("openrouter") == budget.OVERAGE_ESTIMATE_USD
 
 
+PRO_VIA_FREE_ENTRY = {"gemini_model": "gemini-3-pro-image"}
+
+
+def test_estimate_cost_follows_the_model_on_the_free_tier_entry():
+    """Nano Banana Pro 双入口：免费档 Gemini 的下拉里选了 Pro，就按 Pro 的单价估算。
+
+    两条入口出图与单价相同，差别只在预算口径；估算要是还按免费档的保守值，
+    超额预算守卫就会少预占一半以上。
+    """
+    pro_price = budget.PRICING_USD_PER_IMAGE["gemini_nano_banana_pro"]
+    assert budget.estimate_cost("gemini", PRO_VIA_FREE_ENTRY) == pro_price
+    # 其他模型、不传 cfg 时仍是免费档超额的保守估价
+    assert budget.estimate_cost("gemini", {"gemini_model": "gemini-nano-banana-3"}) == budget.OVERAGE_ESTIMATE_USD
+    assert budget.estimate_cost("gemini") == budget.OVERAGE_ESTIMATE_USD
+
+
+def test_overage_guard_reserves_the_pro_price_on_the_free_tier_entry(tmp_spend):
+    """超额预算只够一张 Pro：第二笔在发出之前被拦下，台账按 Pro 单价记。"""
+    price = budget.PRICING_USD_PER_IMAGE["gemini_nano_banana_pro"]
+    cfg = {**PRO_VIA_FREE_ENTRY, "free_overage_daily_budget_usd": price}
+    assert budget.reserve("gemini", cfg) is True
+    assert budget.spent_today_overage(cfg) == pytest.approx(price)
+    assert budget.reserve("gemini", cfg) is False
+    data = json.loads(tmp_spend.read_text(encoding="utf-8"))
+    assert list(data.values())[0] == {"gemini": pytest.approx(price)}
+
+
+def test_estimate_history_cost_prices_pro_images_from_either_entry(in_memory_db):
+    """历史估算跟模型走：经免费档入口出的 Pro 图与付费档入口的同价，一起归到 Pro。"""
+    from data import repository
+
+    repository.add_entry("a", "", "/tmp/a.png", "Gemini/gemini-3-pro-image")
+    repository.add_entry("b", "", "/tmp/b.png", "Gemini/gemini-3-pro-image")
+    repository.add_entry("c", "", "/tmp/c.png", "Gemini/Nano-Banana-Pro")
+    repository.add_entry("d", "", "/tmp/d.png", "Gemini/gemini-nano-banana-3")
+    est = budget.estimate_history_cost()
+    assert est["count"] == 4
+    assert est["paid_count"] == 3
+    assert est["total"] == pytest.approx(0.45)
+    assert est["by_provider"] == {"gemini_nano_banana_pro": {"count": 3, "usd": 0.45}}
+
+
 def test_router_excludes_overage_when_bucket_exhausted(tmp_spend):
     from services.generation.router import get_provider_order
 

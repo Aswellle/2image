@@ -20,6 +20,7 @@ import os
 import threading
 from datetime import datetime
 
+from config.model_catalog import GEMINI_NB_PRO
 from config.settings import APP_DIR
 
 log = logging.getLogger(__name__)
@@ -105,6 +106,12 @@ _DISPLAY_PREFIX_TO_ID: dict[str, str] = {
     "豆包/": "volcengine_ark",
 }
 
+# Nano Banana Pro 有两条入口（免费档 Gemini 的下拉里可选 Pro，付费档有独立入口）：
+# 同一个模型经哪条入口出图都是同一个价，计费跟模型走、不按入口。经免费档入口
+# 出的 Pro 图在历史记录里是带模型名的展示串，估算时归到 Pro 的定价上
+_PRO_DISPLAY = f"Gemini/{GEMINI_NB_PRO}"
+_PRO_PRICED_AS = "gemini_nano_banana_pro"
+
 
 def resolve_display_to_id(display: str) -> str | None:
     """历史记录的展示串 → stable id（最长前缀匹配；未识别返回 None）。"""
@@ -127,12 +134,24 @@ def resolve_display_to_id(display: str) -> str | None:
 _LOCK = threading.Lock()
 
 
-def estimate_cost(provider_id: str) -> float:
+def _pricing_id(provider_id: str, cfg: dict | None) -> str:
+    """估算费用时按哪个 id 查单价：默认是接口自己。
+
+    免费档 Gemini 的下拉里选了 Nano Banana Pro 时按 Pro 的单价——经哪条
+    入口出图都是这个价，超额预算守卫要按真实的量级预占。
+    """
+    if provider_id == "gemini" and (cfg or {}).get("gemini_model") == GEMINI_NB_PRO:
+        return _PRO_PRICED_AS
+    return provider_id
+
+
+def estimate_cost(provider_id: str, cfg: dict | None = None) -> float:
     """单张图估算成本（USD）：付费按定价表，免费档超额按保守估价。"""
-    price = PRICING_USD_PER_IMAGE.get(provider_id)
+    priced_as = _pricing_id(provider_id, cfg)
+    price = PRICING_USD_PER_IMAGE.get(priced_as)
     if price is not None:
         return price
-    if provider_id in OVERAGE_PROVIDERS:
+    if priced_as in OVERAGE_PROVIDERS:
         return OVERAGE_ESTIMATE_USD
     return FALLBACK_ESTIMATE
 
@@ -141,7 +160,8 @@ def estimate_history_cost() -> dict:
     """基于全部生成记录的累计估算花费（USD）。
 
     history.provider 存展示串（provider 自定义格式，可带 "/模型" 后缀），
-    经 _DISPLAY_PREFIX_TO_ID 最长前缀映射回 stable id 再查单价表；
+    经 _DISPLAY_PREFIX_TO_ID 最长前缀映射回 stable id 再查单价表；免费档
+    Gemini 下拉里选 Pro 出的图按模型名归到 Pro 的定价上（见 _PRO_DISPLAY）。
     免费接口计 0，已退役的付费接口照常计入。台账（spend.json）只保留
     当天，历史花费只能这样估算——返回值是参考值，不是账单依据。
 
@@ -156,7 +176,8 @@ def estimate_history_cost() -> dict:
     total_count = 0
     for display, cnt in get_provider_counts().items():
         total_count += cnt
-        pid = resolve_display_to_id(display)
+        clean = display.strip()
+        pid = _PRO_PRICED_AS if clean == _PRO_DISPLAY else resolve_display_to_id(clean)
         if pid:
             by_id[pid] = by_id.get(pid, 0) + cnt
 
@@ -300,10 +321,10 @@ def record_spend(provider_id: str, cfg: dict | None = None) -> float:
     with _LOCK:
         data = _prune(load_spend())
         day = data.setdefault(_today(), {})
-        day[provider_id] = round(day.get(provider_id, 0.0) + estimate_cost(provider_id), 4)
+        day[provider_id] = round(day.get(provider_id, 0.0) + estimate_cost(provider_id, cfg), 4)
         _save_spend(data)
         total = _total_in(day, bucket)
-    log.debug("Budget[%s]: %s +$%.2f → today $%.2f", bucket, provider_id, estimate_cost(provider_id), total)
+    log.debug("Budget[%s]: %s +$%.2f → today $%.2f", bucket, provider_id, estimate_cost(provider_id, cfg), total)
     return total
 
 
@@ -318,7 +339,7 @@ def reserve(provider_id: str, cfg: dict | None = None) -> bool:
     bucket = _bucket(provider_id, cfg)
     if bucket is None:
         return True
-    cost = estimate_cost(provider_id)
+    cost = estimate_cost(provider_id, cfg)
     with _LOCK:
         data = _prune(load_spend())
         day = data.setdefault(_today(), {})
@@ -349,7 +370,7 @@ def release(provider_id: str, cfg: dict | None = None) -> None:
         day = data.setdefault(_today(), {})
         if provider_id not in day:  # 预占发生在昨天：那一页已经翻过去了
             return
-        day[provider_id] = round(max(0.0, day.get(provider_id, 0.0) - estimate_cost(provider_id)), 4)
+        day[provider_id] = round(max(0.0, day.get(provider_id, 0.0) - estimate_cost(provider_id, cfg)), 4)
         _save_spend(data)
 
 

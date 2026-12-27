@@ -398,13 +398,13 @@ def generate_image(
                 limit = _budget.daily_budget(cfg)
                 if total and limit > 0:
                     log_to_file(
-                        f"💰 付费消耗估算 +${_budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
+                        f"💰 付费消耗估算 +${_budget.estimate_cost(used, cfg):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
                     )
             elif used in _budget.OVERAGE_PROVIDERS:
                 limit = _budget.overage_daily_budget(cfg)
                 if total and limit > 0:
                     log_to_file(
-                        f"🆓 免费档超额估算 +${_budget.estimate_cost(used):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
+                        f"🆓 免费档超额估算 +${_budget.estimate_cost(used, cfg):.2f} （今日 ${total:.2f} / ${limit:.2f}）"
                     )
         except Exception:
             pass  # 预算记录失败绝不影响生成结果
