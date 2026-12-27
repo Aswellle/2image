@@ -2019,8 +2019,8 @@ STRINGS = {
         "en": "Text-to-image + Image-to-image · Pay-as-you-go",
     },
     "wizard_paid_openai_info_1": {
-        "zh-CN": "• 模型族：GPT-Image 2.5 / 2.6（Flare·Sunburst，完整清单见下方「模型」下拉；默认 2.6 Sunburst，2026-11 发布）",
-        "en": "• Model family: GPT-Image 2.5 / 2.6 (Flare·Sunburst, full list in the Model dropdown; 2.6 Sunburst is the default, released Nov 2026)",
+        "zh-CN": "• 模型族：GPT-Image 2.5 / 2.6（同代里 Sunburst 偏细节与编辑精度，Flare 更快，适合日常出图与反复迭代）；完整清单见下方「模型」下拉，默认 2.6 Sunburst（2026-11 发布）",
+        "en": "• Model family: GPT-Image 2.5 / 2.6 (within a generation Sunburst favors detail and editing precision, Flare is faster for everyday generation and quick iteration); full list in the Model dropdown, 2.6 Sunburst is the default (released Nov 2026)",
     },
     "wizard_paid_openai_info_2": {
         "zh-CN": "• 支持任意分辨率（16 的倍数，长边 ≤3840）",
@@ -2041,6 +2041,10 @@ STRINGS = {
     "wizard_paid_openai_key_label": {
         "zh-CN": "OpenAI API Key:",
         "en": "OpenAI API Key:",
+    },
+    "model_recommended_marker": {
+        "zh-CN": "（推荐）",
+        "en": " (Recommended)",
     },
     "wizard_paid_model_label": {
         "zh-CN": "模型:",
@@ -2147,8 +2151,8 @@ STRINGS = {
         "en": "• FLUX 3.1 Image (default): newest flagship (Dec 2026), up to 4K, one endpoint for generate & edit",
     },
     "wizard_paid_bfl_info_2": {
-        "zh-CN": "• 可选 FLUX 3 / 3 Klein、FLUX.2 Pro / Max / Flex / Pro-Preview、FLUX 1.1 Pro（旧版）",
-        "en": "• Optional: FLUX 3 / 3 Klein, FLUX.2 Pro / Max / Flex / Pro-Preview, FLUX 1.1 Pro (legacy)",
+        "zh-CN": "• 可选 FLUX 3 / 3 Klein（为图像编辑设计，速度快）、FLUX.2 Pro / Max（FLUX.2 最高画质）/ Flex（擅长文字排版与细小细节）/ Pro-Preview、FLUX 1.1 Pro（旧版）",
+        "en": "• Optional: FLUX 3 / 3 Klein (built for image editing, fast), FLUX.2 Pro / Max (highest FLUX.2 quality) / Flex (typography and small details) / Pro-Preview, FLUX 1.1 Pro (legacy)",
     },
     "wizard_paid_bfl_info_3": {
         "zh-CN": "• 图生图：FLUX 3.1 / 3 与 FLUX.2 Pro 用所选模型编辑并保持参考图尺寸，其余自动走 FLUX.2 Pro；FLUX 3 系不支持 seed",

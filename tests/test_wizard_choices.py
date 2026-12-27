@@ -11,7 +11,7 @@ from tkinter import ttk
 
 import pytest
 
-from config.i18n import set_language
+from config.i18n import _, set_language
 from config.model_catalog import RECRAFT_DEFAULT, RECRAFT_IMAGE_NAMES, RECRAFT_V3
 from config.settings import DEFAULT_CONFIG
 from services.providers.ideogram import IDEOGRAM_QUALITIES
@@ -121,11 +121,13 @@ def test_recraft_style_dropdown_only_enables_for_v3(app, monkeypatch):
     win, saved = _open_paid(real, dict(DEFAULT_CONFIG), monkeypatch)
     try:
         box = win.recraft_style_box
-        assert win.recraft_model_var.get() == RECRAFT_IMAGE_NAMES[RECRAFT_DEFAULT]
+        # 默认型号在下拉里带本地化的「推荐」标记
+        recommended = RECRAFT_IMAGE_NAMES[RECRAFT_DEFAULT] + _("model_recommended_marker")
+        assert win.recraft_model_var.get() == recommended
         assert str(box.cget("state")) == "disabled"
         win.recraft_model_var.set(RECRAFT_IMAGE_NAMES[RECRAFT_V3])
         assert str(box.cget("state")) == "readonly"
-        win.recraft_model_var.set(RECRAFT_IMAGE_NAMES[RECRAFT_DEFAULT])
+        win.recraft_model_var.set(recommended)
         assert str(box.cget("state")) == "disabled"
         win._save()
     finally:

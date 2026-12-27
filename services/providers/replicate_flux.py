@@ -68,11 +68,11 @@ MODEL_DEFAULT = "flux-3.1-image"
 
 # 下拉可读名称（zh-CN 单语策略，见 model_catalog 治理边界）
 REPLICATE_IMAGE_NAMES: dict[str, str] = {
-    "flux-3.1-image": "Replicate FLUX 3.1 Image (推荐)",
+    "flux-3.1-image": "Replicate FLUX 3.1 Image",
     "flux-3-image": "Replicate FLUX 3 Image",
     "flux-2-pro": "Replicate FLUX.2 Pro",
-    "flux-1.1-pro": "Replicate FLUX 1.1 Pro (旧版)",
-    "flux-dev": "Replicate FLUX 1 Dev (旧版)",
+    "flux-1.1-pro": "Replicate FLUX 1.1 Pro",
+    "flux-dev": "Replicate FLUX 1 Dev",
 }
 
 _FLUX31_DIMS = (256, 2048, 16)  # min, max, multiple；官方下限 177、上限 16384

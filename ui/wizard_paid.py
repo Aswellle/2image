@@ -176,7 +176,10 @@ class PaidWizard(tk.Toplevel):
 
         self._gpt_image_name_to_id = {v: k for k, v in GPT_IMAGE_NAMES.items()}
         gpt_values, gpt_current = model_choices(
-            GPT_IMAGE_MODELS, GPT_IMAGE_NAMES, self.cfg.get("gpt_image_model", GPT_IMAGE_DEFAULT)
+            GPT_IMAGE_MODELS,
+            GPT_IMAGE_NAMES,
+            self.cfg.get("gpt_image_model", GPT_IMAGE_DEFAULT),
+            default=GPT_IMAGE_DEFAULT,
         )
         self.gpt_image_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), gpt_values, gpt_current)
         quality_names = _quality_names()
@@ -210,7 +213,10 @@ class PaidWizard(tk.Toplevel):
         )
         self._replicate_name_to_id = {v: k for k, v in REPLICATE_IMAGE_NAMES.items()}
         repl_values, repl_current = model_choices(
-            REPLICATE_MODEL_ORDER, REPLICATE_IMAGE_NAMES, self.cfg.get("replicate_model", REPLICATE_MODEL_DEFAULT)
+            REPLICATE_MODEL_ORDER,
+            REPLICATE_IMAGE_NAMES,
+            self.cfg.get("replicate_model", REPLICATE_MODEL_DEFAULT),
+            default=REPLICATE_MODEL_DEFAULT,
         )
         self.repl_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), repl_values, repl_current)
         btns2 = tk.Frame(inner, bg=C["bg"])
@@ -236,7 +242,7 @@ class PaidWizard(tk.Toplevel):
         )
         self._ark_name_to_id = {v: k for k, v in ARK_IMAGE_NAMES.items()}
         ark_values, ark_current = model_choices(
-            ARK_IMAGE_MODELS, ARK_IMAGE_NAMES, self.cfg.get("ark_model", ARK_IMAGE_DEFAULT)
+            ARK_IMAGE_MODELS, ARK_IMAGE_NAMES, self.cfg.get("ark_model", ARK_IMAGE_DEFAULT), default=ARK_IMAGE_DEFAULT
         )
         self.ark_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), ark_values, ark_current)
         tk.Label(_box.master, text=_("wizard_paid_ark_model_hint"), font=F["body"], bg=C["bg"], fg=C["sub"]).pack(
@@ -268,7 +274,10 @@ class PaidWizard(tk.Toplevel):
         )
         self._bfl_name_to_id = {v: k for k, v in BFL_IMAGE_NAMES.items()}
         bfl_values, bfl_current = model_choices(
-            BFL_TXT2IMG_MODELS, BFL_IMAGE_NAMES, self.cfg.get("bfl_model", BFL_TXT2IMG_DEFAULT)
+            BFL_TXT2IMG_MODELS,
+            BFL_IMAGE_NAMES,
+            self.cfg.get("bfl_model", BFL_TXT2IMG_DEFAULT),
+            default=BFL_TXT2IMG_DEFAULT,
         )
         self.bfl_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), bfl_values, bfl_current)
         btns4 = tk.Frame(inner, bg=C["bg"])
@@ -292,7 +301,7 @@ class PaidWizard(tk.Toplevel):
         )
         self._xai_name_to_id = {v: k for k, v in XAI_IMAGE_NAMES.items()}
         xai_values, xai_current = model_choices(
-            XAI_IMAGE_MODELS, XAI_IMAGE_NAMES, self.cfg.get("xai_model", XAI_IMAGE_DEFAULT)
+            XAI_IMAGE_MODELS, XAI_IMAGE_NAMES, self.cfg.get("xai_model", XAI_IMAGE_DEFAULT), default=XAI_IMAGE_DEFAULT
         )
         self.xai_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), xai_values, xai_current)
         btns5 = tk.Frame(inner, bg=C["bg"])
@@ -361,7 +370,7 @@ class PaidWizard(tk.Toplevel):
         )
         self._fal_name_to_id = {v: k for k, v in FAL_IMAGE_NAMES.items()}
         fal_values, fal_current = model_choices(
-            FAL_IMAGE_MODELS, FAL_IMAGE_NAMES, self.cfg.get("fal_model", FAL_IMAGE_DEFAULT)
+            FAL_IMAGE_MODELS, FAL_IMAGE_NAMES, self.cfg.get("fal_model", FAL_IMAGE_DEFAULT), default=FAL_IMAGE_DEFAULT
         )
         self.fal_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), fal_values, fal_current)
         btns8 = tk.Frame(inner, bg=C["bg"])
@@ -385,7 +394,7 @@ class PaidWizard(tk.Toplevel):
         )
         self._recraft_name_to_id = {v: k for k, v in RECRAFT_IMAGE_NAMES.items()}
         recraft_values, recraft_current = model_choices(
-            RECRAFT_MODELS, RECRAFT_IMAGE_NAMES, self.cfg.get("recraft_model", RECRAFT_DEFAULT)
+            RECRAFT_MODELS, RECRAFT_IMAGE_NAMES, self.cfg.get("recraft_model", RECRAFT_DEFAULT), default=RECRAFT_DEFAULT
         )
         self.recraft_model_var, _box = dropdown_row(
             inner, _("wizard_paid_model_label"), recraft_values, recraft_current
@@ -429,7 +438,10 @@ class PaidWizard(tk.Toplevel):
         )
         self._mm_name_to_id = {v: k for k, v in MINIMAX_IMAGE_NAMES.items()}
         mm_values, mm_current = model_choices(
-            MINIMAX_IMAGE_MODELS, MINIMAX_IMAGE_NAMES, self.cfg.get("minimax_model", MINIMAX_IMAGE_DEFAULT)
+            MINIMAX_IMAGE_MODELS,
+            MINIMAX_IMAGE_NAMES,
+            self.cfg.get("minimax_model", MINIMAX_IMAGE_DEFAULT),
+            default=MINIMAX_IMAGE_DEFAULT,
         )
         self.mm_model_var, _box = dropdown_row(inner, _("wizard_paid_model_label"), mm_values, mm_current)
         btns10 = tk.Frame(inner, bg=C["bg"])

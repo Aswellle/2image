@@ -142,10 +142,15 @@ def test_wizard_dropdowns_source_catalog():
     from pathlib import Path
 
     ui_dir = Path(__file__).resolve().parent.parent / "ui"
-    wizard_src = (ui_dir / "wizard_paid.py").read_text(encoding="utf-8")
-    free_src = (ui_dir / "wizard_free.py").read_text(encoding="utf-8")
 
-    # 每个下拉都经由 model_choices(目录清单, 目录名称, 当前值) 组装：
+    # 参数可能被格式化成一行一个：先压平空白再比对，清单与名称必须成对相邻出现
+    def _flattened(name: str) -> str:
+        return " ".join((ui_dir / name).read_text(encoding="utf-8").split())
+
+    wizard_src = _flattened("wizard_paid.py")
+    free_src = _flattened("wizard_free.py")
+
+    # 每个下拉都经由 model_choices(目录清单, 目录名称, 当前值, default=目录默认值) 组装：
     # 选项来自目录，目录外自定义 ID 保留在首位
     assert "GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES" in free_src
     assert "GPT_IMAGE_MODELS, GPT_IMAGE_NAMES" in wizard_src

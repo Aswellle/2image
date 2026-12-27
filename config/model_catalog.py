@@ -11,8 +11,10 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
     模型清单留在其 provider 模块（_MODELS/MODEL_ORDER）——因为它的每个
     模型各有一套请求 schema（_build_input），schema 知识与清单必须同居，
     一致性测试从 provider 侧桥接锁定。
-  · 显示名为 zh-CN 单语策略：括注（推荐/极速/旧版）直接服务主受众，
-    不经 i18n（config 层禁止 import ui/i18n）。
+  · 显示名是中性的官方英文名，不带括注：provider 会把目录名写进历史记录与
+    日志，英文界面也会原样显示。「推荐」标记由 ui/model_choice.py 在下拉里
+    按当前语言追加到各族默认型号上，不进目录（config 层禁止 import
+    ui/i18n）；型号定位（快速、旧版等）写在各向导的说明卡里。
   · 快照型 ID（如 Ark 的 doubao-seedream-4-5-251128）由官方轮替，
     退役时需发版更新目录——这是接受已知维护成本的有意选择，不是遗漏。
 
@@ -54,12 +56,12 @@ GPT_IMAGE_MODELS = [
 ]
 GPT_IMAGE_DEFAULT = GPT_IMAGE_26_SUNBURST  # 官方弃用表列为 gpt-image-2 的首选替代
 
-# 人类可读名称映射（括注取官方模型页的定位描述）
+# 人类可读名称映射：中性的官方名称（Sunburst / Flare 的定位写在付费向导说明卡）
 GPT_IMAGE_NAMES: dict[str, str] = {
-    GPT_IMAGE_26_SUNBURST: "GPT-Image 2.6 Sunburst (细节精修·推荐)",
-    GPT_IMAGE_26_FLARE: "GPT-Image 2.6 Flare (快速迭代)",
-    GPT_IMAGE_25_SUNBURST: "GPT-Image 2.5 Sunburst (能力最强)",
-    GPT_IMAGE_25_FLARE: "GPT-Image 2.5 Flare (日常·快速)",
+    GPT_IMAGE_26_SUNBURST: "GPT-Image 2.6 Sunburst",
+    GPT_IMAGE_26_FLARE: "GPT-Image 2.6 Flare",
+    GPT_IMAGE_25_SUNBURST: "GPT-Image 2.5 Sunburst",
+    GPT_IMAGE_25_FLARE: "GPT-Image 2.5 Flare",
 }
 
 # ── Google Gemini 图像家族（provider: services/providers/gemini.py）──────────
@@ -87,13 +89,13 @@ GEMINI_IMAGE_MODELS = [
 ]
 GEMINI_IMAGE_DEFAULT = GEMINI_NB_3
 
-# 人类可读名称映射
+# 人类可读名称映射：中性的官方名称
 GEMINI_IMAGE_NAMES: dict[str, str] = {
-    GEMINI_NB_3: "Nano Banana 3 (推荐)",
+    GEMINI_NB_3: "Nano Banana 3",
     GEMINI_NB_21: "Nano Banana 2.1",
-    GEMINI_NB_V2: "Nano Banana 2 (上一代)",
-    GEMINI_NB_V2_LITE: "Nano Banana 2 Lite (轻量)",
-    GEMINI_NB_PRO: "Nano Banana Pro (最强)",
+    GEMINI_NB_V2: "Nano Banana 2",
+    GEMINI_NB_V2_LITE: "Nano Banana 2 Lite",
+    GEMINI_NB_PRO: "Nano Banana Pro",
 }
 
 # 标记为弃用/即将下线的模型（UI 显示旧版标签）。已公布关停日期的模型
@@ -110,8 +112,8 @@ MINIMAX_IMAGE_MODELS = [MINIMAX_H3_IMAGE, MINIMAX_H3_HS]
 MINIMAX_IMAGE_DEFAULT = MINIMAX_H3_IMAGE
 
 MINIMAX_IMAGE_NAMES: dict[str, str] = {
-    MINIMAX_H3_IMAGE: "MiniMax H3 Image (推荐)",
-    MINIMAX_H3_HS: "MiniMax H3 Image Highspeed (更快)",
+    MINIMAX_H3_IMAGE: "MiniMax H3 Image",
+    MINIMAX_H3_HS: "MiniMax H3 Image Highspeed",
 }
 
 # ── 火山引擎豆包（provider: services/providers/volcengine_ark.py）─────────────
@@ -133,9 +135,9 @@ ARK_IMAGE_MODELS = [
 ARK_IMAGE_DEFAULT = ARK_SEEDREAM_55_T2I  # 默认最新发布
 
 ARK_IMAGE_NAMES: dict[str, str] = {
-    ARK_SEEDREAM_55_T2I: "豆包 Seedream 5.5 (推荐)",
-    ARK_SEEDREAM_50_PRO: "豆包 Seedream 5.0 Pro",
-    ARK_SEEDREAM_50_FLASH: "豆包 Seedream 5.0 Flash (更快更省)",
+    ARK_SEEDREAM_55_T2I: "Seedream 5.5",
+    ARK_SEEDREAM_50_PRO: "Seedream 5.0 Pro",
+    ARK_SEEDREAM_50_FLASH: "Seedream 5.0 Flash",
 }
 
 # 原生支持参考图编辑（image 参数）的模型——5.x 全系支持
@@ -172,14 +174,14 @@ BFL_TXT2IMG_MODELS = [
 BFL_TXT2IMG_DEFAULT = BFL_FLUX31
 
 BFL_IMAGE_NAMES: dict[str, str] = {
-    BFL_FLUX31: "FLUX 3.1 Image (最新旗舰·推荐)",
+    BFL_FLUX31: "FLUX 3.1 Image",
     BFL_FLUX3: "FLUX 3 Image",
-    BFL_FLUX3_KLEIN: "FLUX 3 Image Klein (蒸馏·快速)",
+    BFL_FLUX3_KLEIN: "FLUX 3 Image Klein",
     BFL_FLUX2_PRO: "FLUX.2 Pro",
     BFL_FLUX2_PRO_PREVIEW: "FLUX.2 Pro Preview",
-    BFL_FLUX2_MAX: "FLUX.2 Max (最高画质)",
-    BFL_FLUX2_FLEX: "FLUX.2 Flex (排版)",
-    BFL_FLUX_PRO_11: "FLUX 1.1 Pro (旧版)",
+    BFL_FLUX2_MAX: "FLUX.2 Max",
+    BFL_FLUX2_FLEX: "FLUX.2 Flex",
+    BFL_FLUX_PRO_11: "FLUX 1.1 Pro",
 }
 
 # ── fal.ai FLUX（provider: services/providers/fal_flux.py）──────────────────
@@ -197,8 +199,8 @@ FAL_IMAGE_MODELS = [
 FAL_IMAGE_DEFAULT = FAL_FLUX31
 
 FAL_IMAGE_NAMES: dict[str, str] = {
-    FAL_FLUX31: "FLUX 3.1 (最新旗舰·推荐)",
-    FAL_FLUX2_PRO: "FLUX.2 Pro (支持 seed 与精确尺寸)",
+    FAL_FLUX31: "FLUX 3.1",
+    FAL_FLUX2_PRO: "FLUX.2 Pro",
 }
 
 # ── xAI Grok Imagine（provider: services/providers/xai_grok.py）──────────────
@@ -211,7 +213,7 @@ XAI_IMAGE_MODELS = [XAI_IMAGE_2, XAI_IMAGE_1]
 XAI_IMAGE_DEFAULT = XAI_IMAGE_2
 
 XAI_IMAGE_NAMES: dict[str, str] = {
-    XAI_IMAGE_2: "Grok Imagine 2.0 (推荐)",
+    XAI_IMAGE_2: "Grok Imagine 2.0",
     XAI_IMAGE_1: "Grok Imagine",
 }
 
@@ -239,10 +241,10 @@ DASHSCOPE_MODELS = [
 DASHSCOPE_DEFAULT = DASHSCOPE_WAN27
 
 DASHSCOPE_NAMES: dict[str, str] = {
-    DASHSCOPE_WAN27: "通义万相 2.7 (推荐)",
-    DASHSCOPE_WAN27_PRO: "通义万相 2.7 Pro (旗舰)",
-    DASHSCOPE_WAN26: "通义万相 2.6 (上一代)",
-    DASHSCOPE_WAN25: "通义万相 2.5 Preview (旧异步协议)",
+    DASHSCOPE_WAN27: "Tongyi Wanxiang 2.7",
+    DASHSCOPE_WAN27_PRO: "Tongyi Wanxiang 2.7 Pro",
+    DASHSCOPE_WAN26: "Tongyi Wanxiang 2.6",
+    DASHSCOPE_WAN25: "Tongyi Wanxiang 2.5 Preview",
 }
 
 # ── Recraft（provider: services/providers/recraft.py）────────────────────────
@@ -260,7 +262,7 @@ RECRAFT_MODELS = [RECRAFT_V41, RECRAFT_V41_FLASH_V2, RECRAFT_V3]
 RECRAFT_DEFAULT = RECRAFT_V41
 
 RECRAFT_IMAGE_NAMES: dict[str, str] = {
-    RECRAFT_V41: "Recraft V4.1 (推荐)",
-    RECRAFT_V41_FLASH_V2: "Recraft V4.1 Flash V2 (极速·低价)",
-    RECRAFT_V3: "Recraft V3 (旧版·支持风格)",
+    RECRAFT_V41: "Recraft V4.1",
+    RECRAFT_V41_FLASH_V2: "Recraft V4.1 Flash V2",
+    RECRAFT_V3: "Recraft V3",
 }

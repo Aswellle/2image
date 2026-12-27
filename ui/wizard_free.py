@@ -324,7 +324,10 @@ class ConfigWizard(tk.Toplevel):
         hint(inner, _("wz_gm_hint"), PX)
         self._gemini_name_to_id = {v: k for k, v in GEMINI_IMAGE_NAMES.items()}
         gm_values, gm_current = model_choices(
-            GEMINI_IMAGE_MODELS, GEMINI_IMAGE_NAMES, self.cfg.get("gemini_model", GEMINI_IMAGE_DEFAULT)
+            GEMINI_IMAGE_MODELS,
+            GEMINI_IMAGE_NAMES,
+            self.cfg.get("gemini_model", GEMINI_IMAGE_DEFAULT),
+            default=GEMINI_IMAGE_DEFAULT,
         )
         self.gm_model_var, _box = dropdown_row(inner, _("wz_gm_model_label"), gm_values, gm_current)
 
@@ -352,7 +355,10 @@ class ConfigWizard(tk.Toplevel):
         # 模型下拉：此前本族只能手改 config.json 才能换模型
         self._ds_name_to_id = {v: k for k, v in DASHSCOPE_NAMES.items()}
         ds_values, ds_current = model_choices(
-            DASHSCOPE_MODELS, DASHSCOPE_NAMES, self.cfg.get("dashscope_model", DASHSCOPE_DEFAULT)
+            DASHSCOPE_MODELS,
+            DASHSCOPE_NAMES,
+            self.cfg.get("dashscope_model", DASHSCOPE_DEFAULT),
+            default=DASHSCOPE_DEFAULT,
         )
         self.ds_model_var, _box = dropdown_row(inner, _("wz_ds_model_label"), ds_values, ds_current)
 
