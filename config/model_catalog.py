@@ -19,8 +19,8 @@ settings.DEFAULT_CONFIG 的默认值、provider 的兜底默认（cfg.get 的 fa
 模型状态以各家官方文档/模型表核实为准（括注为最近一次核对时间）：
   · OpenAI deprecations 页与图像生成指南（2026-12-26：gpt-image-1 系已关停，
     gpt-image-2 于 2027-02-10 关停已移除，目录只留 2.5 / 2.6 的 Flare·Sunburst）
-  · Gemini API 模型页与 deprecations 页（2026-12-26：nano-banana-3 为最新
-    旗舰，2.5-flash-image 2027-03-15 关停已移除）
+  · Gemini API 模型卡、deprecations 页与定价页（2026-12-27：nano-banana-3
+    为最新旗舰，2.5-flash-image 2027-03-15 关停已移除）
   · 火山方舟模型表（2026-12-26：Seedream 5.5 仍为最新，正式 ID 带日期快照，
     "-t2i" 后缀仅 3.0 时代有效）
   · BFL 官方 OpenAPI 与发行说明（2026-12-26：FLUX 3.1 Image 为最新旗舰，
@@ -63,13 +63,15 @@ GPT_IMAGE_NAMES: dict[str, str] = {
 }
 
 # ── Google Gemini 图像家族（provider: services/providers/gemini.py）──────────
-# 2026-12-26 核对 Gemini API 官方模型页与弃用表：
+# 2026-12-27 对照 Gemini API 官方模型卡、弃用表与定价页复核（上一轮 2026-12-26）：
 #   · nano-banana-3（2026-12-08 GA）为最新旗舰，generateContent 可直接
-#     调用，输出 1K/2K/4K/8K，设为默认
-#   · nano-banana-2.1 官方说明「remains available」；3.1-flash-image 已是
-#     上一代（官方建议新项目改用 NB3），两者都未公布关停日期，继续收录
+#     调用，输出 1K/2K/4K/8K，设为默认；弃用表：No shutdown date announced
+#   · nano-banana-2.1 同样未公布关停日期；3.1-flash-image 已是上一代（弃用表
+#     给它列的推荐替代就是 NB3），两者继续收录
 #   · 2.5-flash-image 为 legacy，官方公告 2027-03-15 关停——已从目录移除，
 #     存量配置值由 provider 归一化到默认
+#   · generateContent 仍受支持：官方文档示例如今以 Interactions API 为主，
+#     应用两条入口走的 generateContent 没有被弃用的迹象
 GEMINI_NB_3 = "gemini-nano-banana-3"  # Nano Banana 3（最新旗舰）
 GEMINI_NB_21 = "gemini-nano-banana-2.1"  # Nano Banana 2.1
 GEMINI_NB_V2 = "gemini-3.1-flash-image"  # Nano Banana 2（上一代）
