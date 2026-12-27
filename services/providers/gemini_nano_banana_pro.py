@@ -5,11 +5,14 @@ Google Gemini 3 Pro Image ("Nano Banana Pro") — 旗舰级图像模型
 认证: Header x-goog-api-key（与 gemini.py 共用同一个 Google AI Studio Key）
 响应: candidates[0].content.parts[].inlineData.data  (base64)
 
-与 gemini.py（Nano Banana 3 / 2.1 / 2 / Lite 等标准档）的区别：
-  · 画质更高、支持原生 1K 输出并可放大到 2K/4K，推理式生成
-    （本 provider 只传宽高比，输出保持原生 1K 档）
-  · 单价更高，按付费档归类并计入付费日预算（官方图像模型均无免费层）
-  · 复用同一个 gemini_key，只是调用更贵的模型，无需单独申请 Key
+Nano Banana Pro 有两条入口，调用的是同一个模型、发出去的请求完全一致，
+只有预算口径不同（本模块是付费档的那一条）：
+  · 本入口：模型固定为 Pro，按付费档归类并计入付费日预算，自动模式需
+    开启「允许调用付费接口」
+  · gemini.py（Nano Banana 3 / 2.1 / 2 / Lite，下拉里也可选 Pro）：免费档，
+    计入免费档超额预算（默认不启用），自动模式默认参与
+官方图像模型均无免费层；Pro 的 1K 与 2K 同价，两条入口都按 gemini.py 的
+规则请求分辨率档（长边 ≥ 1900 走 2K）。
 """
 
 import base64
@@ -28,12 +31,13 @@ from services.generation.errors import (
     ProviderTransientError,
 )
 from services.providers._net import get_session as _get_session
-from services.providers._net import nearest_aspect_ratio
 from services.providers._net import mark_billed
 from services.providers._net import normalize_reference_image
 from services.providers._net import raise_for_response
 from services.providers._net import reset_billed
 from services.providers._net import wait_before_retry as _wait
+from services.providers.gemini import image_config_for
+from services.providers.gemini import shrink_image_config
 
 PROVIDER_INFO = {
     "id": "gemini_nano_banana_pro",
@@ -52,22 +56,6 @@ _MODEL = GEMINI_NB_PRO  # 与目录值锁定（tests/test_model_catalog_consiste
 _ENDPOINT = f"https://generativelanguage.googleapis.com/v1beta/models/{_MODEL}:generateContent"
 _TIMEOUT = 120
 _MAX_RETRIES = 3
-
-
-# 文生图宽高比：官方 generationConfig.imageConfig.aspectRatio 的通用取值
-_ASPECTS = ("1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16")
-
-
-def _image_config(w: int, h: int, ref_image) -> dict:
-    """文生图按所选尺寸传宽高比。
-
-    此前请求体不带任何尺寸信息，用户选的 16:9 / 9:16 被静默忽略、出图
-    恒为方图。方图与图生图（沿用参考图比例）不传，保持与原请求一致。
-    """
-    if ref_image is not None:
-        return {}
-    aspect = nearest_aspect_ratio(w, h, _ASPECTS)
-    return {"aspectRatio": aspect} if aspect != "1:1" else {}
 
 
 def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable) -> Tuple[bytes, str]:
@@ -99,7 +87,7 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
 
     # responseModalities 必须同时包含 TEXT 和 IMAGE，纯 IMAGE 会被拒绝
     generation_config = {"responseModalities": ["TEXT", "IMAGE"]}
-    image_config = _image_config(w, h, ref_image)
+    image_config = image_config_for(w, h, ref_image)
     if image_config:
         generation_config["imageConfig"] = image_config
     payload = {"contents": [{"parts": parts}], "generationConfig": generation_config}
@@ -130,10 +118,10 @@ def try_gemini_nano_banana_pro(prompt: str, w: int, h: int, seed: int, cfg: dict
                 reset_billed()  # 请求被拒收，没有计费
                 _wait(30, cfg)
                 continue
-            if resp.status_code == 400 and "imageConfig" in payload["generationConfig"]:
-                # 个别模型不接受宽高比配置：请求未被受理（未计费），去掉后重发一次
-                log("[Nano Banana Pro] 模型未接受宽高比配置，按默认比例重试…")
-                payload["generationConfig"].pop("imageConfig", None)
+            if resp.status_code == 400 and shrink_image_config(payload):
+                # 模型不接受分辨率档位或宽高比配置：请求未被受理（未计费），
+                # 收缩图像配置后重发
+                log("[Nano Banana Pro] 模型未接受图像配置，收缩后重试…")
                 continue
             if resp.status_code != 200:
                 raise_for_response(resp, "💎 Nano Banana Pro")

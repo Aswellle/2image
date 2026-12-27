@@ -85,9 +85,16 @@ def test_nearest_aspect_ratio_picks_closest_enum():
 # ── Gemini：文生图带宽高比 ────────────────────────────────────
 
 GEMINI_OK = {"candidates": [{"content": {"parts": [{"inlineData": {"data": PNG_B64}}]}}]}
+GEMINI_PRO = "gemini-3-pro-image"
+# Nano Banana Pro 的两条入口：免费档 Gemini 下拉选 Pro，与付费档的独立入口
+PRO_ENTRIES = [
+    ("gemini", "try_gemini", {"gemini_model": GEMINI_PRO}),
+    ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro", {}),
+]
 
 
-def _gemini_payload(module_name, fn_name, w, h, cfg_extra=None):
+def _gemini_call(module_name, fn_name, w, h, cfg_extra=None):
+    """打桩 HTTP 发一次请求，返回 session.post 的 call（URL 与请求体都在上面）。"""
     import importlib
 
     mod = importlib.import_module(f"services.providers.{module_name}")
@@ -98,7 +105,11 @@ def _gemini_payload(module_name, fn_name, w, h, cfg_extra=None):
     cfg = {"gemini_key": "gk", **(cfg_extra or {})}
     with patch(f"{mod.__name__}._get_session", return_value=sess), patch("time.sleep"):
         getattr(mod, fn_name)("a cat", w, h, 7, cfg, lambda _m: None)
-    return sess.post.call_args.kwargs["json"]
+    return sess.post.call_args
+
+
+def _gemini_payload(module_name, fn_name, w, h, cfg_extra=None):
+    return _gemini_call(module_name, fn_name, w, h, cfg_extra).kwargs["json"]
 
 
 @pytest.mark.parametrize(
@@ -118,17 +129,25 @@ def test_gemini_text_to_image_sends_aspect_ratio(module_name, fn_name, sizes, ex
 
 
 @pytest.mark.parametrize(
-    ("module_name", "fn_name", "expected"),
-    [
-        # 标准档长边 ≥ 1900 时升到 2K 档；Pro 只传宽高比，保持原生 1K 档
-        ("gemini", "try_gemini", {"aspectRatio": "16:9", "imageSize": "2K"}),
-        ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro", {"aspectRatio": "16:9"}),
-    ],
+    ("module_name", "fn_name"),
+    [("gemini", "try_gemini"), ("gemini_nano_banana_pro", "try_gemini_nano_banana_pro")],
 )
-def test_gemini_landscape_request_resolution_tier(module_name, fn_name, expected):
-    """省略 imageSize 时 16:9 只出 1344x756，选 1920x1080 也一样。"""
+def test_gemini_landscape_request_resolution_tier(module_name, fn_name):
+    """省略 imageSize 时 16:9 只出 1376x768（官方分辨率表），选 1920x1080 也一样。
+
+    两条入口都升到 2K 档：官方价 Pro 的 1K 与 2K 同为 $0.134，升档不加价。
+    """
     payload = _gemini_payload(module_name, fn_name, 1920, 1080)
-    assert payload["generationConfig"]["imageConfig"] == expected
+    assert payload["generationConfig"]["imageConfig"] == {"aspectRatio": "16:9", "imageSize": "2K"}
+
+
+@pytest.mark.parametrize(("w", "h"), [(1024, 1024), (1920, 1080), (720, 1280), (2048, 2048), (3840, 2160)])
+def test_both_pro_entries_send_the_identical_request(w, h):
+    """双入口只差预算口径：同一个尺寸经哪条入口发出的都是同一端点、同一请求体。"""
+    via_free_entry, via_paid_entry = (_gemini_call(m, f, w, h, extra) for m, f, extra in PRO_ENTRIES)
+    assert via_free_entry.args[0] == via_paid_entry.args[0]
+    assert via_paid_entry.args[0].endswith(f"/models/{GEMINI_PRO}:generateContent")
+    assert via_free_entry.kwargs["json"] == via_paid_entry.kwargs["json"]
 
 
 def test_gemini_large_square_requests_2k_without_aspect_ratio():
@@ -167,9 +186,11 @@ def test_gemini_img2img_follows_reference_image_ratio(module_name, fn_name):
     assert len(payload["contents"][0]["parts"]) == 2
 
 
-def _gemini_with_rejections(statuses):
+def _gemini_with_rejections(statuses, module_name="gemini", fn_name="try_gemini"):
     """按给定状态码序列应答，返回 (图片字节, 会话 mock)。"""
-    import services.providers.gemini as mod
+    import importlib
+
+    mod = importlib.import_module(f"services.providers.{module_name}")
 
     sess = MagicMock()
     responses = []
@@ -180,21 +201,23 @@ def _gemini_with_rejections(statuses):
         responses.append(resp)
     sess.post.side_effect = responses
     with patch(f"{mod.__name__}._get_session", return_value=sess), patch("time.sleep"):
-        data, _ = mod.try_gemini("a cat", 1920, 1080, 7, {"gemini_key": "gk"}, lambda _m: None)
+        data, _ = getattr(mod, fn_name)("a cat", 1920, 1080, 7, {"gemini_key": "gk"}, lambda _m: None)
     return data, sess
 
 
-def test_gemini_drops_resolution_tier_before_aspect_ratio():
+@pytest.mark.parametrize(("module_name", "fn_name"), [(m, f) for m, f, _ in PRO_ENTRIES])
+def test_gemini_drops_resolution_tier_before_aspect_ratio(module_name, fn_name):
     """模型不认 imageSize：只撤档位降回 1K，宽高比保留。"""
-    data, sess = _gemini_with_rejections([400, 200])
+    data, sess = _gemini_with_rejections([400, 200], module_name, fn_name)
     assert data == PNG_BYTES
     assert sess.post.call_count == 2
     assert sess.post.call_args.kwargs["json"]["generationConfig"]["imageConfig"] == {"aspectRatio": "16:9"}
 
 
-def test_gemini_falls_back_when_model_rejects_aspect_config():
+@pytest.mark.parametrize(("module_name", "fn_name"), [(m, f) for m, f, _ in PRO_ENTRIES])
+def test_gemini_falls_back_when_model_rejects_aspect_config(module_name, fn_name):
     """宽高比也被拒：撤掉整段图像配置后按模型默认比例出图。"""
-    data, sess = _gemini_with_rejections([400, 400, 200])
+    data, sess = _gemini_with_rejections([400, 400, 200], module_name, fn_name)
     assert data == PNG_BYTES
     assert sess.post.call_count == 3
     assert "imageConfig" not in sess.post.call_args.kwargs["json"]["generationConfig"]

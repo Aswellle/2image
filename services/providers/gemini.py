@@ -67,15 +67,15 @@ _ASPECTS = ("1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16")
 _2K_LONG_SIDE = 1900
 
 
-def _image_config(w: int, h: int, ref_image) -> dict:
-    """文生图按所选尺寸传宽高比与分辨率档。
+def image_config_for(w: int, h: int, ref_image) -> dict:
+    """文生图按所选尺寸传宽高比与分辨率档（付费档的 Nano Banana Pro 入口共用）。
 
     此前请求体不带任何尺寸信息，用户选的 16:9 / 9:16 被静默忽略、出图
     恒为方图。方图与图生图（沿用参考图比例）不传比例，保持与原请求一致。
 
     分辨率档（imageConfig.imageSize）省略时模型输出 1K，16:9 只有
-    1344x756——选 1920x1080 也一样。长边 ≥ 1900 时改请求 2K 档。不请求
-    4K/8K：响应体积与耗时很容易越过取图上限和超时，费用还高出一个量级。
+    1376x768（官方分辨率表）——选 1920x1080 也一样。长边 ≥ 1900 时改请求
+    2K 档。不请求 4K/8K：响应体积与耗时很容易越过取图上限和超时，费用还高出一个量级。
     """
     if ref_image is not None:
         return {}
@@ -88,8 +88,8 @@ def _image_config(w: int, h: int, ref_image) -> dict:
     return config
 
 
-def _drop_unsupported_image_config(payload: dict) -> bool:
-    """HTTP 400 时收缩 imageConfig，返回是否还有可重发的形态。
+def shrink_image_config(payload: dict) -> bool:
+    """HTTP 400 时收缩 imageConfig，返回是否还有可重发的形态（两条入口共用）。
 
     先只撤分辨率档位（个别旧模型不认 imageSize），保留宽高比；仍被拒才
     连宽高比一起撤掉。两种 400 都发生在请求被受理之前，不涉及计费。
@@ -151,7 +151,7 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
     # 注意：responseModalities 必须同时包含 TEXT 和 IMAGE，
     # 只传 IMAGE 会被官方 API 拒绝（哪怕文本部分被忽略不用）。
     generation_config = {"responseModalities": ["TEXT", "IMAGE"]}
-    image_config = _image_config(w, h, ref_image)
+    image_config = image_config_for(w, h, ref_image)
     if image_config:
         generation_config["imageConfig"] = image_config
     payload = {"contents": [{"parts": parts}], "generationConfig": generation_config}
@@ -181,7 +181,7 @@ def try_gemini(prompt: str, w: int, h: int, seed: int, cfg: dict, log: Callable)
                 reset_billed()  # 请求被拒收，没有计费
                 _wait(30, cfg)
                 continue
-            if resp.status_code == 400 and _drop_unsupported_image_config(payload):
+            if resp.status_code == 400 and shrink_image_config(payload):
                 # 模型不接受分辨率档位或宽高比配置：请求未被受理（未计费），
                 # 收缩图像配置后重发
                 log("[Gemini] 模型未接受图像配置，收缩后重试…")
