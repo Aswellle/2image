@@ -4,7 +4,7 @@
 · 下载途中断连是类型化的瞬态错误
 · Ideogram 安全过滤是内容策略拒绝，不是「响应无效」
 · Cloudflare 429 如实报告为限速/额度用尽
-· 接口更名后旧名称仍可解析；对外文案不再写已下线的「免费端点」
+· 接口更名后旧名称仍可解析；已退役接口的名称也留着
 """
 
 from __future__ import annotations
@@ -160,7 +160,6 @@ def test_cloudflare_other_failures_keep_the_generic_message(monkeypatch):
     ("provider_id", "old_name", "forbidden"),
     [
         ("cloudflare_ai", "Cloudflare AI (免费1万次/天)", ("1万次", "10k")),
-        ("together_ai", "Together AI (FLUX Free·免费)", ("Free", "免费")),
         # 官方已取消免费层 / 赠送额度，展示名不再承诺
         ("gemini", "Gemini Nano Banana (免费)", ("免费", "free")),
         ("modelslab", "ModelsLab (免费100次/天)", ("免费", "100")),
@@ -189,7 +188,7 @@ def _text(key: str, lang: str = "zh-CN") -> str:
 
 @pytest.mark.parametrize(
     "provider_id",
-    ["openai_image", "minimax_image", "fal_flux", "volcengine_ark", "cloudflare_ai", "together_ai"],
+    ["openai_image", "minimax_image", "fal_flux", "volcengine_ark", "cloudflare_ai"],
 )
 def test_every_current_display_name_resolves_to_its_stable_id(provider_id):
     """显式选择付费/商业接口时，前置检查按展示名解析；解析不到会被整体跳过。"""
@@ -200,17 +199,6 @@ def test_every_current_display_name_resolves_to_its_stable_id(provider_id):
 
     assert manifest_resolve(name) == provider_id
     assert registry_resolve(name) == provider_id
-
-
-def test_wizard_copy_no_longer_advertises_a_retired_free_endpoint():
-    for lang in ("zh-CN", "en"):
-        tag = _text("wz_ta_tag", lang)
-        assert "Free" not in tag and "免费" not in tag, tag
-    assert "按量计费" in _text("wz_ta_tag") and "pay-as-you-go" in _text("wz_ta_tag", "en")
-    assert "2025" in _text("wz_ta_info1")  # 说明免费端点何时下线
-    assert "1440" in _text("wz_ta_info3")  # 与 provider 的尺寸上限一致
-    for lang in ("zh-CN", "en"):
-        assert "免费" not in _text("wz_ta_register", lang) and "(free)" not in _text("wz_ta_register", lang)
 
 
 def test_cloudflare_copy_does_not_promise_a_fixed_image_count():
@@ -228,3 +216,20 @@ def test_xai_estimate_uses_the_default_model_tier():
 
     assert "2.0" in XAI_IMAGE_DEFAULT
     assert PRICING_USD_PER_IMAGE["xai_grok"] == 0.06
+
+
+# 已退役接口：模块与注册表项都已移除，名称仍要能解析回原 stable id——历史记录与
+# 旧配置里存的是名称
+RETIRED_PROVIDER_NAMES = {
+    "together_ai": ("Together AI (FLUX Free·免费)", "Together AI FLUX.1-schnell (按量计费)"),
+}
+
+
+def test_retired_provider_names_still_resolve_to_their_ids():
+    from services.generation.provider_manifest import resolve_provider_id
+    from services.providers import ALL_PROVIDERS
+
+    for retired, names in RETIRED_PROVIDER_NAMES.items():
+        assert retired not in ALL_PROVIDERS
+        for name in names:
+            assert resolve_provider_id(name) == retired, name

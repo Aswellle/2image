@@ -62,7 +62,6 @@ WIZARD_CONFIGURED: set[str] = {
     "siliconflow",
     "stability_ai",
     "stablehorde",
-    "together_ai",
     "volcengine_ark",
     "xai_grok",
 }
@@ -133,7 +132,6 @@ DEFAULT_ORDER = [
     "openrouter",
     "huggingface",
     "stablehorde",
-    "together_ai",
     "dashscope_qwen",
     "bria_ai",
 ]

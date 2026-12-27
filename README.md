@@ -3,7 +3,7 @@
 <img src="https://raw.githubusercontent.com/Aswellle/2image/main/assets/logo.png" alt="2image" width="200" />
 
 <h1>2image</h1>
-<p><strong>桌面 AI 图片生成器 · 内置 23 个免费、付费及商用生图服务</strong></p>
+<p><strong>桌面 AI 图片生成器 · 内置 22 个免费、付费及商用生图服务</strong></p>
 
 <p>
   一个工具，接入市面上主流的免费、付费与商业生图 API，让创作门槛降到最低。<br/>
@@ -48,14 +48,14 @@
 
 ## ✨ 核心亮点
 
-### 🎯 一个界面，23 个可选接口
-主界面可直接选择全部 23 个生图服务（12 个免费 + 6 个付费 + 5 个商业），覆盖 Pollinations、硅基流动、Gemini Nano Banana、通义万相、Bria AI、OpenAI GPT-Image、Black Forest Labs FLUX、Ideogram、fal.ai FLUX 3.1、Recraft、MiniMax H3 与豆包 Seedream 等。**可先使用无需 Key 的服务，再按需配置免费、付费或商业 API**；所有接口都能在「免费接口配置」或「付费接口配置」向导里填写 Key 与选择模型，无需手改配置文件。生成会按当前优先序列依次尝试可用服务。
+### 🎯 一个界面，22 个可选接口
+主界面可直接选择全部 22 个生图服务（11 个免费 + 6 个付费 + 5 个商业），覆盖 Pollinations、硅基流动、Gemini Nano Banana、通义万相、Bria AI、OpenAI GPT-Image、Black Forest Labs FLUX、Ideogram、fal.ai FLUX 3.1、Recraft、MiniMax H3 与豆包 Seedream 等。**可先使用无需 Key 的服务，再按需配置免费、付费或商业 API**；所有接口都能在「免费接口配置」或「付费接口配置」向导里填写 Key 与选择模型，无需手改配置文件。生成会按当前优先序列依次尝试可用服务。
 
 ### 🆓 零成本起步
 **Pollinations.AI 无需注册即可体验**，开箱即用；匿名调用仍受频率限制。注册几个提供免费额度的服务后，还能解锁更多高质量模型，覆盖日常创作需求。
 
 ### 🧠 智能路由，一键最优
-配置可用服务后，输入「banner 设计」会优先排列 Ideogram（擅长文字入图）；输入「电商产品图」会优先排列 fal.ai FLUX 3.1（写实高清）。不同场景按优先序列尝试适合的模型，也可手动指定接口。单图、批量变体与顺序队列的「自动」模式共用同一套路由；提示词助手模板会优先按模板场景排序。付费与商业接口默认不参与「自动」模式，可在「付费接口配置 → 自动路由与付费预算」中开启，并设置每日美元预算上限；开启后，没有匹配场景的提示词也会在免费接口之后尝试付费接口。对免费额度用尽后可能计费的接口（如 SiliconFlow、Gemini、OpenRouter、Segmind、ModelsLab、Together、Bria、通义万相），可另设独立的免费档超额日预算（默认关闭）。
+配置可用服务后，输入「banner 设计」会优先排列 Ideogram（擅长文字入图）；输入「电商产品图」会优先排列 fal.ai FLUX 3.1（写实高清）。不同场景按优先序列尝试适合的模型，也可手动指定接口。单图、批量变体与顺序队列的「自动」模式共用同一套路由；提示词助手模板会优先按模板场景排序。付费与商业接口默认不参与「自动」模式，可在「付费接口配置 → 自动路由与付费预算」中开启，并设置每日美元预算上限；开启后，没有匹配场景的提示词也会在免费接口之后尝试付费接口。对免费额度用尽后可能计费的接口（如 SiliconFlow、Gemini、OpenRouter、Segmind、ModelsLab、Bria、通义万相），可另设独立的免费档超额日预算（默认关闭）。
 
 ### 🖼 图生图（img2img）
 上传参考图后，程序会只显示已接入且已有配置入口的图生图接口，当前共 8 个：Stability AI（「变化强度」滑杆控制改动幅度）、Nano Banana Pro、Black Forest Labs FLUX、Gemini Nano Banana 系列、OpenAI GPT-Image、豆包 Seedream、fal.ai FLUX 3.1 与 MiniMax H3（原生参考图编辑）。批量变体和顺序队列会在图生图模式下自动锁定，避免参考图被忽略。
@@ -130,7 +130,6 @@ python main.py
 | **HuggingFace** | Stable Diffusion 3 Medium | 免费推理 API | ✅ 免费注册 |
 | **StableHorde** | 提交前按在线 worker 自动选模型：FLUX.1-Schnell · AlbedoBase XL 3.1 · Stable Diffusion | 匿名可用 | ❌ 可选注册 |
 | **ModelsLab** | FLUX · SDXL · Realistic Vision · SD 1.5 | 仅付费订阅，无免费层与试用 | ✅ 免费注册 |
-| **Together AI** | FLUX.1-schnell（按量计费，官方免费端点已下线） | 新户赠送额度以 Together 控制台为准 | ✅ 免费注册 |
 | **OpenRouter** | 统一 Image API（默认 gemini-nano-banana-3） | 按所选模型计费，免费可用性请以模型页为准 | ✅ 免费注册 |
 | **Segmind** | FLUX Schnell · SDXL · SD3 Medium | 按量计费，赠送额度以官网为准 | ✅ 免费注册 |
 
@@ -168,7 +167,7 @@ main.py
   └─ services/        服务层
   │   ├─ application/ App 控制器：生成 · 菜单 · 设置
   │   ├─ generation/  编排 · 重试 · 预算 · 取消 · 下载
-  │   ├─ providers/   23 个接口实现（pkgutil 自动发现，无需手动注册）
+  │   ├─ providers/   22 个接口实现（pkgutil 自动发现，无需手动注册）
   │   ├─ updater/     应用内自更新（清单校验 / 完整性门禁 / 回滚）
   │   └─ 提示词助手 · 词库 · 翻译 · 日志
   └─ ui/              表现层：Tkinter 暗色主题，通过 Protocol 接口解耦

@@ -82,7 +82,6 @@ class ConfigWizard(tk.Toplevel):
             self.sg_var,
             self.hf_var,
             self.sh_var,
-            self.ta_var,
             self.gm_var,
             self.gm_model_var,
             self.qual_var,
@@ -302,32 +301,10 @@ class ConfigWizard(tk.Toplevel):
         link_button(sh_btns, _("wz_sh_register"), "https://stablehorde.net/register", self)
 
         # ══════════════════════════════════════════════════════
-        #   8. Together AI（v5 新增）
+        #   8. Google Gemini Nano Banana（v5 新增，v7 更新）
         # ══════════════════════════════════════════════════════
         divider(inner)
-        # 弃用提示用警示色：这一档的标签写的是官方弃用日期，不是卖点
-        section_header(inner, "8", _("wz_ta_title"), _("wz_ta_tag"), C["warn"], PX)
-        info_card(
-            inner,
-            [
-                _("wz_ta_info1"),
-                _("wz_ta_info2"),
-                _("wz_ta_info3"),
-            ],
-            PX,
-        )
-        self.ta_var, self.ta_entry = key_field(inner, _("wz_ta_key_label"), self.cfg.get("together_key", ""), padx=PX)
-        ta_btns = tk.Frame(inner, bg=C["bg"])
-        ta_btns.pack(fill="x", padx=PX, pady=(8, 0))
-        link_button(ta_btns, _("wz_ta_register"), "https://api.together.ai/", self)
-        link_button(ta_btns, _("wz_ta_get_key"), "https://api.together.ai/settings/api-keys", self)
-        hint(inner, _("wz_ta_hint"), PX)
-
-        # ══════════════════════════════════════════════════════
-        #   9. Google Gemini Nano Banana（v5 新增，v7 更新）
-        # ══════════════════════════════════════════════════════
-        divider(inner)
-        section_header(inner, "9", _("wz_gm_title"), _("wz_gm_tag"), C["ok"], PX)
+        section_header(inner, "8", _("wz_gm_title"), _("wz_gm_tag"), C["ok"], PX)
         info_card(
             inner,
             [
@@ -351,10 +328,10 @@ class ConfigWizard(tk.Toplevel):
         self.gm_model_var, _box = dropdown_row(inner, _("wz_gm_model_label"), gm_values, gm_current)
 
         # ══════════════════════════════════════════════════════
-        #   10. 阿里云 DashScope 通义万相（v7 新增）
+        #   9. 阿里云 DashScope 通义万相（v7 新增）
         # ══════════════════════════════════════════════════════
         divider(inner)
-        section_header(inner, "10", _("wz_ds_title"), _("wz_ds_tag"), "#ff6a00", PX)
+        section_header(inner, "9", _("wz_ds_title"), _("wz_ds_tag"), "#ff6a00", PX)
         info_card(
             inner,
             [
@@ -379,10 +356,10 @@ class ConfigWizard(tk.Toplevel):
         self.ds_model_var, _box = dropdown_row(inner, _("wz_ds_model_label"), ds_values, ds_current)
 
         # ══════════════════════════════════════════════════════
-        #   11. Bria AI（v7 新增）
+        #   10. Bria AI（v7 新增）
         # ══════════════════════════════════════════════════════
         divider(inner)
-        section_header(inner, "11", _("wz_br_title"), _("wz_br_tag"), C["purple_soft"], PX)
+        section_header(inner, "10", _("wz_br_title"), _("wz_br_tag"), C["purple_soft"], PX)
         info_card(
             inner,
             [
@@ -398,10 +375,10 @@ class ConfigWizard(tk.Toplevel):
         link_button(br_btns, _("wz_br_register"), "https://platform.bria.ai/", self)
 
         # ══════════════════════════════════════════════════════
-        #   12. OpenRouter 统一 Image API
+        #   11. OpenRouter 统一 Image API
         # ══════════════════════════════════════════════════════
         divider(inner)
-        section_header(inner, "12", _("wz_or_title"), _("wz_or_tag"), C["ok"], PX)
+        section_header(inner, "11", _("wz_or_title"), _("wz_or_tag"), C["ok"], PX)
         info_card(
             inner,
             [
@@ -488,7 +465,6 @@ class ConfigWizard(tk.Toplevel):
         self.cfg["cf_account_id"] = self.cf_id_var.get().strip()
         self.cfg["cf_api_token"] = self.cf_tok_var.get().strip()
         self.cfg["modelslab_key"] = self.ml_var.get().strip()
-        self.cfg["together_key"] = self.ta_var.get().strip()  # v5 新增
         self.cfg["gemini_key"] = self.gm_var.get().strip()  # v5 新增
         # Gemini 图像模型（显示名映射回 ID；目录外的手填 ID 原样保留）
         self.cfg["gemini_model"] = model_id_from_display(

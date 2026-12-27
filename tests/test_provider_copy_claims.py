@@ -48,9 +48,8 @@ STALE_CLAIMS = (
 )
 
 # 官方已公布弃用 / 关停日期的接口：向导标签必须带日期的提示，直到该接口被移除
-# （2026-12-26 对照官方页面：Together AI 弃用表、Stability AI 发布说明）
+# （2026-12-26 对照官方页面：Stability AI 发布说明）
 RETIREMENT_NOTICES = {
-    "wz_ta_tag": "2027-01-04",
     "wizard_paid_stability_section_sub": "2026-12-10",
 }
 
@@ -82,7 +81,6 @@ OVERAGE_LABELS = {
     "openrouter": ("OpenRouter", "OpenRouter"),
     "segmind": ("Segmind", "Segmind"),
     "modelslab": ("ModelsLab", "ModelsLab"),
-    "together_ai": ("Together", "Together"),
     "bria_ai": ("Bria", "Bria"),
     "dashscope_qwen": ("通义万相", "Tongyi Wanxiang"),
 }

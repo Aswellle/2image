@@ -61,7 +61,6 @@ OVERAGE_PROVIDERS: frozenset[str] = frozenset(
         "openrouter",
         "segmind",
         "modelslab",
-        "together_ai",
         "bria_ai",  # 100 次免费调用用完后按量计费
         "dashscope_qwen",  # wan2.7 的 50 张免费额度用完后按张计费
     }
@@ -80,6 +79,7 @@ _DISPLAY_PREFIX_TO_ID: dict[str, str] = {
     "Gemini/Nano-Banana-Pro": "gemini_nano_banana_pro",
     "Gemini/": "gemini",
     "Cloudflare/": "cloudflare_ai",
+    # 已退役接口的展示串前缀保留：历史记录的费用估算、按接口筛选仍要用
     "TogetherAI/": "together_ai",
     "OpenRouter/": "openrouter",
     "HuggingFace/": "huggingface",

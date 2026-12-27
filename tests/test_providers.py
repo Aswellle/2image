@@ -114,7 +114,6 @@ _PROVIDER_KEY_CASES = [
     ("services.providers.segmind", "try_segmind", {"segmind_key": ""}),
     ("services.providers.replicate_flux", "try_replicate", {"replicate_key": ""}),
     ("services.providers.stability_ai", "try_stability_ai", {"stability_key": ""}),
-    ("services.providers.together_ai", "try_together_ai", {"together_key": ""}),
     ("services.providers.xai_grok", "try_xai_grok", {"xai_key": ""}),
     ("services.providers.openrouter", "try_openrouter", {"openrouter_key": ""}),
     ("services.providers.fal_flux", "try_fal_flux", {"fal_key": ""}),
@@ -266,7 +265,6 @@ _NETWORK_FAILURE_CASES = [
     ("services.providers.ideogram", "try_ideogram", {"ideogram_key": "x"}, "post"),
     ("services.providers.gemini", "try_gemini", {"gemini_key": "x"}, "post"),
     ("services.providers.openrouter", "try_openrouter", {"openrouter_key": "x"}, "post"),
-    ("services.providers.together_ai", "try_together_ai", {"together_key": "x"}, "post"),
     ("services.providers.xai_grok", "try_xai_grok", {"xai_key": "x"}, "post"),
 ]
 

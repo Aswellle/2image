@@ -96,13 +96,6 @@ FREE_MANIFESTS: dict[str, ProviderManifest] = {
         config_key="stablehorde_key",
         description="StableHorde 兜底",
     ),
-    "together_ai": ProviderManifest(
-        id="together_ai",
-        name="Together AI FLUX.1-schnell (按量计费)",
-        category="free",
-        config_key="together_key",
-        description="Together AI FLUX.1-schnell，按量计费",
-    ),
     "dashscope_qwen": ProviderManifest(
         id="dashscope_qwen",
         name="通义万相 (阿里云免费额度)",
@@ -241,7 +234,9 @@ LEGACY_NAME_TO_ID: dict[str, str] = {
     "Segmind (注册送$5)": "segmind",
     "硅基流动 SiliconFlow (★推荐)": "siliconflow",
     "StableHorde (兜底)": "stablehorde",
+    # 已退役接口的别名保留：历史记录与旧配置里存的是名称，仍要能解析回原 stable id
     "Together AI (FLUX Free·免费)": "together_ai",
+    "Together AI FLUX.1-schnell (按量计费)": "together_ai",
     "💎 Black Forest Labs FLUX": "bfl_flux",
     "💎 Nano Banana Pro (Gemini 3 Pro Image)": "gemini_nano_banana_pro",
     "💎 Nano Banana Pro": "gemini_nano_banana_pro",

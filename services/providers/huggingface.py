@@ -28,7 +28,7 @@ v4 校准（2026-11）：
     &pipeline_tag=text-to-image）hf-inference 在册文生图模型仅剩
     stabilityai/stable-diffusion-3-medium-diffusers 一项；
     FLUX.1-schnell 已不在 hf-inference 托管（router 路径会 404），
-    移除之——FLUX 系需求由 SiliconFlow / Together / Cloudflare 等
+    移除之——FLUX 系需求由 SiliconFlow / Cloudflare 等
     直连 provider 覆盖。
 """
 

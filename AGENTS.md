@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Desktop text-to-image generation tool (文字生图工具, app name: **2image**) — a Python + Tkinter application that aggregates 23 AI image generation APIs (free, paid, and commercial tiers) into a unified local GUI. Supports batch variants, AI prompt optimization via LLM (DeepSeek V3), phrase snippet library, translation (any language → English), and full history management with SQLite backend. Runs entirely locally with no server dependencies.
+Desktop text-to-image generation tool (文字生图工具, app name: **2image**) — a Python + Tkinter application that aggregates 22 AI image generation APIs (free, paid, and commercial tiers) into a unified local GUI. Supports batch variants, AI prompt optimization via LLM (DeepSeek V3), phrase snippet library, translation (any language → English), and full history management with SQLite backend. Runs entirely locally with no server dependencies.
 
 - **Language**: Python 3.11+
 - **GUI**: tkinter + ttk (stdlib, no external GUI framework)
@@ -282,7 +282,7 @@ The `log` callback is a `Callable[[str], None]` threaded through every function 
 - Provider functions: `try_<lowercase_name>` (`try_gemini`, `try_openrouter`)
 - UI classes: `PascalCase` (`BatchPanel`, `QueuePanel`, `ConfigWizard`)
 - Private helpers: `_underscore_prefixed` (`_gen`, `_refresh_hist`, `_Cell`)
-- Config keys: `snake_case` (`sf_key`, `together_key`, `variant_quality`)
+- Config keys: `snake_case` (`sf_key`, `bria_key`, `variant_quality`)
 - Module-level constants: `UPPER_SNAKE` (`DEFAULT_CONFIG`, `FREE_PROVIDERS`, `_MIN_INTV`)
 
 ### Font System
@@ -483,8 +483,8 @@ pytest tests/ -v --cov=services --cov=config --cov=data --cov-report=term-missin
 
 ## Provider Quick Reference
 
-Registry auto-discovers 23 active providers（`services/providers/__init__.py`）。
-下表的 Tier 是注册表 `category`（决定路由顺序与预算分组），**不等于计费口径**：`free` 档里的 Gemini、ModelsLab、Segmind、Together 实际按量计费或仅付费订阅。向导与报错里的额度 / 赠送文案以各家官方页面为准，过时说法由 `tests/test_provider_copy_claims.py` 拦截；每族模型的可选值只认 `config/model_catalog.py`。
+Registry auto-discovers 22 active providers（`services/providers/__init__.py`）。
+下表的 Tier 是注册表 `category`（决定路由顺序与预算分组），**不等于计费口径**：`free` 档里的 Gemini、ModelsLab、Segmind 实际按量计费或仅付费订阅。向导与报错里的额度 / 赠送文案以各家官方页面为准，过时说法由 `tests/test_provider_copy_claims.py` 拦截；每族模型的可选值只认 `config/model_catalog.py`。
 可用性判断由 `PROVIDER_KEYS` / `OPTIONAL_KEY_PROVIDERS` / `MULTI_KEY_PROVIDERS` 驱动；
 manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 `services/providers/adapter.py` 定义 `ImageProvider` Protocol（新式适配器接口 + `services/generation/errors.py` 错误分类），本身不是 provider——现有 `try_*` 函数继续原样工作。
@@ -500,7 +500,6 @@ manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 |Free|OpenRouter|`openrouter_key` + `openrouter_model`|`openrouter.py`|
 |Free|HuggingFace|`hf_token`|`huggingface.py`|
 |Free|StableHorde|`stablehorde_key`（可选，匿名可用）|`stablehorde.py`|
-|Free|Together AI|`together_key`|`together_ai.py`|
 |Free|阿里云百炼 通义万相|`dashscope_key`|`dashscope_qwen.py`|
 |Free|Bria AI|`bria_key`|`bria_ai.py`|
 |Paid|OpenAI GPT-Image|`openai_key` + `gpt_image_model`|`openai_image.py`|

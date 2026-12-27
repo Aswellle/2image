@@ -7,7 +7,7 @@ v8 变更：
   - 新增 migrate_legacy_data() 自动迁移旧版数据
 
 v5 新增字段：
-  together_key, gemini_key, openrouter_key, openrouter_model, xai_key
+  gemini_key, openrouter_key, openrouter_model, xai_key
 """
 
 import json
@@ -102,7 +102,6 @@ DEFAULT_CONFIG: dict = {
     "cf_api_token": "",  # Cloudflare API Token
     "modelslab_key": "",  # ModelsLab API Key（仅付费订阅）
     # ── 免费接口（v5 新增）────────────────────────────────────
-    "together_key": "",  # Together AI FLUX.1-schnell（按量计费，新户可能有赠送额度）
     "gemini_key": "",  # Google Gemini API（图像模型按张计费，无免费层）
     "openrouter_key": "",  # OpenRouter（统一 Image API，免费可用性请自行核实）
     "openrouter_model": "google/gemini-nano-banana-3",  # OpenRouter 公开模型表在册的最新图像模型（2026-12-26 核对）
@@ -155,7 +154,7 @@ DEFAULT_CONFIG: dict = {
     # 自动路由剔除付费接口、显式选择付费接口会被弹窗阻断；0 = 不限。
     "paid_daily_budget_usd": 2.0,
     # 免费档超额日预算（USD，估算值）：SiliconFlow / Gemini / OpenRouter /
-    # Segmind / ModelsLab / Together 等有免费额度但超额可能计费的接口，
+    # Segmind / ModelsLab 等有免费额度但超额可能计费的接口，
     # 单独累计到该桶；0 = 不启用（默认，保持免费接口不写台账）。
     "free_overage_daily_budget_usd": 0.0,
     # ── 变体质量设置 ───────────────────────────────────────────

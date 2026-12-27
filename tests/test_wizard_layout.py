@@ -151,9 +151,9 @@ def test_quality_section_is_a_plain_unnumbered_header(app):
 
     assert not [t for t in texts if t.strip() == "Q"], "变体质量分区仍在用 Q 徽标"
     assert any(t.strip() == _("wz_qual_title") for t in texts)
-    # 编号徽标仍从 1 连续到 12
+    # 编号徽标仍从 1 连续到 11
     numbered = sorted(int(t) for t in texts if t.strip().isdigit())
-    assert numbered == list(range(1, 13)), numbered
+    assert numbered == list(range(1, 12)), numbered
 
 
 def test_checkbox_labels_do_not_repeat_the_indicator():

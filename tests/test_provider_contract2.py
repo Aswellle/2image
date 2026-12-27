@@ -11,8 +11,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from services.generation.errors import ProviderQuotaError
-
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"fake-image-data" * 100  # ≥1024B，满足 provider 的最小尺寸校验
 PNG_B64 = base64.b64encode(PNG_BYTES).decode("ascii")
 
@@ -701,73 +699,6 @@ class TestXaiGrok:
             mod.try_xai_grok("cat", 1024, 1024, 1, cfg_new, lambda s: None)
         # 未在册的新快照 ID 原样送出（warn-but-honor）
         assert sess2.post.call_args.kwargs["json"]["model"] == "grok-imagine-image-3.0"
-
-
-# ── Together AI ────────────────────────────────────────────────
-
-
-class TestTogetherAi:
-    MOD = "services.providers.together_ai"
-    CFG = {"together_key": "tk-test"}
-
-    def test_success_b64(self):
-        import services.providers.together_ai as mod
-
-        resp = _resp(200, json_data={"data": [{"b64_json": PNG_B64}]})
-        with patch(f"{self.MOD}._get_session", return_value=MagicMock(post=MagicMock(return_value=resp))):
-            data, used = mod.try_together_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-        assert data == PNG_BYTES and "TogetherAI" in used
-
-    def test_success_url(self):
-        import services.providers.together_ai as mod
-
-        resp = _resp(200, json_data={"data": [{"url": "https://cdn.example.com/t.png"}]})
-        with (
-            patch(f"{self.MOD}._get_session", return_value=MagicMock(post=MagicMock(return_value=resp))),
-            patch(f"{self.MOD}._safe_get_image", return_value=PNG_BYTES),
-        ):
-            data, _ = mod.try_together_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-        assert data == PNG_BYTES
-
-    def test_402_quota_retries_then_runtime(self):
-        import services.providers.together_ai as mod
-
-        with (
-            patch(f"{self.MOD}._get_session", return_value=MagicMock(post=MagicMock(return_value=_resp(402)))),
-            patch.object(mod.time, "sleep"),
-        ):
-            with pytest.raises(ProviderQuotaError):
-                mod.try_together_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-
-    def test_404_model_offline_falls_back(self):
-        """免费模型下线是供应商侧问题，不能以 fallback=False 终止整条链。"""
-        import services.providers.together_ai as mod
-        from services.generation.errors import ProviderInvalidResponseError
-
-        with patch(
-            f"{self.MOD}._get_session",
-            return_value=MagicMock(post=MagicMock(return_value=_resp(404))),
-        ):
-            with pytest.raises(ProviderInvalidResponseError) as excinfo:
-                mod.try_together_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-        assert excinfo.value.fallback is True
-        assert excinfo.value.retryable is False
-
-    def test_429_then_success(self):
-        import services.providers.together_ai as mod
-
-        ok = _resp(200, json_data={"data": [{"b64_json": PNG_B64}]})
-        sess = MagicMock()
-        sess.post.side_effect = [_resp(429), ok]
-        with patch(f"{self.MOD}._get_session", return_value=sess), patch.object(mod.time, "sleep"):
-            data, _ = mod.try_together_ai("cat", 1024, 1024, 1, self.CFG, lambda s: None)
-        assert data == PNG_BYTES
-
-    def test_missing_key(self):
-        import services.providers.together_ai as mod
-
-        with pytest.raises(ValueError, match="Together"):
-            mod.try_together_ai("cat", 1024, 1024, 1, {}, lambda s: None)
 
 
 # ── Replicate FLUX（按官方 schema 分家构造请求）────────────────

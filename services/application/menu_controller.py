@@ -29,7 +29,6 @@ API_LINKS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("wz_sg_title", "https://platform.segmind.com/api-keys"),
             ("wz_hf_title", "https://huggingface.co/settings/tokens/new?tokenType=read"),
             ("wz_sh_title", "https://stablehorde.net/register"),
-            ("wz_ta_title", "https://api.together.ai/settings/api-keys"),
             ("wz_gm_title", "https://aistudio.google.com/app/apikey"),
             ("wz_ds_title", "https://dashscope.console.aliyun.com/apiKey"),
             ("wz_br_title", "https://platform.bria.ai/"),

@@ -2433,8 +2433,8 @@ STRINGS = {
         "en": "Free-tier overage budget (USD):",
     },
     "wizard_paid_overage_budget_hint": {
-        "zh-CN": "可能产生按量费用的接口单独计入此桶：硅基流动 / Gemini / OpenRouter / Segmind / ModelsLab / Together / Bria / 通义万相；0 = 不启用（默认）",
-        "en": "Providers that may bill per use are counted in this separate bucket: SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Together / Bria / Tongyi Wanxiang; 0 = disabled (default)",
+        "zh-CN": "可能产生按量费用的接口单独计入此桶：硅基流动 / Gemini / OpenRouter / Segmind / ModelsLab / Bria / 通义万相；0 = 不启用（默认）",
+        "en": "Providers that may bill per use are counted in this separate bucket: SiliconFlow / Gemini / OpenRouter / Segmind / ModelsLab / Bria / Tongyi Wanxiang; 0 = disabled (default)",
     },
     "wizard_paid_overage_budget_invalid": {
         "zh-CN": "免费档超额预算必须是 ≥ 0 的数字（0 表示不启用）",
@@ -3397,42 +3397,6 @@ STRINGS = {
     "wz_sh_register": {
         "zh-CN": "🌐 注册 StableHorde（可选）",
         "en": "🌐 Sign up for StableHorde (optional)",
-    },
-    "wz_ta_title": {
-        "zh-CN": "Together AI",
-        "en": "Together AI",
-    },
-    "wz_ta_tag": {
-        "zh-CN": "⚠ 按量计费 · 官方弃用表：图像模型 2027-01-04 全部弃用",
-        "en": "⚠ Now pay-as-you-go · official deprecations: all image models deprecated 2027-01-04",
-    },
-    "wz_ta_info1": {
-        "zh-CN": "• 本接口只调用 FLUX.1-schnell：官方免费端点（FLUX.1-schnell-Free）已于 2025 年 12 月下线，现为按量计费；官方弃用表显示 FLUX.1-schnell 已于 2026-08-19 弃用，站内其余图像模型统一在 2027-01-04 弃用——届时该接口不再有可调用的模型",
-        "en": "• This provider only calls FLUX.1-schnell: the free FLUX.1-schnell-Free endpoint was retired in December 2025 and the model is now pay-as-you-go; the official deprecation table lists FLUX.1-schnell as deprecated on 2026-08-19 and every remaining image model on 2027-01-04, after which the provider has nothing left to call",
-    },
-    "wz_ta_info2": {
-        "zh-CN": "• 新账户可能附带赠送额度，以官网账单页为准；额度用尽后每次生成都会产生费用",
-        "en": "• New accounts may include trial credits — check the billing page; once they run out, every image is billed",
-    },
-    "wz_ta_info3": {
-        "zh-CN": "• 速度快（通常 3~6 秒），最大 1440×1440（自动对齐到 64 的倍数）",
-        "en": "• Fast (typically 3–6 s), up to 1440×1440 (rounded to multiples of 64)",
-    },
-    "wz_ta_key_label": {
-        "zh-CN": "Together AI API Key:",
-        "en": "Together AI API Key:",
-    },
-    "wz_ta_register": {
-        "zh-CN": "🌐 注册 Together AI",
-        "en": "🌐 Sign up for Together AI",
-    },
-    "wz_ta_get_key": {
-        "zh-CN": "🔑 获取 API Key",
-        "en": "🔑 Get API Key",
-    },
-    "wz_ta_hint": {
-        "zh-CN": "📋 步骤：注册 → Settings → API Keys → New Key → 复制（格式: xxxx...）",
-        "en": "📋 Steps: register → Settings → API Keys → New Key → copy (format: xxxx...)",
     },
     "wz_gm_title": {
         "zh-CN": "Google Gemini Nano Banana",

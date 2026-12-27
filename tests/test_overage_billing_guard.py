@@ -34,7 +34,6 @@ BILLABLE_CASES = [
     ("openrouter", "try_openrouter", {"openrouter_key": "or-test"}),
     ("segmind", "try_segmind", {"segmind_key": "sg-test"}),
     ("modelslab", "try_modelslab", {"modelslab_key": "ml-test"}),
-    ("together_ai", "try_together_ai", {"together_key": "tk-test"}),
     # 免费额度用尽后按量计费的接口同样适用
     ("dashscope_qwen", "try_dashscope_qwen", {"dashscope_key": "sk-test"}),
     ("bria_ai", "try_bria_ai", {"bria_key": "br-test"}),
@@ -166,8 +165,10 @@ def test_a_rate_limited_request_stays_retryable(module_name, fn_name, cfg):
     assert sess.post.call_count >= 1
 
 
-# 提交被 429 拒收后自己在函数内等待并重试的接口（通义万相与 Bria 直接抛出）
-INLINE_RETRY_CASES = BILLABLE_CASES[:6]
+# 提交被 429 拒收后自己在函数内等待并重试的接口；通义万相与 Bria 直接抛出，不在其列。
+# 按名称排除而不是按位置切片：登记表增删接口时选中的对象不会悄悄换人
+NO_INLINE_RETRY = frozenset({"dashscope_qwen", "bria_ai"})
+INLINE_RETRY_CASES = [case for case in BILLABLE_CASES if case[0] not in NO_INLINE_RETRY]
 
 
 @pytest.mark.parametrize(("module_name", "fn_name", "cfg"), INLINE_RETRY_CASES)

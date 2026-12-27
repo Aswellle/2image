@@ -194,7 +194,6 @@ BILLABLE_PROVIDERS = [
             ("openrouter", "try_openrouter", "openrouter_key"),
             ("segmind", "try_segmind", "segmind_key"),
             ("modelslab", "try_modelslab", "modelslab_key"),
-            ("together_ai", "try_together_ai", "together_key"),
             ("dashscope_qwen", "try_dashscope_qwen", "dashscope_key"),
             ("bria_ai", "try_bria_ai", "bria_key"),
             ("openai_image", "try_openai_image", "openai_key"),

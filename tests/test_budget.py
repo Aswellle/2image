@@ -196,6 +196,13 @@ def test_resolve_display_prefix_longest_match():
     assert budget.resolve_display_to_id("") is None
 
 
+def test_retired_provider_history_still_resolves():
+    """已退役接口的展示串仍能解析：历史记录里的条目不能变成「未知接口」。"""
+    from services.generation import budget
+
+    assert budget.resolve_display_to_id("TogetherAI/FLUX.1-schnell") == "together_ai"
+
+
 def test_estimate_history_cost_empty(in_memory_db):
     from services.generation import budget
 

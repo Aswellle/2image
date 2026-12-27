@@ -302,19 +302,3 @@ def test_pollinations_keeps_landscape_ratio():
     params = get_checked.call_args.args[1]
     assert 1.7 <= _ratio(params["width"], params["height"]) <= 1.9
     assert max(params["width"], params["height"]) <= 1280
-
-
-def test_together_keeps_landscape_ratio():
-    import services.providers.together_ai as mod
-
-    sess = MagicMock()
-    resp = MagicMock(status_code=200)
-    resp.json.return_value = {"data": [{"b64_json": PNG_B64}]}
-    sess.post.return_value = resp
-    with patch(f"{mod.__name__}._get_session", return_value=sess), patch("time.sleep"):
-        mod.try_together_ai("a cat", *LANDSCAPE, 7, {"together_key": "tk"}, lambda _m: None)
-    body = sess.post.call_args.kwargs["json"]
-    fw, fh = body["width"], body["height"]
-    assert 1.6 <= _ratio(fw, fh) <= 1.9, (fw, fh)
-    assert 256 <= fw <= 1440 and 256 <= fh <= 1440
-    assert fw % 64 == 0 and fh % 64 == 0
