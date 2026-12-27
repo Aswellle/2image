@@ -43,6 +43,7 @@ from config.model_catalog import (
     XAI_IMAGE_MODELS,
     XAI_IMAGE_NAMES,
 )
+from config.i18n import _
 from config.settings import DEFAULT_CONFIG
 from services.providers.replicate_flux import MODEL_DEFAULT as REPLICATE_MODEL_DEFAULT
 from services.providers.replicate_flux import MODEL_ORDER as REPLICATE_MODEL_ORDER
@@ -216,7 +217,10 @@ def test_paid_wizard_options_come_from_the_catalog(app, monkeypatch):
         for cfg_key, default, models, names, var_name in PAID_FAMILIES:
             box = _combobox_for(win, getattr(win, var_name))
             assert box is not None, f"{cfg_key} 没有下拉"
-            assert list(box.cget("values")) == [names[m] for m in models], cfg_key
+            # 选项逐项来自目录；族内默认型号带本地化的「推荐」标记
+            assert list(box.cget("values")) == [
+                names[m] + (_("model_recommended_marker") if m == default else "") for m in models
+            ], cfg_key
     finally:
         _destroy(win)
 
@@ -228,7 +232,10 @@ def test_free_wizard_options_come_from_the_catalog(app):
         for cfg_key, default, models, names, var_name in FREE_FAMILIES:
             box = _combobox_for(win, getattr(win, var_name))
             assert box is not None, f"{cfg_key} 没有下拉"
-            assert list(box.cget("values")) == [names[m] for m in models], cfg_key
+            # 选项逐项来自目录；族内默认型号带本地化的「推荐」标记
+            assert list(box.cget("values")) == [
+                names[m] + (_("model_recommended_marker") if m == default else "") for m in models
+            ], cfg_key
     finally:
         _destroy(win)
 
