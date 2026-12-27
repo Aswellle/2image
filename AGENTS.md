@@ -349,7 +349,7 @@ Current language is module-global (`_current_lang`). Log messages and provider n
 1. Template ID → scene mapping (`_TEMPLATE_SCENE`)
 2. Keyword detection → scene mapping (`_KEYWORD_RULES`; `social_media` 也有中英关键词)
 3. Scene → provider priority list (`_ROUTES`)
-4. Availability: `pollinations_enabled`、可选 Key、`MULTI_KEY_PROVIDERS` 全凭证、付费 opt-in、付费日预算、免费档超额日预算（`free_overage_daily_budget_usd`，默认 0 = 不启用）
+4. Availability: `pollinations_enabled`、可选 Key、`MULTI_KEY_PROVIDERS` 全凭证、付费 opt-in、付费日预算、免费档超额日预算（`free_overage_daily_budget_usd`，默认 0 = 不启用）；免费档 Gemini 选了 Nano Banana Pro 时先解析为付费档入口（`dispatch_provider_id`）
 5. Health-aware demotion (`_demote_unhealthy`)
 
 Callers: `GenerationController`（单图 + 批量变体）与 `QueuePanel._order_for_item`（队列自动档在执行时路由）。PromptWizard 通过 `MainContent.set_template_id()` 登记模板 ID，提示词文本与登记快照不一致时自动清除。`require_img2img=True` 时只保留 `IMG2IMG_PROVIDERS`，图生图兜底不会落到纯文生图接口。
@@ -489,7 +489,7 @@ Registry auto-discovers 21 active providers（`services/providers/__init__.py`�
 manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 `services/providers/adapter.py` 定义 `ImageProvider` Protocol（新式适配器接口 + `services/generation/errors.py` 错误分类），本身不是 provider——现有 `try_*` 函数继续原样工作。
 
-**Nano Banana Pro 双入口**：`gemini`（免费档，`gemini_model` 下拉可选 Pro）与 `gemini_nano_banana_pro`（付费档）调用的是同一个模型——请求形态、出图档位与单价相同（付费档入口复用 `gemini.py` 的 `image_config_for` / `shrink_image_config`），只有预算口径不同：前者计入免费档超额桶、自动模式默认参与；后者计入付费日预算、自动模式需 opt-in。费用估算跟模型走：`budget.estimate_cost` 认 `cfg["gemini_model"]`，历史估算把展示串 `Gemini/gemini-3-pro-image` 归到 Pro 的定价上。改其中一条入口的请求形态时同步另一条（`tests/test_provider_size_aspect.py` 守着两边请求体一致）；两边向导的说明卡各写自己的预算口径（`tests/test_wizard_layout.py`）。
+**Nano Banana Pro 双入口**：`gemini`（免费档，`gemini_model` 下拉可选 Pro）与 `gemini_nano_banana_pro`（付费档）调用的是同一个模型——请求形态、出图档位与单价相同（付费档入口复用 `gemini.py` 的 `image_config_for` / `shrink_image_config`）。**Pro 一律按付费口径**：`gemini_model` 为 Pro 时，`router.dispatch_provider_id()` 把 `gemini` 解析为 `gemini_nano_banana_pro`——自动路由需要 `paid_auto_opt_in` 并与序列里的付费档入口去重，显式选择（单图 / 变体 / 队列）与 `generate_image` 的兜底链同样先解析再派发，预算预占与台账记付费日预算，历史写付费档入口的展示串；选其他模型时 `gemini` 仍是免费档超额桶、自动模式默认参与。历史估算把旧记录的展示串 `Gemini/gemini-3-pro-image` 归到 Pro 的定价上。改其中一条入口的请求形态时同步另一条（`tests/test_provider_size_aspect.py` 守着两边请求体一致）；解析规则由 `tests/test_pro_entry_dispatch.py` 守着；两边向导的说明卡写同一个预算口径（`tests/test_wizard_layout.py`）。
 
 |Tier|Provider|Key in cfg|File|
 |---|---|---|---|

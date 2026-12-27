@@ -55,7 +55,7 @@
 **Pollinations.AI 无需注册即可体验**，开箱即用；匿名调用仍受频率限制。注册几个提供免费额度的服务后，还能解锁更多高质量模型，覆盖日常创作需求。
 
 ### 🧠 智能路由，一键最优
-配置可用服务后，输入「banner 设计」会优先排列 Ideogram（擅长文字入图）；输入「电商产品图」会优先排列 fal.ai FLUX 3.1（写实高清）。不同场景按优先序列尝试适合的模型，也可手动指定接口。单图、批量变体与顺序队列的「自动」模式共用同一套路由；提示词助手模板会优先按模板场景排序。付费与商业接口默认不参与「自动」模式，可在「付费接口配置 → 自动路由与付费预算」中开启，并设置每日美元预算上限；开启后，没有匹配场景的提示词也会在免费接口之后尝试付费接口。对免费额度用尽后可能计费的接口（如 SiliconFlow、Gemini、OpenRouter、Segmind、ModelsLab、Bria、通义万相），可另设独立的免费档超额日预算（默认关闭）。
+配置可用服务后，输入「banner 设计」会优先排列 Ideogram（擅长文字入图）；输入「电商产品图」会优先排列 fal.ai FLUX 3.1（写实高清）。不同场景按优先序列尝试适合的模型，也可手动指定接口。单图、批量变体与顺序队列的「自动」模式共用同一套路由；提示词助手模板会优先按模板场景排序。付费与商业接口默认不参与「自动」模式，可在「付费接口配置 → 自动路由与付费预算」中开启，并设置每日美元预算上限；开启后，没有匹配场景的提示词也会在免费接口之后尝试付费接口。对免费额度用尽后可能计费的接口（如 SiliconFlow、Gemini、OpenRouter、Segmind、ModelsLab、Bria、通义万相），可另设独立的免费档超额日预算（默认关闭）；Gemini 的图像模型选 Nano Banana Pro 时按付费接口计费，计入付费日预算。
 
 ### 🖼 图生图（img2img）
 上传参考图后，程序会只显示已接入且已有配置入口的图生图接口，当前共 7 个：Nano Banana Pro、Black Forest Labs FLUX、Gemini Nano Banana 系列、OpenAI GPT-Image、豆包 Seedream、fal.ai FLUX 3.1 与 MiniMax H3（原生参考图编辑）。批量变体和顺序队列会在图生图模式下自动锁定，避免参考图被忽略。
@@ -123,7 +123,7 @@ python main.py
 |---|---|---|---|
 | **Pollinations.AI** | 匿名：单模型 SANA（768 像素级）；填 Key 后走 gen 接口：Z-Image-Turbo · FLUX.1-schnell · MOSS-Image（高质量档优先 FLUX.2 Klein） | 匿名每个 IP 至少间隔 45 秒一张；Key 通道消耗 Pollinations 余额 | ❌ 无需注册 |
 | **硅基流动 SiliconFlow** ⭐ | Kolors（免费）· Z-Image-Turbo；高质量档 Qwen-Image / Z-Image / MOSS-Image | 注册送免费额度；付费模型按张计费 | ✅ 免费注册 |
-| **Google Gemini** | Nano Banana 系列（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换）；在此处选 Pro 与付费档的 Nano Banana Pro 出图同价，只是计入免费档超额预算 | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
+| **Google Gemini** | Nano Banana 系列（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换）；在此处选 Pro 与付费档的 Nano Banana Pro 出图同价，同样按付费接口计费（计入付费日预算） | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
 | **通义万相（DashScope）** | wan2.7-image（默认）· wan2.7-image-pro · wan2.6-t2i（同步协议）· wan2.5-t2i-preview（旧异步协议） | 北京地域 wan2.7 两款各赠 50 张（90 天内），之后 ¥0.2 / ¥0.5 每张；2.6 / 2.5 无免费额度 | ✅ 免费注册 |
 | **Bria AI Fibo** | Fibo | 注册送 100 次调用 | ✅ 免费注册 |
 | **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell；高质量档 FLUX.2 [klein] 9B / FLUX.2 [dev] | 1 万 Neurons/天（Klein 4B 约 95 张 1024² 图） | ✅ 免费注册 |
