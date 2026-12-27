@@ -109,7 +109,7 @@ DEFAULT_CONFIG: dict = {
     "openai_key": "",
     "replicate_key": "",
     # ── 付费接口（v5 新增）────────────────────────────────────
-    "xai_key": "",  # xAI Grok Imagine（注册送 $25）
+    "xai_key": "",  # xAI Grok Imagine（按张计费）
     # ── 商业变现接口（v6 新增）───────────────────────────────
     "ideogram_key": "",  # Ideogram 4.6（文字入图首选）
     "fal_key": "",  # fal.ai FLUX 3.1 / FLUX.2 Pro
