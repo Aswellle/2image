@@ -2212,12 +2212,16 @@ STRINGS = {
         "en": "• Shares the Gemini API key from Free API Keys — no separate key needed; enter it there first if you have not yet",
     },
     "wizard_paid_nb_info_2": {
-        "zh-CN": "• 画质高于 Nano Banana 系列，单价也更高：官方价 $0.134/张（本应用按 1K 档出图）；在主界面的接口下拉框中选择「💎 Nano Banana Pro」即可使用",
-        "en": "• Higher quality than the Nano Banana models at a higher price: $0.134 per image at the 1K tier this app requests; pick 'Nano Banana Pro' in the main window's provider dropdown to use it",
+        "zh-CN": "• 画质高于 Nano Banana 系列，单价也更高：官方价 $0.134/张（1K 与 2K 同价，长边 1900 像素及以上按 2K 档出图）；在主界面的接口下拉框中选择「💎 Nano Banana Pro」即可使用",
+        "en": "• Higher quality than the Nano Banana models at a higher price: $0.134 per image (1K and 2K cost the same; sizes with a long side of 1900 px or more render at the 2K tier); pick 'Nano Banana Pro' in the main window's provider dropdown to use it",
     },
     "wizard_paid_nb_info_3": {
         "zh-CN": "• 按付费接口计费：自动模式默认不会调用它，需在下方开启「允许自动模式调用付费接口」；每次调用都计入付费日预算",
         "en": "• Billed as a paid API: Auto mode leaves it out unless 'Allow Auto mode to use configured paid / commercial APIs' is enabled below, and every call counts against the daily paid budget",
+    },
+    "wizard_paid_nb_info_4": {
+        "zh-CN": "• 同一个模型也能从「免费接口配置」的 Gemini 图像模型下拉里调用：出图与单价和这里相同，但那边计入免费档超额日预算（默认不启用），自动模式默认会调用它",
+        "en": "• The same model can also be reached by picking Nano Banana Pro in the Gemini Image model dropdown under 'Free API Keys': same image and price, but that path counts against the free-tier overage budget (off by default) and Auto mode uses it by default",
     },
     "wizard_paid_nb_key_btn": {
         "zh-CN": "🔑 获取 API Key",
@@ -3371,16 +3375,20 @@ STRINGS = {
         "en": "• Google Nano Banana image models (Nano Banana 3 by default; 2.1 / 2 / 2 Lite / Pro switchable); image models have no free tier in the official API",
     },
     "wz_gm_info2": {
-        "zh-CN": "• 通过 Google AI Studio 获取 API Key；生成前需为项目开通结算（绑定付款方式），按张计费；长边 1900 像素及以上的尺寸按 2K 档出图，单价高于默认的 1K 档",
-        "en": "• Get the key from Google AI Studio; enable billing for the project (payment method required) before generating — billed per image; sizes with a long side of 1900 px or more render at the 2K tier, which costs more than the default 1K tier",
+        "zh-CN": "• 通过 Google AI Studio 获取 API Key；生成前需为项目开通结算（绑定付款方式），按张计费；长边 1900 像素及以上的尺寸按 2K 档出图（Nano Banana 3 / 2.1 / 2 的 2K 档单价高于 1K 档，Pro 两档同价）",
+        "en": "• Get the key from Google AI Studio; enable billing for the project (payment method required) before generating — billed per image; sizes with a long side of 1900 px or more render at the 2K tier (pricier than 1K on Nano Banana 3 / 2.1 / 2; the same price on Pro)",
     },
     "wz_gm_info3": {
         "zh-CN": "• 支持图生图（切到「图生图」模式后自动传入参考图）",
         "en": "• Img2img supported (the reference image is passed automatically in img2img mode)",
     },
     "wz_gm_info4": {
-        "zh-CN": "• 同一个 Key 也可调用 Nano Banana Pro：画质更高，单价也更高（在下方「图像模型」下拉中选择）",
-        "en": "• The same key also covers Nano Banana Pro — higher quality at a higher price per image (choose it in the Image model dropdown below)",
+        "zh-CN": "• 同一个 Key 也可调用 Nano Banana Pro（在下方「图像模型」下拉中选择）：画质更高，官方价 $0.134/张；从这里调用 Pro 计入免费档超额日预算（默认不启用），自动模式默认会调用它",
+        "en": "• The same key also covers Nano Banana Pro (choose it in the Image model dropdown below): higher quality at $0.134 per image; Pro picked here counts against the free-tier overage budget (off by default) and Auto mode uses it by default",
+    },
+    "wz_gm_info5": {
+        "zh-CN": "• 主界面的「💎 Nano Banana Pro」调用的是同一个模型，出图与单价相同，但计入付费日预算，且要在「付费接口配置」里允许后才参与自动模式",
+        "en": "• 'Nano Banana Pro' in the main window calls the same model and produces the same image at the same price, but counts against the daily paid budget and only joins Auto mode once allowed under 'Paid API Keys'",
     },
     "wz_gm_key_label": {
         "zh-CN": "Gemini API Key:",

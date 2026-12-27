@@ -62,6 +62,16 @@ def test_wizard_copy_no_longer_promises_retired_quotas():
     assert found == [], found
 
 
+def test_pro_copy_price_is_covered_by_the_budget_estimate():
+    """Nano Banana Pro 两条入口的说明卡写官方单价 $0.134；预算估算宁可早停，不得低于它。"""
+    from services.generation.budget import PRICING_USD_PER_IMAGE
+
+    assert PRICING_USD_PER_IMAGE["gemini_nano_banana_pro"] >= 0.134
+    for key in ("wizard_paid_nb_info_2", "wz_gm_info4"):
+        for lang in ("zh-CN", "en"):
+            assert "$0.134" in STRINGS[key][lang], (key, lang)
+
+
 # 超额预算提示必须点全每一个可能按量计费的免费档接口（此前漏了 Bria 与通义万相）
 OVERAGE_LABELS = {
     "siliconflow": ("硅基流动", "SiliconFlow"),

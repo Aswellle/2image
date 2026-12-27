@@ -312,6 +312,7 @@ class ConfigWizard(tk.Toplevel):
                 _("wz_gm_info2"),
                 _("wz_gm_info3"),
                 _("wz_gm_info4"),
+                _("wz_gm_info5"),
             ],
             PX,
         )

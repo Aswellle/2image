@@ -309,6 +309,7 @@ class PaidWizard(tk.Toplevel):
                 _("wizard_paid_nb_info_1"),
                 _("wizard_paid_nb_info_2"),
                 _("wizard_paid_nb_info_3"),
+                _("wizard_paid_nb_info_4"),
             ],
         )
         btns6 = tk.Frame(inner, bg=C["bg"])

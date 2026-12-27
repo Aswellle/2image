@@ -124,7 +124,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 |---|---|---|---|
 | **Pollinations.AI** | Anonymous: single model SANA (768 px class); with a key the gen API: Z-Image-Turbo · FLUX.1-schnell · MOSS-Image (HQ tier prefers FLUX.2 Klein) | Anonymous: at most one image per IP every 45 s; the key channel uses your Pollinations balance | ❌ No registration needed |
 | **SiliconFlow** ⭐ | Kolors (free) · Z-Image-Turbo; HQ tier Qwen-Image / Z-Image / MOSS-Image | Free credits on signup; paid models billed per image | ✅ Free registration |
-| **Google Gemini** | Nano Banana family (Nano Banana 3 by default; 2.1 / 2 / 2 Lite / Pro switchable) | No free tier for image models in the official API: billing required, pay per image | ✅ Free registration |
+| **Google Gemini** | Nano Banana family (Nano Banana 3 by default; 2.1 / 2 / 2 Lite / Pro switchable); Pro picked here costs the same as the paid Nano Banana Pro entry but counts against the free-tier overage budget | No free tier for image models in the official API: billing required, pay per image | ✅ Free registration |
 | **Tongyi Wanxiang (DashScope)** | wan2.7-image (default) · wan2.7-image-pro · wan2.6-t2i (sync protocol) · wan2.5-t2i-preview (legacy async) | Beijing region: 50 free images each for the two wan2.7 models (within 90 days), then ¥0.2 / ¥0.5 per image; no free quota for 2.6 / 2.5 | ✅ Free registration |
 | **Bria AI Fibo** | Fibo | 100 free calls on signup | ✅ Free registration |
 | **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell; HQ mode: FLUX.2 [klein] 9B / FLUX.2 [dev] | 10k Neurons/day (~95 1024² images on Klein 4B) | ✅ Free registration |
@@ -139,7 +139,7 @@ The first launch creates the `~/2image/` data directory; no API key is required 
 | API | Features | Pricing |
 |---|---|---|
 | **💎 OpenAI GPT-Image** | gpt-image-2.6-sunburst default (2.5 / 2.6 Flare·Sunburst optional), text-to-image & reference image editing | Per-request |
-| **💎 Nano Banana Pro** | Gemini 3 Pro Image, high-quality text-to-image and img2img, reuses Gemini key | Pay-per-use |
+| **💎 Nano Banana Pro** | Gemini 3 Pro Image, high-quality text-to-image and img2img, reuses Gemini key; $0.134 per image (1K and 2K cost the same), counts against the daily paid budget | Pay-per-use |
 | **💎 Black Forest Labs FLUX** | Official FLUX 3.1 single endpoint for text-to-image & img2img (flux-3.1-image default), with FLUX 3 / 3 Klein and FLUX.2 Pro / Max / Flex optional | Pay-per-use |
 | **💎 Replicate FLUX** | black-forest-labs/flux-3.1-image officially hosted (default), with FLUX 3 / FLUX.2 Pro and legacy 1.1 Pro / 1 Dev optional | Per-request |
 | **💎 xAI Grok Imagine** | grok-imagine-image-2.0, with aspect-ratio & resolution controls | Per-request |

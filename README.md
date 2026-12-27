@@ -123,7 +123,7 @@ python main.py
 |---|---|---|---|
 | **Pollinations.AI** | 匿名：单模型 SANA（768 像素级）；填 Key 后走 gen 接口：Z-Image-Turbo · FLUX.1-schnell · MOSS-Image（高质量档优先 FLUX.2 Klein） | 匿名每个 IP 至少间隔 45 秒一张；Key 通道消耗 Pollinations 余额 | ❌ 无需注册 |
 | **硅基流动 SiliconFlow** ⭐ | Kolors（免费）· Z-Image-Turbo；高质量档 Qwen-Image / Z-Image / MOSS-Image | 注册送免费额度；付费模型按张计费 | ✅ 免费注册 |
-| **Google Gemini** | Nano Banana 系列（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换） | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
+| **Google Gemini** | Nano Banana 系列（Nano Banana 3 默认，2.1 / 2 / 2 Lite / Pro 可切换）；在此处选 Pro 与付费档的 Nano Banana Pro 出图同价，只是计入免费档超额预算 | 官方 API 的图像模型无免费层：需开通结算，按张计费 | ✅ 免费注册 |
 | **通义万相（DashScope）** | wan2.7-image（默认）· wan2.7-image-pro · wan2.6-t2i（同步协议）· wan2.5-t2i-preview（旧异步协议） | 北京地域 wan2.7 两款各赠 50 张（90 天内），之后 ¥0.2 / ¥0.5 每张；2.6 / 2.5 无免费额度 | ✅ 免费注册 |
 | **Bria AI Fibo** | Fibo | 注册送 100 次调用 | ✅ 免费注册 |
 | **Cloudflare Workers AI** | FLUX.2 [klein] 4B · FLUX.1-schnell；高质量档 FLUX.2 [klein] 9B / FLUX.2 [dev] | 1 万 Neurons/天（Klein 4B 约 95 张 1024² 图） | ✅ 免费注册 |
@@ -138,7 +138,7 @@ python main.py
 | 接口 | 特点 | 定价参考 |
 |---|---|---|
 | **💎 OpenAI GPT-Image** | gpt-image-2.6-sunburst 默认（2.5 / 2.6 Flare·Sunburst 可选），文生图与参考图编辑 | 按次计费 |
-| **💎 Nano Banana Pro** | Gemini 3 Pro Image，高画质文生图与图生图，复用 Gemini Key | 按量计费 |
+| **💎 Nano Banana Pro** | Gemini 3 Pro Image，高画质文生图与图生图，复用 Gemini Key；官方价 $0.134/张（1K 与 2K 同价），计入付费日预算 | 按量计费 |
 | **💎 Black Forest Labs FLUX** | 官方 FLUX 3.1 单端点文生图与图生图（flux-3.1-image 默认），可选 FLUX 3 / 3 Klein 与 FLUX.2 Pro / Max / Flex | 按量计费 |
 | **💎 Replicate FLUX** | black-forest-labs/flux-3.1-image 官方托管（默认），可选 FLUX 3 / FLUX.2 Pro 与旧版 1.1 Pro / 1 Dev | 按次计费 |
 | **💎 xAI Grok Imagine** | grok-imagine-image-2.0，接入宽高比与分辨率控制 | 按次计费 |

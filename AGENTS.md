@@ -489,6 +489,8 @@ Registry auto-discovers 21 active providers（`services/providers/__init__.py`�
 manifest 一致性由 `tests/test_registry_consistency.py` 护栏锁定。
 `services/providers/adapter.py` 定义 `ImageProvider` Protocol（新式适配器接口 + `services/generation/errors.py` 错误分类），本身不是 provider——现有 `try_*` 函数继续原样工作。
 
+**Nano Banana Pro 双入口**：`gemini`（免费档，`gemini_model` 下拉可选 Pro）与 `gemini_nano_banana_pro`（付费档）调用的是同一个模型——请求形态、出图档位与单价相同（付费档入口复用 `gemini.py` 的 `image_config_for` / `shrink_image_config`），只有预算口径不同：前者计入免费档超额桶、自动模式默认参与；后者计入付费日预算、自动模式需 opt-in。费用估算跟模型走：`budget.estimate_cost` 认 `cfg["gemini_model"]`，历史估算把展示串 `Gemini/gemini-3-pro-image` 归到 Pro 的定价上。改其中一条入口的请求形态时同步另一条（`tests/test_provider_size_aspect.py` 守着两边请求体一致）；两边向导的说明卡各写自己的预算口径（`tests/test_wizard_layout.py`）。
+
 |Tier|Provider|Key in cfg|File|
 |---|---|---|---|
 |Free|SiliconFlow (★推荐)|`sf_key`|`siliconflow.py`|
